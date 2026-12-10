@@ -11,7 +11,7 @@ function drawNotice() {
   const a = Math.max(0, Math.min(1, note.t * 6, (note.dur - note.t) * 4));
   ctx.save(); ctx.globalAlpha = a;
   ctx.font = `900 20px ${FONT}`;
-  const w = Math.max(260, ctx.measureText(note.text).width + 70), y = H - 96;
+  const w = Math.max(260, ctx.measureText(note.text).width + 70), y = state === 'title' ? H - 124 : 86;   // 選單畫面的按鈕多在下方，所以放上面
   rrect(W / 2 - w / 2, y, w, 52, 26); fillStroke('rgba(30,22,58,.94)', 3, '#ffe46b');
   txt(note.text, W / 2, y + 27, 20, '#ffffff');
   ctx.restore();
@@ -23,7 +23,6 @@ function menuBg() {
   sky.addColorStop(0, '#120d30'); sky.addColorStop(1, '#2b2150');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 70; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.6})`; circ(rnd(i + 40) * W, rnd(i + 90) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
-  ctx.beginPath(); ctx.arc(1150, 110, 40, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(1164, 110, 34, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); ctx.fillStyle = '#fff0b8'; ctx.fill();
 }
 function menuTitle(s, back) {
   txt(s, W / 2, 58, 40, '#ffe46b', 'center', 9);
@@ -219,6 +218,7 @@ const CHEAT_LIST = [
   '點上方的魔力條：魔力回滿，魔法冷卻歸零',
   '點營地的星星旗子：免費派出一隻薑餅巨人（不用等解鎖）',
   '點維維：再放一次星辰隕落（不佔用每場一次的 R）',
+  '在咕咕雜貨鋪點左上角的星塵：星塵 +1000',
   '用秘技過關一樣會記錄星星。',
 ];
 const TAP_N = 3, TAP_GAP = 600;
@@ -290,6 +290,7 @@ function parseSaveFile(text) {
   const clean = Object.assign(freshSave(), {
     best, seen, unlocked: s.unlocked, sel: s.sel | 0, diff: s.diff,
     seenIntro: !!s.seenIntro, seenEnd: !!s.seenEnd, seenIntro10: !!s.seenIntro10, seenEnd10: !!s.seenEnd10,
+    dust: s.dust, dustInit: !!s.dustInit, up: s.up, items: s.items, use: s.use, spells: s.spells,   // 交給 fixShopSave 整理
   });
   if (isObj(s.rec)) Object.assign(clean.rec, s.rec);
   return { s: clean, savedAt: +o.savedAt || 0 };
@@ -378,9 +379,9 @@ function drawSaveFile() {
 // ---------- 畫在最上層：提示、休息畫面、彈出視窗 ----------
 function drawMeta() {
   if (state === 'play') drawCheats();
-  drawNotice();
   if (resting() || restDone) drawRest();
   if (modal) drawModal();
+  drawNotice();
 }
 // 鍵盤：彈出視窗、休息畫面優先處理；回傳 true 表示已經處理掉
 function metaKey(e) {
@@ -396,6 +397,6 @@ function metaKey(e) {
   }
   if (resting() || restDone) return true;
   if (e.key === 'Escape' && state === 'parent') { goTitle(); return true; }
-  if (e.key === 'Escape' && state === 'savefile') { goLevels(); return true; }
+  if (e.key === 'Escape' && ['savefile', 'shop', 'book'].includes(state)) { goLevels(); return true; }
   return false;
 }

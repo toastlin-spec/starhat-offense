@@ -272,7 +272,8 @@ const SAVE_VER = 3;
 const REC_KEYS = ['matches', 'wins', 'sent', 'breach', 'frozen', 'punch', 'scouts', 'maxIncome', 'fastest', 'cleanForest'];
 function freshSave() {
   return { ver: SAVE_VER, best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
-           rec: Object.fromEntries(REC_KEYS.map(k => [k, 0])) };
+           rec: Object.fromEntries(REC_KEYS.map(k => [k, 0])),
+           dust: 0, dustInit: false, up: {}, items: {}, use: {}, spells: {} };       // 星塵、強化、補給品、魔法等級（src/6-shop.js）
 }
 let save = freshSave();
 try {
@@ -297,6 +298,7 @@ function fixSave() {
   save.unlocked = Math.max(1, Math.min(LEVELS.length, save.unlocked | 0));
   save.sel = Math.max(0, Math.min(save.unlocked - 1, save.sel | 0));
   for (const k of REC_KEYS) { const v = Number(save.rec[k]); save.rec[k] = isFinite(v) && v > 0 ? v : 0; }
+  if (shopReady) fixShopSave();
 }
 function bestOf(id, diff) { return (save.best[id] && save.best[id][diff]) || 0; }
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
@@ -311,7 +313,7 @@ function newGame(level, diff) {
   const D = DIFF[diff], core = Math.round(D.core * LV.coreMul);
   G = {
     level, diff, t: 0, min: 0, speed: 1, paused: false, over: null, endT: 0, stars: 0, banner: 3,
-    gold: 100, eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true,
+    gold: 100, eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true, income: BAL.income, regen: BAL.mpRegen, hpMul: 1,
     core: { hp: core, max: core, flash: 0, shake: 0 },
     units: [], towers: [], shots: [], parts: [], rings: [], beams: [], texts: [],
     ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0 },
@@ -327,6 +329,7 @@ function newGame(level, diff) {
     thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
     tips: {}, toast: null, toastQ: [], late: false,
   };
+  applyMeta(G);
   for (const [slot, type] of LV.start) addTower(slot, type, true);
 }
 function addTower(slot, type, instant) {
@@ -337,7 +340,7 @@ function addTower(slot, type, instant) {
   return t;
 }
 function makeUnit(type, d, route = 0) {
-  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1));
+  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1) * (G.hpMul || 1));
   const lane = (Math.random() - 0.5) * (D.big ? 10 : 26);   // 在路面上左右散開，一群才不會疊成一根柱子
   const u = { id: G.uid++, type, d, route, lane, x: p.x - p.dy * lane, y: p.y + p.dx * lane * 0.7, hp, max: hp, age: 0, walk: 0, face: 1, swing: 0, hit: 0,
               shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false };
@@ -395,8 +398,9 @@ function castSpell(id, x, y) {
   G.cast = 0.5;
   if (id === 'ult') {
     G.ult = false;
-    for (const t of G.towers) jamTower(t, 4, 'star');
-    for (const u of G.units) u.hp = Math.min(u.max, u.hp + u.max * 0.3);
+    const P = G.sp.ult;
+    for (const t of G.towers) jamTower(t, P.jam, 'star');
+    for (const u of G.units) u.hp = Math.min(u.max, u.hp + u.max * P.heal);
     for (let i = 0; i < 40; i++) G.beams.push({ x0: tip.x, y0: tip.y, x1: 300 + Math.random() * 900, y1: 120 + Math.random() * 440, t: -i * 0.02, dur: 0.5, color: '#ffe46b', star: true });
     G.flashAll = 0.6;
     SFX.star();
@@ -405,21 +409,21 @@ function castSpell(id, x, y) {
     return true;
   }
   if (y < HUD_H || y > BAR_Y) return false;
-  const S = SPELL[id];
+  const S = SPELL[id], P = G.sp[id], R = P.r || S.r;
   G.mp -= S.cost; G.cd[id] = S.cd;
   G.beams.push({ x0: tip.x, y0: tip.y, x1: x, y1: y, t: 0, dur: 0.3, color: S.color });
-  ring(x, y, S.r, S.color, 0.55, 0.15);
-  const r2 = S.r * S.r;
+  ring(x, y, R, S.color, 0.55, 0.15);
+  const r2 = R * R;
   if (id === 'frost') {
-    for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) jamTower(t, 3.5, 'ice');
+    for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) jamTower(t, P.dur, 'ice');
     burst(x, y, 26, '#e8faff', 220, 4, 'star');
     SFX.freeze();
   } else {
     for (const u of G.units) {
       const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
       if ((u.x - x) * (u.x - x) + dy * dy > r2) continue;
-      if (id === 'shield') { u.shield = Math.max(u.shield, u.max * 0.45); u.shieldT = 7; }
-      else { u.hp = Math.min(u.max, u.hp + u.max * 0.6); burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
+      if (id === 'shield') { u.shield = Math.max(u.shield, u.max * P.amt); u.shieldT = 7; }
+      else { u.hp = Math.min(u.max, u.hp + u.max * P.amt); if (P.regen) u.regenT = 4; burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
     }
     if (id === 'shield') SFX.shield(); else SFX.heal();
   }
@@ -496,18 +500,23 @@ function update(dt) {
   g.incomeT -= dt;
   if (g.incomeT <= 0) {
     g.incomeT += INCOME_IV;
-    g.gold += Math.round(BAL.income + g.eco); g.stats.earn += Math.round(BAL.income + g.eco);
+    g.gold += Math.round(g.income + g.eco); g.stats.earn += Math.round(g.income + g.eco);
     g.incomePulse = 0.6;
     SFX.coin();
   }
   g.incomePulse = Math.max(0, g.incomePulse - dt);
-  g.mp = Math.min(g.mpMax, g.mp + BAL.mpRegen * dt);
+  g.mp = Math.min(g.mpMax, g.mp + g.regen * dt);
+  if (g.supply.potion && g.mp < 12 && g.t > 5) {          // 補給品：魔力藥水
+    g.supply.potion = false; g.mp = g.mpMax;
+    addText(VIVI.x + 30, VIVI.y - 110, '喝下魔力藥水！', '#7ad7ff', 20); SFX.heal();
+  }
   for (const k in g.cd) g.cd[k] = Math.max(0, g.cd[k] - dt);
   g.cast = Math.max(0, g.cast - dt);
   g.spawnT -= dt;
   if (g.queue.length && g.spawnT <= 0) {
     const type = g.queue.shift();
-    makeUnit(type, 0, g.route);
+    const u = makeUnit(type, 0, g.route);
+    if (g.supply.scroll > 0) { g.supply.scroll--; u.shield = u.max * 0.45; u.shieldT = 12; }   // 補給品：守護卷軸
     g.ai.routeUse[g.route] += UNIT[type].cost / 30;
     g.spawnT = UNIT[type].gap * BAL.spawnIv;
     ring(PORTAL.x, PORTAL.y, 34, '#ff9fd8', 0.35, 0.3);
@@ -538,6 +547,7 @@ function updateUnits(dt) {
     const D = UNIT[u.type];
     u.age += dt; u.hit = Math.max(0, u.hit - dt); u.swing = Math.max(0, u.swing - dt);
     if (u.shieldT > 0) { u.shieldT -= dt; if (u.shieldT <= 0) u.shield = 0; }
+    if (u.regenT > 0) { u.regenT -= dt; u.hp = Math.min(u.max, u.hp + u.max * 0.05 * dt); }
     let slow = 0;
     for (const t of g.towers) {
       if (t.type !== 'sand' || t.build > 0 || t.jam > 0) continue;
@@ -1051,7 +1061,7 @@ function tipsUpdate() {
 function addRecord(win) {
   const r = save.rec, st = G.stats;
   r.matches++; r.sent += st.sent; r.breach += st.breach; r.frozen += st.frozen; r.punch += st.punch; r.scouts += st.scouts;
-  r.maxIncome = Math.max(r.maxIncome, Math.round(BAL.income + st.maxEco));
+  r.maxIncome = Math.max(r.maxIncome, Math.round(G.income + st.maxEco));
   if (win) {
     r.wins++;
     r.fastest = r.fastest ? Math.min(r.fastest, G.min) : G.min;
@@ -1062,6 +1072,7 @@ function addRecord(win) {
 function endGame(win) {
   G.over = win ? 'win' : 'lose'; G.endT = 0;
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
+  G.reward = giveReward(win, bestOf(LV.id, G.diff));
   addRecord(win);
   if (win) {
     const b = save.best[LV.id] = save.best[LV.id] || {};

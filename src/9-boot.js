@@ -8,6 +8,7 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
   get save() { return save; },
   get rest() { return rest; }, get modal() { return modal; }, get note() { return note; }, resting, cheatsOn, parseSaveFile, freshSave,
+  UPGRADES, ITEMS, SPELL_IDS, spellStat, pointsLeft, totalStars, endGame,
 };
 loadLevel(0);
 resize();

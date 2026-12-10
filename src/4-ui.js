@@ -215,7 +215,7 @@ function drawHUD() {
   const thiefEye = g.thief && g.gold >= THIEF_MIN;            // 沉睡森林：糖晶太多，烏鴉在盯著
   txt(String(Math.floor(g.gold)), 226, 27, 24, thiefEye && Math.sin(T * 8) > 0 ? '#ff9fd8' : '#ffe46b', 'left', 4);
   if (thiefEye) txt('烏鴉在看！', 226 + 16 + String(Math.floor(g.gold)).length * 14, 27, 12, '#ff9fd8', 'left', 3);
-  txt('收入 +' + Math.round(BAL.income + g.eco) + '／6秒', 226, 50, 13, '#b8f0c0', 'left');
+  txt('收入 +' + Math.round(g.income + g.eco) + '／6秒', 226, 50, 13, '#b8f0c0', 'left');
   txt('魔力', 346, 24, 13, '#bfe8ff', 'left');
   txt(Math.floor(g.mp) + ' / ' + g.mpMax, 496, 24, 13, '#bfe8ff', 'right');
   rrect(346, 34, 150, 16, 8); ctx.fillStyle = '#16102a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
@@ -378,7 +378,7 @@ function drawTooltip() {
     const r = b.id === 'ult' ? 42 : 38;
     if (hovered(b.x - r, BAR_Y + 56 - r, r * 2, r * 2)) {
       const S = b.id === 'ult' ? ULT : SPELL[b.id];
-      title = S.name; sub = '按 ' + S.key; body = S.desc; x = b.x - 160;
+      title = S.name; sub = '按 ' + S.key + '・Lv' + spellLv(b.id); body = spellDesc(b.id, spellLv(b.id)); x = b.x - 160;
       foot = b.id === 'ult' ? '不用魔力，每場只能用一次' : `消耗 ${S.cost} 魔力・冷卻 ${S.cd} 秒・選好後點地圖施放`;
     }
   }
@@ -413,17 +413,17 @@ function drawTooltip() {
 function drawAimPreview() {
   if (!aim || aim === 'ult') return;
   if (aim === 'owl') return drawOwlAim();
-  const S = SPELL[aim];
+  const S = SPELL[aim], R = G.sp[aim].r || S.r;
   if (pointer.in && !lastTouch && pointer.y > HUD_H && pointer.y < BAR_Y) {
     const { x, y } = pointer;
-    circ(x, y, S.r); ctx.fillStyle = S.color + '22'; ctx.fill();
+    circ(x, y, R); ctx.fillStyle = S.color + '22'; ctx.fill();
     ctx.setLineDash([12, 8]); ctx.lineDashOffset = -T * 30; ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); ctx.setLineDash([]);
     if (aim === 'frost') {
-      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#bff0ff'; ctx.stroke(); }
+      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (R + 20) * (R + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#bff0ff'; ctx.stroke(); }
     } else {
       for (const u of G.units) {
         const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
-        if ((u.x - x) * (u.x - x) + dy * dy <= S.r * S.r) { circ(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.6 + 4); ctx.lineWidth = 2; ctx.strokeStyle = S.color; ctx.stroke(); }
+        if ((u.x - x) * (u.x - x) + dy * dy <= R * R) { circ(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.6 + 4); ctx.lineWidth = 2; ctx.strokeStyle = S.color; ctx.stroke(); }
       }
     }
   }
@@ -561,7 +561,7 @@ function drawResult() {
   const a = Math.min(1, (G.endT - 1.4) * 3), win = G.over === 'win';
   ctx.save(); ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
-  const x = 320, y = 96, w = 640, h = 520;
+  const x = 320, y = 72, w = 640, h = 580;
   rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
   const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : '午夜鐘響了……';
   txt(title, W / 2, y + 56, 44, win ? '#ff8fb8' : '#a89ad8', 'center', 9);
@@ -574,7 +574,7 @@ function drawResult() {
   const rows = [
     ['攻破時間', win ? fmtClock(G.min) : '沒有攻破'],
     ['派出夥伴', G.stats.sent + ' 隻'],
-    ['最高收入', '+' + Math.round(BAL.income + G.stats.maxEco) + '／6秒'],
+    ['最高收入', '+' + Math.round(G.income + G.stats.maxEco) + '／6秒'],
     ['打中核心', G.stats.breach + ' 點'],
     [NAMES[CH.foe] + '蓋了', G.ai.built + ' 座塔'],
     ['關卡', LV.name + '・' + DIFF[G.diff].name],
@@ -584,17 +584,18 @@ function drawResult() {
     txt(k, cx, cy, 16, '#8a6a9a', 'left');
     txt(v, cx + 250, cy, 18, OUT, 'right');
   });
-  rrect(x + 40, y + 318, w - 80, 92, 16); ctx.fillStyle = win ? '#ffeef6' : '#efeaff'; ctx.fill();
+  drawRewardLine(W / 2, y + 322);
+  rrect(x + 40, y + 350, w - 80, 92, 16); ctx.fillStyle = win ? '#ffeef6' : '#efeaff'; ctx.fill();
   if (win) {
     const [who, line] = WIN_LINES[LV.id];
-    drawPortrait(who, x + 84, y + 364, 30);
-    wrapText('「' + line + '」', x + 128, y + 350, w - 190, 22, 17, OUT);
+    drawPortrait(who, x + 84, y + 396, 30);
+    wrapText('「' + line + '」', x + 128, y + 382, w - 190, 22, 17, OUT);
     const next = LEVELS[G.level + 1];
-    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : '十') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
+    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : '十') + '章的最後一關！', x + 128, y + 424, 13, '#8a6a9a', 'left');
   } else {
     const tips = CH.n === 10 ? LOSE_TIPS10 : LOSE_TIPS;
-    drawPortrait('moen', x + 84, y + 364, 30);
-    wrapText('小提示：' + tips[(G.tipIdx || 0) % tips.length], x + 128, y + 350, w - 190, 22, 16, OUT);
+    drawPortrait('moen', x + 84, y + 396, 30);
+    wrapText('小提示：' + tips[(G.tipIdx || 0) % tips.length], x + 128, y + 382, w - 190, 22, 16, OUT);
   }
   const by = y + h - 86;
   if (win && LV.boss) {
@@ -825,8 +826,9 @@ function drawLevels() {
   }, '#fff6e8', 18);
   bigButton(40, 34 + 600, 160, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
   bigButton(1060, 34 + 600, 180, 50, '存檔／讀取', () => { SFX.click(); goSaveFile(); }, '#fff6e8', 18);
+  drawLevelMenu();
   const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
-  if (msg) txt(msg, W / 2, 650, 14, '#ffc2e8', 'center', 4);
+  if (msg) txt(msg, 60, 174, 14, '#ffc2e8', 'left', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
 }
 function playStory(lines, done) { story = { lines, idx: 0, done }; state = 'story'; }
@@ -1085,6 +1087,8 @@ function render() {
   else if (state === 'story') drawStory();
   else if (state === 'parent') drawParent();
   else if (state === 'savefile') drawSaveFile();
+  else if (state === 'shop') drawShop();
+  else if (state === 'book') drawBook();
   else if (state === 'play' && G) {
     drawField();
     drawAimPreview();
