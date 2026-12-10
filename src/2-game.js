@@ -1,0 +1,1048 @@
+
+// ============================================================
+//  我方夥伴（送出去的兵）
+//  eco：每派一隻，之後每 6 秒的糖晶收入就多這麼多
+//  breach：走到鐘塔核心時造成的傷害
+// ============================================================
+const UNIT = {
+  bandit:  { name: '強盜小弟',   from: '巴頓的小弟',   cost: 15,  hp: 80,  speed: 70, eco: 1.2, breach: 1,  gap: 0.12, unlock: 0,  r: 15, h: 40,
+             desc: '便宜又跑得快，最適合拿來衝收入。' },
+  slime:   { name: '軟糖史萊姆', from: '咕咕撿來的',   cost: 35,  hp: 210,  speed: 52, eco: 1.6, breach: 2,  gap: 0.16, unlock: 0,  r: 15, h: 28, split: 2,
+             desc: '倒下時會分裂成 2 隻小史萊姆繼續前進。' },
+  crab:    { name: '鉗子蟹',     from: '克拉肯派來的', cost: 55,  hp: 320, speed: 42, eco: 2,   breach: 3,  gap: 0.22, unlock: 30, r: 18, h: 32, armor: true,
+             desc: () => `硬殼：${tname('gear')}和${tname('pendulum')}只打得出一半傷害。` },
+  giant:   { name: '薑餅巨人',   from: '維維召喚的',   cost: 130, hp: 1500, speed: 26, eco: 2.5, breach: 8,  gap: 0.5, unlock: 60, r: 24, h: 66, big: true, punch: true,
+             desc: '血超厚，經過塔旁邊時會一拳把塔打到停擺。' },
+  balloon: { name: '熱氣球',     from: '鉤鉤船長借的', cost: 160, hp: 600, speed: 40, eco: 1,   breach: 10, gap: 0.6, unlock: 90, r: 22, h: 60, air: true, big: true, drop: 3,
+             desc: () => `飛在天上，只有${tname('bolt')}打得到；被打下來會掉出 3 個強盜。` },
+  mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
+};
+const SEND = ['bandit', 'slime', 'crab', 'giant', 'balloon'];
+function udesc(type) { const d = UNIT[type].desc; return typeof d === 'function' ? d() : d; }
+// 平衡參數集中在這裡（模擬測試時可以直接改）
+const BAL = {
+  income: 26,      // 我方基本收入（每 6 秒）
+  mpRegen: 3.2,    // 魔力回復（每秒）
+  bounty: 0.35,    // 夥伴被打倒時，夢魘拿到的金幣比例
+  spawnIv: 1,      // 出兵間隔倍率（各兵種的 gap × 這個數）
+  aiBase: 15,      // 夢魘每 6 秒的收入：(aiBase + aiGrow × 第幾次) × 難度
+  aiGrow: 0.6,
+  aiGold: 100,     // 夢魘開場金幣
+  ambush: 1.3, scoutThreat: 0.4,     // 霧裡沒被照到的塔：傷害倍率（偷襲）
+};
+
+// ============================================================
+//  夢魘的發條防禦塔
+// ============================================================
+const TOWER = {
+  gear:     { name: '齒輪砲塔', cost: 60,  range: 140, dmg: 8, rate: 0.6,
+              desc: '便宜的單體砲塔，射得很快。', hits: '只打地面', shell: '硬殼只吃一半', color: '#8a7ad0' },
+  pendulum: { name: '鐘擺刀',   cost: 80,  range: 100, dmg: 11, rate: 1.1, aoe: true, hit: 4,
+              desc: '揮動鐘擺，一次掃到身邊好幾個地面的兵。', hits: '只打地面', shell: '硬殼只吃一半', color: '#c4cbe0' },
+  bomb:     { name: '鬧鐘炸彈', cost: 110, range: 160, dmg: 18, rate: 1.8, splash: 62, pierce: true, hit: 5,
+              desc: '丟出會爆炸的鬧鐘，打中一整群。', hits: '只打地面', shell: '打得穿硬殼', color: '#ff6a6a' },
+  sand:     { name: '沙漏塔',   cost: 70,  range: 105, slow: 0.4, air: true,
+              desc: '讓範圍內的兵變慢，天上的也逃不掉。', hits: '地面和空中（只減速）', shell: '沒有傷害', color: '#ffd88a' },
+  bolt:     { name: '發條弩炮', cost: 120, range: 180, dmg: 11, rate: 1.3, air: true, pierce: true, bigMul: 4,
+              desc: '對空中和巨型的兵造成四倍傷害。', hits: '地面和空中', shell: '打得穿硬殼', color: '#7ad7ff' },
+  rewinder: { name: '倒帶鐘',   cost: 100, range: 115, rate: 3.2, push: 70, hit: 4, air: true,
+              desc: '每隔幾秒，把附近的夥伴往回推一段路。', hits: '地面和空中（只推回去）', shell: '沒有傷害', color: '#b38bff' },
+  winder:   { name: '上鍊塔',   cost: 90,  range: 135, aura: true,
+              desc: '旁邊的塔射得更快，被凍住也會更快醒來。', hits: '不會攻擊', shell: '幫附近的塔加速', color: '#ffb03d' },
+  horn:     { name: '霧笛',     cost: 90,  range: 130, aura: true,
+              desc: '嗚——吹出濃霧，把旁邊的塔藏起來。藏在霧裡的塔會偷襲。', hits: '不會攻擊', shell: '把附近的塔藏進霧裡', color: '#9fb8e0' },
+};
+// 第十章「夢之彼岸」：渡鴉的塔功能和發條塔一樣，只是換成夢境的造型
+const SKIN = {
+  dream: {
+    gear:     { name: '泡泡砲',   desc: '便宜的單體砲塔，一直吐泡泡。', color: '#7fd4ff' },
+    pendulum: { name: '海草鞭',   desc: '甩動長長的海草，一次掃到身邊好幾個地面的兵。', color: '#6edc9a' },
+    bomb:     { name: '海膽炸彈', desc: '丟出刺刺的海膽，炸到一整群。', color: '#c98bff' },
+    sand:     { name: '瞌睡燈籠', desc: '讓範圍內的兵昏昏欲睡、走得很慢，天上的也逃不掉。', color: '#ffd88a' },
+    bolt:     { name: '魚叉砲',   desc: '對空中和巨型的兵造成四倍傷害。', color: '#7ad7ff' },
+    rewinder: { name: '回流漩渦', desc: '每隔幾秒捲起漩渦，把附近的夥伴沖回去一段路。', color: '#5ab8e8' },
+  },
+};
+function tdef(type) { const k = LV && LV.skin && SKIN[LV.skin][type]; return k ? Object.assign({}, TOWER[type], k) : TOWER[type]; }
+function tname(type) { return tdef(type).name; }
+// 章節：開始的時刻、截止的說法、對手
+const CHAPTERS = {
+  9:  { n: 9,  name: '發條鐘塔', sub: '一層一層往上打，救出師父！', hour: 9, end: '午夜', foe: 'clock', core: '鐘塔核心', music: 'clock' },
+  10: { n: 10, name: '夢之彼岸', sub: '在天亮之前，把師父從夢裡叫醒！', hour: 3, end: '天亮', foe: 'raven', core: '霧燈', music: 'dream' },
+};
+let CH = CHAPTERS[9];
+const TOWER_TYPES = Object.keys(TOWER);
+const LV_DMG = [1, 1.5, 2.1], LV_RANGE = [1, 1.08, 1.16], LV_RATE = [1, 0.9, 0.8], LV_SLOW = [0.4, 0.5, 0.6];
+const upCost = (type, lv) => Math.round(TOWER[type].cost * (lv === 1 ? 0.75 : 1.15) / 5) * 5;
+function tstat(t) {
+  const d = TOWER[t.type], i = t.lv - 1;
+  return { range: d.range * LV_RANGE[i], dmg: (d.dmg || 0) * LV_DMG[i], rate: (d.rate || 1) * LV_RATE[i], slow: d.slow ? LV_SLOW[i] : 0, hit: d.hit ? d.hit + 2 * i : 0, push: d.push ? d.push * [1, 1.3, 1.6][i] : 0 };
+}
+
+// ============================================================
+//  維維的指揮魔法
+// ============================================================
+const SPELLS = [
+  { id: 'frost',  icon: 'frostnova', name: '冰霜新星', key: 'Q', cost: 40, cd: 9, r: 120, color: '#9fe6ff', desc: '凍住範圍內的塔 3.5 秒。' },
+  { id: 'shield', icon: 'barrier',   name: '魔法護盾', key: 'W', cost: 35, cd: 8, r: 110, color: '#c9a8ff', desc: '替範圍內的夥伴罩上護盾，擋下傷害 7 秒。' },
+  { id: 'heal',   icon: 'heal',      name: '治癒之光', key: 'E', cost: 30, cd: 7, r: 120, color: '#7be38a', desc: '範圍內的夥伴回復 60% 血量。' },
+];
+const SPELL = Object.fromEntries(SPELLS.map(s => [s.id, s]));
+// 第十章：咕咕偵察。飛到點的地方照亮一圈，把霧裡的塔照出來（升級要花糖晶）
+const OWL_LV = [null,
+  { r: 125, dur: 9,  cd: 15, scare: 0,   moon: 0 },
+  { r: 150, dur: 12, cd: 13, scare: 1.5, moon: 0 },
+  { r: 175, dur: 15, cd: 11, scare: 2.5, moon: 0.25 },
+];
+const OWL_UP = [0, 100, 180];      // 從 Lv1 升 Lv2、Lv2 升 Lv3 的糖晶
+const OWL_SPEED = 430, THIEF_MIN = 150;
+const ULT = { id: 'ult', icon: 'starfall', name: '星辰隕落', key: 'R', color: '#ffe46b', desc: '每場只能用一次：全場的塔停擺 4 秒，所有夥伴回復 30% 血量。' };
+
+const DIFF = {
+  easy:   { name: '簡單', ai: 0.75, core: 60 },
+  normal: { name: '普通', ai: 0.9,  core: 75 },
+  hard:   { name: '困難', ai: 1.15, core: 90 },
+};
+const DIFF_KEYS = ['easy', 'normal', 'hard'];
+
+// ============================================================
+//  第九章「發條鐘塔」：五層樓的關卡
+//  ways：路線（雙路線的關卡有兩條，起點和終點共用）；slots：建塔空地；core：核心位置
+// ============================================================
+const BASE_T = ['gear', 'pendulum', 'bomb', 'sand', 'bolt'];
+const LEVELS = [
+  { id: '9-1', ch: 9, name: '鐘塔前庭', theme: 'yard', towers: BASE_T, ai: 1, coreMul: 1,
+    special: '夢魘會倒轉兩次時間，把夥伴往回拉。',
+    ways: [[[40, 500], [210, 500], [285, 452], [300, 330], [345, 225], [465, 182], [580, 220], [622, 330], [640, 452],
+            [725, 528], [855, 528], [930, 468], [958, 360], [1010, 290], [1100, 284], [1164, 346]]],
+    core: [1200, 374],
+    slots: [[190, 582], [222, 352], [384, 302], [540, 312], [702, 388], [556, 470], [790, 452], [874, 392], [888, 282], [1046, 372], [1066, 192]],
+    start: [[3, 'gear'], [6, 'gear']] },
+  { id: '9-2', ch: 9, name: '齒輪迴廊', theme: 'hall', towers: BASE_T, ai: 1.2, coreMul: 1.45,
+    special: '路分成上下兩條，按「換路」讓夥伴走塔比較少的那條。',
+    ways: [[[40, 500], [210, 500], [300, 468], [342, 362], [402, 252], [520, 186], [680, 166], [820, 196], [884, 252], [962, 322], [1040, 342], [1164, 352]],
+           [[40, 500], [210, 500], [300, 468], [420, 538], [600, 560], [760, 540], [900, 470], [962, 400], [1040, 342], [1164, 352]]],
+    core: [1200, 380],
+    slots: [[196, 586], [404, 420], [282, 266], [520, 284], [684, 262], [600, 452], [764, 438], [850, 340], [1002, 480], [972, 214], [1086, 258], [1092, 446]],
+    sign: [248, 436],
+    start: [[1, 'gear'], [7, 'gear']] },
+  { id: '9-3', ch: 9, name: '沙漏大廳', theme: 'sand', towers: [...BASE_T, 'rewinder'], ai: 1, coreMul: 1,
+    special: '新塔「倒帶鐘」：每隔幾秒把附近的夥伴往回推。',
+    ways: [[[40, 500], [210, 500], [320, 540], [500, 560], [680, 540], [800, 470], [826, 352], [756, 262], [620, 246], [520, 196], [570, 146],
+            [730, 138], [900, 160], [1020, 230], [1100, 300], [1164, 350]]],
+    core: [1200, 380],
+    slots: [[320, 465], [450, 485], [560, 485], [670, 465], [740, 375], [900, 405], [640, 325], [520, 285], [830, 225], [930, 265], [1020, 325], [1070, 175]],
+    start: [[2, 'gear'], [5, 'gear']] },
+  { id: '9-4', ch: 9, name: '發條工坊', theme: 'works', towers: [...BASE_T, 'rewinder', 'winder'], ai: 0.9, coreMul: 1,
+    special: '輸送帶會一下加速、一下倒轉；新塔「上鍊塔」讓旁邊的塔射得更快。',
+    ways: [[[40, 500], [210, 500], [330, 496], [420, 436], [440, 326], [404, 230], [470, 170], [640, 166], [820, 172], [906, 232], [904, 334],
+            [820, 400], [700, 424], [640, 500], [760, 560], [1000, 560], [1100, 500], [1166, 436]]],
+    belts: [[0.30, 0.47], [0.79, 0.93]],
+    core: [1204, 462],
+    slots: [[300, 580], [330, 380], [540, 260], [720, 262], [800, 310], [990, 290], [560, 420], [580, 540], [880, 480], [1020, 460], [1060, 380], [300, 240]],
+    start: [[2, 'gear'], [8, 'gear']] },
+  { id: '9-5', ch: 9, name: '鐘面頂樓', theme: 'top', boss: 'clock', towers: [...BASE_T, 'rewinder', 'winder'], ai: 1, coreMul: 1,
+    special: '鐘錶匠親自上陣：會上緊發條讓塔變快，血少時張開齒輪護盾。',
+    spiral: { cx: 668, cy: 350, rx: 340, ry: 220, a0: 180, turns: 1.1, k: 0.34 },
+    core: [668, 368],
+    slots: [[480, 285], [810, 345], [420, 375], [270, 305], [500, 475], [610, 535], [790, 535], [360, 175], [910, 475], [910, 175], [970, 265], [340, 475]],
+    start: [[0, 'gear'], [1, 'gear']] },
+  // ---------- 第十章「夢之彼岸」：渡鴉的霧（fog：霧的範圍，霧裡的塔看不見、會偷襲） ----------
+  { id: '10-1', ch: 10, name: '迷霧海岸', theme: 'shore', skin: 'dream', owl: true, towers: BASE_T, ai: 0.9, coreMul: 0.75,
+    special: '霧裡藏著看不見的塔！按「咕咕偵察」，讓咕咕飛過去照亮。',
+    ways: [[[40, 500], [210, 500], [310, 520], [420, 470], [470, 370], [430, 260], [520, 190], [660, 200], [740, 280], [720, 400], [780, 500],
+            [910, 530], [1010, 470], [1030, 360], [1100, 300], [1164, 340]]],
+    core: [1200, 372], fog: [[520, 290, 160, 120], [920, 450, 160, 110]],
+    slots: [[560, 265], [350, 405], [900, 445], [660, 305], [800, 405], [1100, 445], [190, 575], [410, 565], [680, 495], [760, 175], [360, 295], [960, 335]],
+    start: [[1, 'gear'], [2, 'gear']] },
+  { id: '10-2', ch: 10, name: '月光棧橋', theme: 'pier', skin: 'dream', owl: true, towers: [...BASE_T, 'rewinder'], ai: 1.2, coreMul: 1.35,
+    special: '棧橋分成兩條，上面那條泡在濃霧裡。先偵察，再決定走哪條。',
+    ways: [[[40, 500], [210, 500], [290, 470], [330, 380], [400, 280], [520, 210], [680, 190], [830, 220], [930, 290], [1000, 350], [1080, 370], [1164, 370]],
+           [[40, 500], [210, 500], [290, 470], [380, 530], [540, 565], [720, 565], [860, 520], [950, 440], [1000, 390], [1080, 370], [1164, 370]]],
+    core: [1200, 396], fog: [[640, 230, 210, 105], [960, 470, 90, 70]], sign: [262, 432],
+    slots: [[270, 565], [390, 435], [1050, 455], [1050, 285], [910, 375], [760, 275], [510, 295], [820, 455], [620, 265], [690, 495], [490, 485], [970, 525]],
+    start: [[8, 'gear'], [9, 'gear']] },
+  { id: '10-3', ch: 10, name: '沉睡森林', theme: 'forest', skin: 'dream', owl: true, thief: true, towers: [...BASE_T, 'rewinder', 'horn'], ai: 0.95, coreMul: 0.9,
+    special: '烏鴉會偷走存太多的糖晶；新塔「霧笛」會把旁邊的塔藏進霧裡。',
+    ways: [[[40, 500], [210, 500], [330, 540], [470, 530], [540, 440], [480, 340], [510, 230], [620, 170], [740, 200], [790, 300], [740, 400], [800, 500],
+            [930, 540], [1040, 490], [1090, 410], [1164, 392]]],
+    core: [1204, 420], fog: [[500, 320, 120, 150], [1000, 410, 120, 110], [700, 560, 120, 60]],
+    slots: [[410, 455], [660, 265], [870, 435], [560, 305], [980, 435], [620, 405], [1120, 505], [280, 445], [730, 535], [830, 195], [410, 275], [860, 325]],
+    start: [[3, 'gear'], [2, 'gear']] },
+  { id: '10-4', ch: 10, name: '渡鴉渡口', theme: 'ferry', skin: 'dream', owl: true, boss: 'raven', towers: [...BASE_T, 'rewinder', 'horn'], ai: 0.9, coreMul: 0.75,
+    special: '渡鴉親自上陣：會颳起黑羽風暴把塔全部藏起來，血少時升起夜帆護盾。',
+    ways: [[[40, 500], [210, 500], [300, 470], [350, 380], [390, 270], [490, 175], [690, 140], [880, 170], [990, 250], [1030, 360], [980, 470],
+            [860, 540], [740, 555], [700, 500], [698, 440]]],
+    core: [694, 404], fog: [[370, 330, 90, 150], [1010, 360, 90, 150]],
+    slots: [[830, 465], [940, 355], [250, 385], [490, 265], [890, 255], [440, 365], [300, 285], [370, 175], [990, 555], [1020, 175], [1090, 425], [640, 555]],
+    start: [[0, 'gear'], [3, 'gear']] },
+];
+// 螺旋路線：從營地走進鐘面，繞一圈半到中央的鐘錶匠
+for (const L of LEVELS) if (L.spiral) {
+  const S = L.spiral, pts = [[40, 500], [210, 500]];
+  const n = Math.round(S.turns * 18);
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, a = (S.a0 + f * S.turns * 360) * Math.PI / 180, k = 1 - (1 - S.k) * f;
+    pts.push([Math.round(S.cx + Math.cos(a) * S.rx * k), Math.round(S.cy + Math.sin(a) * S.ry * k)]);
+  }
+  pts.push([L.core[0] + 20, L.core[1] - 6]);
+  L.ways = [pts];
+}
+
+// ============================================================
+//  路線取樣、目前這關的地圖資料
+// ============================================================
+const VIVI = { x: 104, y: 446 }, VIVI_S = 0.62;
+const OWL = { x: 44, y: 452 };
+const PORTAL = { x: 44, y: 500 };
+function buildRoute(P) {
+  const pts = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+    const n = Math.max(6, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 8));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+      pts.push({ x: f(p0[0], p1[0], p2[0], p3[0]), y: f(p0[1], p1[1], p2[1], p3[1]) });
+    }
+  }
+  pts.push({ x: P[P.length - 1][0], y: P[P.length - 1][1] });
+  pts[0].d = 0;
+  for (let i = 1; i < pts.length; i++) pts[i].d = pts[i - 1].d + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  return { pts, len: pts[pts.length - 1].d };
+}
+let LV = null, LV_IDX = -1, ROUTES = [], SLOTS = [], COVER = [], BELTS = [], FOG = [], CORE = { x: 0, y: 0 };
+function pathAt(d, r = 0) {
+  const R = ROUTES[r] || ROUTES[0], P = R.pts;
+  d = Math.max(0, Math.min(R.len, d));
+  let lo = 0, hi = P.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].d <= d) lo = m; else hi = m; }
+  const a = P[lo], b = P[hi], seg = (b.d - a.d) || 1, t = (d - a.d) / seg;
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dx: (b.x - a.x) / seg, dy: (b.y - a.y) / seg };
+}
+function routeLen(r = 0) { return (ROUTES[r] || ROUTES[0]).len; }
+function loadLevel(i) {
+  LV_IDX = i; LV = LEVELS[i]; CH = CHAPTERS[LV.ch];
+  ROUTES = LV.ways.map(buildRoute);
+  FOG = (LV.fog || []).map(([x, y, rx, ry]) => ({ x, y, rx, ry }));
+  CORE = { x: LV.core[0], y: LV.core[1] };
+  SLOTS = LV.slots.map(([x, y]) => ({ x, y }));
+  BELTS = (LV.belts || []).map(([a, b]) => ({ d0: a * ROUTES[0].len, d1: b * ROUTES[0].len }));
+  // 雙路線：標出每條路「只屬於自己」的那一段（畫選到的路線用）
+  ROUTES.forEach((R, ri) => {
+    for (const p of R.pts) p.uniq = ROUTES.length > 1 && ROUTES.every((Q, qi) => qi === ri || Q.pts.every(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 > 26 * 26));
+  });
+  // 每個空地、每種塔在每條路線上能涵蓋多長（AI 選地點用）
+  COVER = SLOTS.map(s => {
+    const res = {};
+    for (const type of TOWER_TYPES) {
+      const r = TOWER[type].range, by = [];
+      let len = 0, prog = 0;
+      ROUTES.forEach((R, ri) => {
+        let l = 0;
+        for (let d = 0; d < R.len; d += 8) {
+          const p = pathAt(d, ri);
+          if (Math.hypot(p.x - s.x, p.y - s.y) <= r) { l += 8; prog += d / R.len * 8; }
+        }
+        by.push(l); len += l;
+      });
+      res[type] = { len: len / ROUTES.length, prog: len ? prog / len : 0, by };
+    }
+    return res;
+  });
+  bgCache = null;
+}
+const dist2 = (a, b) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+// 夢霧：地圖上固定的霧、霧笛吹出來的霧、咕咕照亮的地方
+function fogAt(p) { for (const f of FOG) { const dx = (p.x - f.x) / f.rx, dy = (p.y - f.y) / f.ry; if (dx * dx + dy * dy <= 1) return true; } return false; }
+function hornAt(p) {
+  for (const h of G.towers) if (h.type === 'horn' && h.build <= 0 && h.jam <= 0) { const r = tstat(h).range; if (dist2(h, p) <= r * r) return true; }
+  return false;
+}
+function litAt(p, pad = 0) { const L = G && G.owl && G.owl.light; return !!L && dist2(L, p) <= (L.r + pad) * (L.r + pad); }
+const FLY = 46;                   // 空中單位的飛行高度
+
+// ============================================================
+//  存檔（只存最佳成績與聲音設定）
+// ============================================================
+// best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
+const SAVE_KEY = 'starhat_offense_v2';
+let save = { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal' };
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (s && typeof s === 'object') save = Object.assign(save, s, { best: Object.assign({}, s.best), seen: Object.assign({}, s.seen) });
+  else {                                                   // 從第一版原型的存檔接過來
+    const o = JSON.parse(localStorage.getItem('starhat_offense_proto_v1'));
+    if (o && typeof o === 'object') {
+      save.best['9-1'] = Object.assign({}, o.best);
+      save.seenIntro = !!o.seenStory; save.muted = !!o.muted; save.musicOff = !!o.musicOff;
+      if (o.diff) save.diff = o.diff;
+      if (Object.values(o.best || {}).some(v => v > 0)) save.unlocked = 2;
+    }
+  }
+} catch (e) {}
+if (!DIFF[save.diff]) save.diff = 'normal';
+if (Object.values(save.best['9-5'] || {}).some(v => v > 0)) save.unlocked = Math.max(save.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
+save.unlocked = Math.max(1, Math.min(LEVELS.length, save.unlocked | 0));
+save.sel = Math.max(0, Math.min(save.unlocked - 1, save.sel | 0));
+function bestOf(id, diff) { return (save.best[id] && save.best[id][diff]) || 0; }
+function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+// ============================================================
+//  對戰狀態
+// ============================================================
+let G = null;
+const cardFlash = {};
+function newGame(level, diff) {
+  if (level !== LV_IDX) loadLevel(level);
+  const D = DIFF[diff], core = Math.round(D.core * LV.coreMul);
+  G = {
+    level, diff, t: 0, min: 0, speed: 1, paused: false, over: null, endT: 0, stars: 0, banner: 3,
+    gold: 100, eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true,
+    core: { hp: core, max: core, flash: 0, shake: 0 },
+    units: [], towers: [], shots: [], parts: [], rings: [], beams: [], texts: [],
+    ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0 },
+          routeUse: ROUTES.map(() => 1), built: LV.start.length, lastSay: -99, said: {} },
+    cd: { frost: 0, shield: 0, heal: 0 },
+    queue: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
+    stats: { sent: 0, maxEco: 0, lost: 0, spells: 0, breach: 0, bounty: 0, earn: 100, aiEarn: BAL.aiGold, by: {}, scouts: 0, stolen: 0, owlGold: 0 },
+    rewind: { list: [80, 140], warned: false, wave: 0 },
+    belt: BELTS.length ? { dir: 1, t: 16, warned: false, flip: 0 } : null,
+    boss: LV.boss === 'clock' ? { kind: 'clock', windT: 26, warned: false, wind: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
+        : LV.boss === 'raven' ? { kind: 'raven', stormT: 24, warned: false, storm: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+    owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
+    thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
+    tips: {}, toast: null, toastQ: [], late: false,
+  };
+  for (const [slot, type] of LV.start) addTower(slot, type, true);
+}
+function addTower(slot, type, instant) {
+  const s = SLOTS[slot];
+  const t = { id: G.uid++, slot, x: s.x, y: s.y, type, lv: 1, cd: 0.6, jam: 0, jamMax: 1, jamKind: '', fog: fogAt(s), hidden: false,
+              build: instant ? 0 : 3, buildMax: 3, aim: Math.PI, swing: 0, fire: 0, spin: Math.random() * 6 };
+  G.towers.push(t);
+  return t;
+}
+function makeUnit(type, d, route = 0) {
+  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1));
+  const lane = (Math.random() - 0.5) * (D.big ? 10 : 26);   // 在路面上左右散開，一群才不會疊成一根柱子
+  const u = { id: G.uid++, type, d, route, lane, x: p.x - p.dy * lane, y: p.y + p.dx * lane * 0.7, hp, max: hp, age: 0, walk: 0, face: 1, swing: 0, hit: 0,
+              shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false };
+  G.units.push(u);
+  return u;
+}
+function unitAim(u) {
+  const D = UNIT[u.type];
+  return { x: u.x, y: u.y - (D.air ? FLY : 0) - D.h * 0.5 };
+}
+
+// ---------- 出兵 ----------
+function canSend(type) {
+  const D = UNIT[type];
+  return !!G && !G.over && G.min >= D.unlock && G.gold >= D.cost;
+}
+function send(type) {
+  if (!canSend(type)) return false;
+  const D = UNIT[type];
+  G.gold -= D.cost; G.eco += D.eco;
+  G.stats.sent++; G.stats.maxEco = Math.max(G.stats.maxEco, G.eco);
+  G.queue.push(type);
+  const th = G.ai.threat;
+  if (type === 'bandit') th.swarm += 1;
+  else if (type === 'slime') th.swarm += 1.5;
+  else if (type === 'crab') th.armor += 1;
+  else if (type === 'giant') th.big += 1;
+  else if (type === 'balloon') { th.air += 1; th.big += 0.4; }
+  cardFlash[type] = 0.25;
+  SFX.send();
+  return true;
+}
+
+function setRoute(r) {
+  if (!G || ROUTES.length < 2 || G.over) return false;
+  G.route = ((r == null ? G.route + 1 : r) + ROUTES.length) % ROUTES.length;
+  G.routeFlash = 0.6;
+  return true;
+}
+
+// ---------- 維維施法 ----------
+function staffTip() {
+  return { x: VIVI.x + (16 + Math.sin(STAFF_CAST) * 72) * VIVI_S, y: VIVI.y + (-34 - Math.cos(STAFF_CAST) * 72) * VIVI_S };
+}
+function spellReady(id) {
+  if (!G || G.over) return false;
+  if (id === 'ult') return G.ult;
+  return G.mp >= SPELL[id].cost && G.cd[id] <= 0;
+}
+function castSpell(id, x, y) {
+  if (!spellReady(id)) return false;
+  const tip = staffTip();
+  G.cast = 0.5;
+  if (id === 'ult') {
+    G.ult = false;
+    for (const t of G.towers) jamTower(t, 4, 'star');
+    for (const u of G.units) u.hp = Math.min(u.max, u.hp + u.max * 0.3);
+    for (let i = 0; i < 40; i++) G.beams.push({ x0: tip.x, y0: tip.y, x1: 300 + Math.random() * 900, y1: 120 + Math.random() * 440, t: -i * 0.02, dur: 0.5, color: '#ffe46b', star: true });
+    G.flashAll = 0.6;
+    SFX.star();
+    say('vivi', '星辰隕落！大家，趁現在衝啊！', 3);
+    G.stats.spells++;
+    return true;
+  }
+  if (y < HUD_H || y > BAR_Y) return false;
+  const S = SPELL[id];
+  G.mp -= S.cost; G.cd[id] = S.cd;
+  G.beams.push({ x0: tip.x, y0: tip.y, x1: x, y1: y, t: 0, dur: 0.3, color: S.color });
+  ring(x, y, S.r, S.color, 0.55, 0.15);
+  const r2 = S.r * S.r;
+  if (id === 'frost') {
+    for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) jamTower(t, 3.5, 'ice');
+    burst(x, y, 26, '#e8faff', 220, 4, 'star');
+    SFX.freeze();
+  } else {
+    for (const u of G.units) {
+      const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
+      if ((u.x - x) * (u.x - x) + dy * dy > r2) continue;
+      if (id === 'shield') { u.shield = Math.max(u.shield, u.max * 0.45); u.shieldT = 7; }
+      else { u.hp = Math.min(u.max, u.hp + u.max * 0.6); burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
+    }
+    if (id === 'shield') SFX.shield(); else SFX.heal();
+  }
+  G.stats.spells++;
+  return true;
+}
+function jamTower(t, dur, kind) {
+  if (t.build > 0 && !t.upgrading) return;
+  if (G.ai && !G.over && kind !== 'owl') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
+  if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
+  if (kind !== 'star') addText(t.x, t.y - 74, kind === 'ice' ? '凍結！' : kind === 'owl' ? '嚇一跳！' : '停擺！', kind === 'ice' ? '#bff0ff' : '#ffe46b', 16);
+}
+
+// ---------- 傷害 ----------
+function hurt(u, dmg, pierce) {
+  if (u.dead) return;
+  const D = UNIT[u.type];
+  if (D.armor && !pierce) {
+    dmg *= 0.5;
+    if (Math.random() < 0.18) addText(u.x + 10, u.y - 44, '鏘！', '#ffe0b0', 13);
+  }
+  if (G.owl && G.owl.lv >= 3 && litAt(u)) dmg *= 1 - OWL_LV[3].moon;      // 月光羽毛：咕咕照亮的地方受到的傷害變少
+  if (u.shield > 0) { const a = Math.min(u.shield, dmg); u.shield -= a; dmg -= a; }
+  u.hp -= dmg; u.hit = 0.1;
+  if (u.hp <= 0) killUnit(u);
+}
+function killUnit(u) {
+  u.dead = true;
+  const D = UNIT[u.type];
+  const bounty = D.child ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
+  G.ai.gold += bounty; G.stats.lost++; G.stats.bounty += bounty;
+  const ay = u.y - (D.air ? FLY : 0);
+  addText(u.x, ay - D.h - 6, '+' + bounty, '#d9b8ff', 14, 'coin');
+  burst(u.x, ay - D.h * 0.4, D.big ? 20 : 9, D.air ? '#ff8a8a' : '#ffffff', D.big ? 160 : 90, D.big ? 6 : 4);
+  if (D.split) for (let i = 0; i < D.split; i++) makeUnit('mini', Math.max(0, u.d - 4 - i * 14), u.route);
+  if (D.drop) for (let i = 0; i < D.drop; i++) { const b = makeUnit('bandit', Math.max(0, u.d - i * 16), u.route); b.dropped = true; }
+  SFX[D.big ? 'boom' : 'pop']();
+}
+function breach(u) {
+  u.dead = true;
+  const D = UNIT[u.type];
+  G.ai.threat.leak += D.breach * 0.5;
+  if (G.boss && G.boss.shield > 0) {
+    addText(CORE.x - 20 + Math.random() * 40, CORE.y - 110, '擋住了！', '#ffe0a0', 18);
+    burst(CORE.x, CORE.y - 50, 6, '#e0c07a', 120, 4);
+    SFX.punch();
+    return;
+  }
+  const dmg = Math.min(G.core.hp, D.breach);
+  G.core.hp -= dmg;
+  G.core.flash = 0.25; G.core.shake = Math.min(10, 3 + D.breach);
+  G.stats.breach += dmg; G.stats.by[u.type] = (G.stats.by[u.type] || 0) + dmg;
+  addText(CORE.x - 20 + Math.random() * 40, CORE.y - 120, '-' + D.breach, '#ff8fb8', 20 + Math.min(10, D.breach));
+  burst(CORE.x - 22, CORE.y - 30, 6 + D.breach * 2, '#ffd84d', 140, 4, 'star');
+  SFX.breach();
+  const B = G.boss;
+  if (B && B.phases.length && G.core.hp > 0 && G.core.hp / G.core.max <= B.phases[0]) {   // 鐘錶匠張開齒輪護盾
+    B.phases.shift(); B.shield = B.shieldMax;
+    const bonus = Math.round(110 * DIFF[G.diff].ai);
+    G.ai.gold += bonus; G.stats.aiEarn += bonus;
+    if (B.kind === 'clock') say('clock', B.phases.length ? '齒輪護盾，展開！我還沒輸呢！' : '最後的護盾……全部的發條，轉起來！', 3.6);
+    else say('raven', B.phases.length ? '夜帆，升起來！嘎——我還沒輸！' : '最後的夜帆……風啊，把他們吹回去！', 3.6);
+    SFX.warn();
+  }
+}
+
+// ============================================================
+//  每一步的更新
+// ============================================================
+function update(dt) {
+  const g = G;
+  g.t += dt; g.min = g.t / MIN_SEC;
+  g.incomeT -= dt;
+  if (g.incomeT <= 0) {
+    g.incomeT += INCOME_IV;
+    g.gold += Math.round(BAL.income + g.eco); g.stats.earn += Math.round(BAL.income + g.eco);
+    g.incomePulse = 0.6;
+    SFX.coin();
+  }
+  g.incomePulse = Math.max(0, g.incomePulse - dt);
+  g.mp = Math.min(g.mpMax, g.mp + BAL.mpRegen * dt);
+  for (const k in g.cd) g.cd[k] = Math.max(0, g.cd[k] - dt);
+  g.cast = Math.max(0, g.cast - dt);
+  g.spawnT -= dt;
+  if (g.queue.length && g.spawnT <= 0) {
+    const type = g.queue.shift();
+    makeUnit(type, 0, g.route);
+    g.ai.routeUse[g.route] += UNIT[type].cost / 30;
+    g.spawnT = UNIT[type].gap * BAL.spawnIv;
+    ring(PORTAL.x, PORTAL.y, 34, '#ff9fd8', 0.35, 0.3);
+  }
+  updateUnits(dt);
+  updateTowers(dt);
+  updateShots(dt);
+  aiUpdate(dt);
+  rewindUpdate(dt);
+  beltUpdate(dt);
+  bossUpdate(dt);
+  owlUpdate(dt);
+  thiefUpdate(dt);
+  tipsUpdate();
+  updateFx(dt);
+  g.banner = Math.max(0, g.banner - dt);
+  g.routeFlash = Math.max(0, g.routeFlash - dt);
+  g.core.flash = Math.max(0, g.core.flash - dt);
+  g.core.shake = Math.max(0, g.core.shake - dt * 30);
+  if (!g.late && g.min >= 150) { g.late = true; if (typeof setMusic === 'function') setMusic('boss'); }
+  if (g.core.hp <= 0) endGame(true);
+  else if (g.min >= MATCH_MIN) endGame(false);
+}
+function updateUnits(dt) {
+  const g = G;
+  for (const u of g.units) {
+    if (u.dead) continue;
+    const D = UNIT[u.type];
+    u.age += dt; u.hit = Math.max(0, u.hit - dt); u.swing = Math.max(0, u.swing - dt);
+    if (u.shieldT > 0) { u.shieldT -= dt; if (u.shieldT <= 0) u.shield = 0; }
+    let slow = 0;
+    for (const t of g.towers) {
+      if (t.type !== 'sand' || t.build > 0 || t.jam > 0) continue;
+      const st = tstat(t);
+      if (dist2(t, u) <= st.range * st.range) slow = Math.max(slow, st.slow);
+    }
+    u.slow = slow;
+    if (u.back > 0) {
+      const s = Math.min(u.back, 240 * dt);
+      u.d = Math.max(0, u.d - s); u.back -= s;
+    } else {
+      let v = D.speed * (1 - slow);
+      u.belt = 0;
+      if (g.belt && !D.air && u.route === 0) for (const b of BELTS) if (u.d >= b.d0 && u.d <= b.d1) { u.belt = g.belt.dir; v *= g.belt.dir > 0 ? 1.6 : 0.45; }
+      u.d += v * dt; u.walk += v * dt;
+    }
+    const p = pathAt(u.d, u.route);
+    if (u.swing <= 0 && Math.abs(p.dx) > 0.25) u.face = p.dx > 0 ? 1 : -1;
+    u.x = p.x - p.dy * u.lane; u.y = p.y + p.dx * u.lane * 0.7;
+    if (D.punch) {
+      u.punchCd -= dt;
+      if (u.punchCd <= 0) {
+        let best = null, bd = 95 * 95;
+        for (const t of g.towers) {
+          if ((t.build > 0 && !t.upgrading) || t.jam > 0.6) continue;
+          const d2 = dist2(t, u);
+          if (d2 < bd) { bd = d2; best = t; }
+        }
+        if (best) {
+          jamTower(best, 2.2, 'punch');
+          u.swing = 0.4; u.punchCd = 3.5; u.face = best.x > u.x ? 1 : -1;
+          burst((u.x + best.x) / 2, (u.y + best.y) / 2 - 40, 10, '#ffe46b', 160, 4, 'star');
+          SFX.punch();
+        }
+      }
+    }
+    if (u.d >= routeLen(u.route)) breach(u);
+  }
+  g.units = g.units.filter(u => !u.dead);
+}
+function pickTarget(t, st) {
+  const canAir = !!TOWER[t.type].air, r2 = st.range * st.range;
+  let best = null, bestD = -1, pri = -1;
+  for (const u of G.units) {
+    if (u.dead) continue;
+    const D = UNIT[u.type];
+    if (D.air && !canAir) continue;
+    if (dist2(t, u) > r2) continue;
+    const p = t.type === 'bolt' && (D.air || D.big) ? 1 : 0;
+    if (p > pri || (p === pri && u.d > bestD)) { pri = p; bestD = u.d; best = u; }
+  }
+  return best;
+}
+const WIND_RATE = [0, 0.25, 0.4, 0.55], WIND_JAM = [1, 2, 2.5, 3];
+function updateTowers(dt) {
+  // 上鍊塔：旁邊的塔射得更快、停擺更快恢復
+  for (const t of G.towers) t.boost = 0;
+  for (const w of G.towers) {
+    if (w.type !== 'winder' || w.build > 0 || w.jam > 0) continue;
+    const r = tstat(w).range;
+    for (const t of G.towers) if (t !== w && dist2(t, w) <= r * r) t.boost = Math.max(t.boost, w.lv);
+  }
+  const wind = G.boss && G.boss.wind > 0 ? 1.7 : 1;
+  // 藏在霧裡（或黑羽風暴中）而且沒被咕咕照到的塔：看不見，而且會偷襲
+  const storm = G.boss && G.boss.storm > 0;
+  for (const t of G.towers) t.hidden = (storm || t.fog || (LV.towers.includes('horn') && hornAt(t))) && !litAt(t);
+  for (const t of G.towers) {
+    t.swing = Math.max(0, t.swing - dt); t.fire = Math.max(0, t.fire - dt); t.spin += dt * (t.boost ? 1.6 : 1) * wind;
+    if (t.build > 0) {
+      t.build -= dt;
+      if (t.build <= 0) { t.build = 0; t.upgrading = false; ring(t.x, t.y - 20, 40, '#ffe46b', 0.4, 0.3); SFX.build(); }
+      continue;
+    }
+    if (t.jam > 0) { t.jam -= dt * WIND_JAM[t.boost]; continue; }
+    t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind;
+    if (t.type === 'sand' || t.type === 'winder' || t.type === 'horn' || t.cd > 0) continue;
+    const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
+    if (t.type === 'rewinder') {
+      const r2 = st.range * st.range;
+      const hits = G.units.filter(u => !u.dead && u.back <= 0 && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
+      if (hits.length) {
+        for (const u of hits) { u.back = st.push; burst(u.x, u.y - 20, 3, '#c9a0ff', 70, 3); }
+        t.swing = 0.6; t.cd = st.rate;
+        ring(t.x, t.y, st.range, '#b38bff', 0.45, 0.3);
+        SFX.tick();
+      }
+      continue;
+    }
+    if (t.type === 'pendulum') {
+      const r2 = st.range * st.range;
+      const hits = G.units.filter(u => !u.dead && !UNIT[u.type].air && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
+      if (hits.length) {
+        for (const u of hits) hurt(u, st.dmg * amb, false);
+        if (t.hidden) G.ambushed = 1;
+        t.swing = 0.45; t.cd = st.rate;
+        ring(t.x, t.y, st.range, '#e8ecff', 0.35, 0.5);
+        SFX.swing();
+      }
+      continue;
+    }
+    const target = pickTarget(t, st);
+    if (!target) continue;
+    const ap = unitAim(target), mx = t.x, my = t.y - 42;
+    t.aim = Math.atan2(ap.y - my, ap.x - mx);
+    t.cd = st.rate; t.fire = 0.15;
+    if (t.hidden) G.ambushed = 1;
+    const ca = Math.cos(t.aim), sa = Math.sin(t.aim);
+    if (t.type === 'gear') {
+      G.shots.push({ kind: 'bullet', x: mx + ca * 22, y: my + sa * 22, tgt: target, sp: 640, dmg: st.dmg * amb, pierce: false });
+      SFX.shoot();
+    } else if (t.type === 'bolt') {
+      const TD = UNIT[target.type];
+      G.shots.push({ kind: 'arrow', x: mx + ca * 22, y: my + sa * 22, tgt: target, sp: 780, dmg: st.dmg * amb * (TD.air || TD.big ? D.bigMul : 1), pierce: true });
+      SFX.twang();
+    } else if (t.type === 'bomb') {
+      const lead = pathAt(target.d + UNIT[target.type].speed * (1 - target.slow) * 0.7, target.route);
+      G.shots.push({ kind: 'bomb', x0: mx, y0: my - 10, x1: lead.x, y1: lead.y, t: 0, dur: 0.7, dmg: st.dmg * amb, r: D.splash, hit: st.hit });
+      SFX.thump();
+    }
+  }
+}
+function updateShots(dt) {
+  for (const s of G.shots) {
+    if (s.kind === 'bomb') {
+      s.t += dt;
+      if (s.t >= s.dur) {
+        s.done = true;
+        const r2 = s.r * s.r;
+        const c = { x: s.x1, y: s.y1 };
+        const hits = G.units.filter(u => !u.dead && !UNIT[u.type].air && dist2(u, c) <= r2).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
+        for (const u of hits) hurt(u, s.dmg, true);
+        burst(s.x1, s.y1 - 10, 16, '#ffb03d', 170, 5);
+        ring(s.x1, s.y1, s.r, '#ffb03d', 0.35, 0.3);
+        SFX.boom();
+      }
+      continue;
+    }
+    const tp = s.tgt.dead ? s.last || { x: s.x, y: s.y } : unitAim(s.tgt);
+    s.last = tp;
+    const dx = tp.x - s.x, dy = tp.y - s.y, d = Math.hypot(dx, dy), step = s.sp * dt;
+    s.ang = Math.atan2(dy, dx);
+    if (d <= step + 6) {
+      s.done = true;
+      if (!s.tgt.dead) hurt(s.tgt, s.dmg, s.pierce);
+      burst(tp.x, tp.y, 3, s.kind === 'arrow' ? '#bff0ff' : '#ffe0a0', 60, 2.5);
+    } else { s.x += dx / d * step; s.y += dy / d * step; }
+  }
+  G.shots = G.shots.filter(s => !s.done);
+}
+
+// ---------- 特效 ----------
+function addText(x, y, s, color, size = 16, kind = '') { G.texts.push({ x, y, s, color, size, t: 0, dur: 1.1, kind }); }
+function burst(x, y, n, color, sp = 120, size = 4, shape = 'dot') {
+  if (G.parts.length > 700) return;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = sp * (0.3 + Math.random() * 0.7);
+    G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.5 + Math.random() * 0.4, max: 0.9, size: size * (0.6 + Math.random() * 0.6), color, shape });
+  }
+}
+function ring(x, y, r, color, dur = 0.45, from = 0.2) { G.rings.push({ x, y, r, color, t: 0, dur, from }); }
+function updateFx(dt) {
+  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.vx *= 0.97; p.life -= dt; }
+  G.parts = G.parts.filter(p => p.life > 0);
+  for (const r of G.rings) r.t += dt;
+  G.rings = G.rings.filter(r => r.t < r.dur);
+  for (const b of G.beams) b.t += dt;
+  G.beams = G.beams.filter(b => b.t < b.dur);
+  for (const x of G.texts) { x.t += dt; x.y -= 30 * dt; }
+  G.texts = G.texts.filter(x => x.t < x.dur);
+  if (G.flashAll) G.flashAll = Math.max(0, G.flashAll - dt);
+  if (G.rewind.wave > 0) G.rewind.wave = Math.max(0, G.rewind.wave - dt);
+  if (G.over) G.endT += dt;
+}
+
+// ============================================================
+//  鐘錶匠（夢魘的 AI）：看你派什麼兵，就蓋什麼塔反制
+// ============================================================
+const AI_LINES = { clock: {
+  bolt: ['天上飛的？發條弩炮，瞄準！', '熱氣球？讓弩炮把你射下來！'],
+  bomb: ['硬殼？鬧鐘炸彈專治硬殼！', '叮鈴鈴——炸彈鬧鐘響囉！'],
+  sand: ['這麼大一隻……讓沙漏把你拖慢！'],
+  pendulum: ['一大群小兵？鐘擺刀掃乾淨！'],
+  swap: ['拆掉沒用的，換一座新的！'],
+  bank: ['叮噹叮噹……你在存錢對吧？我全都聽到了！'],
+  up: ['升級！齒輪轉得更快啦！', '再上緊一點發條……'],
+}, raven: {
+  bolt: ['天上飛的？魚叉砲，瞄準！', '嘎嘎，熱氣球？叉下來當晚餐！'],
+  bomb: ['硬殼？海膽炸彈專治硬殼！', '刺刺的海膽，送你們一顆！'],
+  sand: ['這麼大一隻……讓瞌睡燈籠哄你睡覺。'],
+  pendulum: ['一大群小兵？海草鞭甩乾淨！'],
+  rewinder: ['漩渦轉起來，把你們沖回去！'],
+  horn: ['看得見又怎樣？霧笛，吹起來！', '嗚——讓霧把一切都藏起來。'],
+  swap: ['拆掉沒用的，換一座新的。嘎。'],
+  bank: ['嘎嘎……你在存糖晶對吧？我聞到亮晶晶的味道了！'],
+  up: ['升級！嘎嘎！', '再亮一點、再兇一點……'],
+} };
+function aiSay(key, force) {
+  const A = G.ai;
+  if (!force && G.t - A.lastSay < 10) return;
+  const list = AI_LINES[CH.foe][key];
+  if (!list) return;
+  A.lastSay = G.t;
+  say(CH.foe, list[(A.said[key] = (A.said[key] || 0) + 1) % list.length], 3.6);
+}
+function aiUpdate(dt) {
+  const A = G.ai;
+  A.incomeT -= dt;
+  if (A.incomeT <= 0) { A.incomeT += INCOME_IV; A.tick++; const inc = (BAL.aiBase + BAL.aiGrow * A.tick) * DIFF[G.diff].ai * LV.ai; A.gold += inc; G.stats.aiEarn += inc; }
+  const k = Math.exp(-dt * Math.LN2 / 25);
+  for (const key in A.threat) A.threat[key] *= k;
+  const ku = Math.exp(-dt * Math.LN2 / 30);
+  for (let r = 0; r < A.routeUse.length; r++) A.routeUse[r] = Math.max(0.5, A.routeUse[r] * ku);
+  A.think -= dt; A.swapT = Math.max(0, (A.swapT || 0) - dt);
+  if (A.think <= 0) { A.think = 1.2; aiThink(); }
+}
+function towerWorth(t) { return TOWER[t.type].cost + (t.lv > 1 ? upCost(t.type, 1) : 0) + (t.lv > 2 ? upCost(t.type, 2) : 0); }
+// 這座塔在這個空地能打到多長的路：常有夥伴走的那條路算比較重
+function coverLen(slot, type) {
+  const c = COVER[slot][type];
+  if (c.by.length < 2) return c.len;
+  const use = G.ai.routeUse, mx = Math.max(...use);
+  return c.by.reduce((a, l, r) => a + l * (0.3 + 0.7 * use[r] / mx), 0);
+}
+function pickSlot(type, empty) {
+  let best = empty[0], bs = -1;
+  const late = type === 'bolt' || type === 'bomb' || type === 'rewinder' ? 0.9 : 0.5;
+  for (const i of empty) {
+    let s;
+    if (type === 'winder') {                               // 上鍊塔：蓋在塔最多的地方
+      const r = TOWER.winder.range;
+      s = 1 + G.towers.reduce((a, t) => a + (dist2(t, SLOTS[i]) <= r * r ? t.lv : 0), 0);
+    } else if (type === 'horn') {                          // 霧笛：蓋在「沒有霧的塔」最多的地方
+      const r = TOWER.horn.range;
+      s = 1 + G.towers.reduce((a, t) => a + (dist2(t, SLOTS[i]) <= r * r && t.type !== 'horn' ? t.lv * (t.fog ? 0.25 : 1) : 0), 0);
+    } else s = coverLen(i, type) * (0.6 + late * COVER[i][type].prog) * (FOG.length && fogAt(SLOTS[i]) ? 1.15 : 1);
+    s *= 0.9 + Math.random() * 0.2;
+    if (s > bs) { bs = s; best = i; }
+  }
+  return best;
+}
+function aiBuild(slot, type, counter, line) {
+  G.ai.gold -= TOWER[type].cost;
+  addTower(slot, type, false);
+  G.ai.built++;
+  if (counter) aiSay(line || type, !G.ai.said[line || type]);
+}
+function aiUpgrade(t) {
+  G.ai.gold -= upCost(t.type, t.lv);
+  t.lv++; t.build = 1.5; t.buildMax = 1.5; t.upgrading = true;
+  aiSay('up', false);
+}
+// 依威脅算出各種反制塔「需要的總等級」（一座三級塔 = 3）
+function aiNeeds() {
+  const th = G.ai.threat;
+  let airOn = 0, bigOn = 0, armorOn = 0, swarmOn = 0;
+  for (const u of G.units) {
+    const D = UNIT[u.type];
+    if (D.air) airOn++; else if (u.type === 'giant') bigOn++; else if (D.armor) armorOn++; else swarmOn++;
+  }
+  const air = th.air + airOn * 0.8, big = th.big + bigOn * 0.6, armor = th.armor + armorOn * 0.3, swarm = th.swarm + swarmOn * 0.2;
+  const need = {
+    bolt: Math.max(air > 0.3 ? 2 + air * 1.6 : 0, big > 0.5 ? big * 1.3 : 0),
+    bomb: armor > 1 ? 1 + armor * 0.5 : 0,
+    sand: big > 0.8 ? Math.min(4, 1 + big * 0.4) : 0,
+    pendulum: swarm > 4 ? 1 + swarm / 6 : 0,
+  };
+  // 新塔：被打穿就蓋倒帶鐘；塔常被凍住就蓋上鍊塔
+  if (LV.towers.includes('rewinder')) need.rewinder = th.leak > 1.5 ? Math.min(6, 1 + th.leak * 0.5) : 0;
+  if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
+  // 咕咕一直來照：渡鴉就蓋霧笛，把塔重新藏起來
+  if (LV.towers.includes('horn')) need.horn = th.scout > 1.2 ? Math.min(5, 1 + th.scout * 0.5) : 0;
+  // 夢魘聽得到金幣聲：大型兵快解鎖時，你存了很多錢，他就先準備弩炮
+  const bank = G.gold;
+  let hoard = 0;
+  if (G.min >= UNIT.balloon.unlock - 8) hoard = bank / UNIT.balloon.cost * 1.5;
+  else if (G.min >= UNIT.giant.unlock - 5) hoard = bank / UNIT.giant.cost * 0.8;
+  if (hoard > 1.5) {
+    need.bolt = Math.max(need.bolt, Math.min(9, hoard));
+    if (!G.ai.said.bank) aiSay('bank', true);
+  }
+  return need;
+}
+const AI_PRIO = { bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8 };
+function aiThink() {
+  const A = G.ai;
+  if (G.towers.some(t => t.build > 0)) return;          // 一次只蓋一座
+  const have = Object.fromEntries(TOWER_TYPES.map(k => [k, 0]));
+  for (const t of G.towers) have[t.type] += t.lv;
+  const need = aiNeeds();
+  let want = null, wd = 0.5;
+  for (const k in need) {
+    const d = (need[k] - have[k]) * AI_PRIO[k];
+    if (d > wd) { wd = d; want = k; }
+  }
+  const empty = SLOTS.map((s, i) => i).filter(i => !G.towers.some(t => t.slot === i));
+  if (want) {
+    const own = G.towers.filter(t => t.type === want);
+    const mine = own.filter(t => t.lv < 3).sort((a, b) => a.lv - b.lv);
+    if (empty.length && (own.length < 2 || !mine.length)) {   // 先多蓋一座，讓路上更多地方打得到
+      if (A.gold >= TOWER[want].cost) aiBuild(pickSlot(want, empty), want, true);
+      return;                                                 // 存錢蓋反制塔
+    }
+    if (mine.length) {
+      if (A.gold >= upCost(want, mine[0].lv)) aiUpgrade(mine[0]);
+      return;
+    }
+    if (A.swapT > 0) return;
+    // 沒有空地、反制塔也都滿級：拆掉一座現在用不到的塔來換
+    const victim = G.towers.filter(t => t.type !== want && have[t.type] - t.lv >= (need[t.type] || 0))
+                           .sort((a, b) => towerWorth(a) - towerWorth(b))[0];
+    const refund = victim ? Math.round(towerWorth(victim) * 0.5) : 0;
+    if (victim && A.gold + refund >= TOWER[want].cost) {
+      A.gold += refund; A.swapT = 15;
+      G.towers.splice(G.towers.indexOf(victim), 1);
+      burst(victim.x, victim.y - 30, 14, '#c9a46a', 140, 5);
+      aiBuild(victim.slot, want, true, 'swap');
+    }
+    return;
+  }
+  if (empty.length) {                                      // 沒有特別要反制的：先把空地蓋滿
+    let type = 'gear';
+    if (have.gear >= 3) type = A.threat.swarm > 3 && have.pendulum < 3 ? 'pendulum' : have.bomb < 2 ? 'bomb' : 'gear';
+    if (A.gold >= TOWER[type].cost) aiBuild(pickSlot(type, empty), type, false);
+    return;
+  }
+  let best = null, bs = 0;
+  for (const t of G.towers) {
+    if (t.lv >= 3) continue;
+    const c = upCost(t.type, t.lv);
+    if (A.gold < c) continue;
+    const s = (t.type === 'winder' || t.type === 'horn' ? 160 : coverLen(t.slot, t.type) + 40) * (1 + (need[t.type] || 0) * 0.3) / c;
+    if (s > bs) { bs = s; best = t; }
+  }
+  if (best) aiUpgrade(best);
+}
+
+// ---------- 夢魘的技能：時間倒轉 ----------
+function rewindUpdate() {
+  const r = G.rewind;
+  if (!r.list.length) return;
+  const at = r.list[0];
+  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
+  if (G.min >= at) {
+    r.list.shift(); r.warned = false; r.wave = 1.2;
+    for (const u of G.units) { u.back = 100; burst(u.x, u.y - 20, 4, '#c9a0ff', 80, 4); }
+    SFX.rewind();
+  }
+}
+
+// ---------- 發條工坊：輸送帶一下往前、一下倒轉 ----------
+function beltUpdate(dt) {
+  const b = G.belt;
+  if (!b) return;
+  b.t -= dt; b.flip = Math.max(0, b.flip - dt);
+  if (!b.warned && b.t <= 2.5) {
+    b.warned = true;
+    if (b.dir > 0) { say('clock', '輸送帶，倒轉！', 2.6); SFX.warn(); }
+  }
+  if (b.t <= 0) {
+    b.dir = -b.dir; b.warned = false; b.flip = 1;
+    b.t = b.dir > 0 ? 16 : 9;
+    SFX.rewind();
+  }
+}
+
+// ---------- 鐘面頂樓：鐘錶匠的技能 ----------
+function bossUpdate(dt) {
+  const B = G.boss;
+  if (!B) return;
+  B.shield = Math.max(0, B.shield - dt);
+  if (B.kind === 'raven') return ravenUpdate(B, dt);
+  if (B.wind > 0) { B.wind -= dt; return; }
+  B.windT -= dt;
+  if (!B.warned && B.windT <= 2.5) { B.warned = true; say('clock', '上緊發條！全部的塔，加速！', 2.6); SFX.warn(); }
+  if (B.windT <= 0) {
+    B.wind = 6; B.windT = 34; B.warned = false;
+    for (const t of G.towers) ring(t.x, t.y - 30, 46, '#ffb03d', 0.5, 0.2);
+    SFX.wind();
+  }
+}
+
+// ---------- 渡鴉渡口：黑羽風暴，所有的塔都藏起來偷襲 ----------
+function ravenUpdate(B, dt) {
+  if (B.storm > 0) { B.storm -= dt; return; }
+  B.stormT -= dt;
+  if (!B.warned && B.stormT <= 2.5) { B.warned = true; say('raven', '黑羽，遮住天空！', 2.6); SFX.warn(); }
+  if (B.stormT <= 0) { B.storm = 7; B.stormT = 30; B.warned = false; SFX.storm(); }
+}
+
+// ============================================================
+//  第十章：咕咕偵察
+// ============================================================
+function owlReady() { return !!(G && G.owl && !G.over && G.owl.cd <= 0); }
+function owlHome() { return { x: OWL.x + 6, y: OWL.y - 40 }; }
+function owlScout(x, y) {
+  if (!owlReady() || y < HUD_H || y > BAR_Y) return false;
+  const O = G.owl, L = OWL_LV[O.lv];
+  if (O.light) O.fade = { x: O.light.x, y: O.light.y, r: O.light.r, t: 0.5 };
+  O.light = null; O.state = 'fly'; O.tx = x; O.ty = y; O.cd = L.cd;
+  G.stats.scouts++;
+  SFX.hoot();
+  return true;
+}
+function owlUpCost() { return G && G.owl && G.owl.lv < 3 ? OWL_UP[G.owl.lv] : 0; }
+function owlUpgrade() {
+  const O = G && G.owl;
+  if (!O || G.over || O.lv >= 3 || G.gold < OWL_UP[O.lv]) return false;
+  G.gold -= OWL_UP[O.lv]; G.stats.owlGold += OWL_UP[O.lv];
+  O.lv++;
+  if (O.light) O.light.r = OWL_LV[O.lv].r;
+  burst(O.x, O.y - 20, 18, '#fff0a8', 160, 5, 'star');
+  say('owl', O.lv === 2 ? '咕咕升到二級！照到的塔會被我嚇一跳，停擺一下咕！' : '咕咕升到三級！月光羽毛：我照亮的地方，夥伴受到的傷害變少咕！', 3.4);
+  SFX.star();
+  return true;
+}
+function owlUpdate(dt) {
+  const O = G.owl;
+  if (!O) return;
+  O.cd = Math.max(0, O.cd - dt);
+  if (O.fade) { O.fade.t -= dt; if (O.fade.t <= 0) O.fade = null; }
+  const fly = (x, y) => {
+    const dx = x - O.x, dy = y - O.y, d = Math.hypot(dx, dy), step = OWL_SPEED * dt;
+    if (Math.abs(dx) > 2) O.face = dx > 0 ? 1 : -1;
+    if (d <= step) { O.x = x; O.y = y; return true; }
+    O.x += dx / d * step; O.y += dy / d * step; return false;
+  };
+  if (O.state === 'fly') {
+    if (fly(O.tx, O.ty - 74)) {
+      const L = OWL_LV[O.lv];
+      O.state = 'hover';
+      O.light = { x: O.tx, y: O.ty, r: L.r, t: L.dur, max: L.dur };
+      ring(O.tx, O.ty, L.r, '#fff3c0', 0.6, 0.1);
+      let seen = 0;
+      for (const t of G.towers) if (dist2(t, O.light) <= L.r * L.r) {
+        if (t.hidden) seen++;
+        if (L.scare) jamTower(t, L.scare, 'owl');
+      }
+      G.ai.threat.scout += BAL.scoutThreat * seen;
+      if (seen) addText(O.tx, O.ty - 110, '找到 ' + seen + ' 座塔！', '#fff3c0', 17);
+    }
+  } else if (O.state === 'hover') {
+    O.light.t -= dt;
+    O.y = O.ty - 74 + Math.sin(G.t * 3) * 4;
+    if (O.light.t <= 0) { O.fade = { x: O.light.x, y: O.light.y, r: O.light.r, t: 0.5 }; O.light = null; O.state = 'back'; }
+  } else if (O.state === 'back') {
+    const h = owlHome();
+    if (fly(h.x, h.y)) O.state = 'home';
+  }
+}
+
+// ---------- 沉睡森林：烏鴉喜歡亮晶晶的東西，糖晶存太多會被偷走 ----------
+function thiefUpdate(dt) {
+  const R = G.thief;
+  if (!R) return;
+  if (R.fly) { R.fly.t += dt; if (R.fly.t >= R.fly.dur) R.fly = null; }
+  R.t -= dt;
+  if (!R.warned && R.t <= 4) {
+    R.warned = true;
+    if (G.gold >= THIEF_MIN) { say('raven', '嘎嘎……好香的糖晶。孩子們，去拿過來！', 3); SFX.caw(); }
+  }
+  if (R.t <= 0) {
+    R.t = 26; R.warned = false;
+    const take = G.gold >= THIEF_MIN ? Math.round(G.gold * 0.35) : 0;
+    R.fly = { t: 0, dur: 2.6, take };
+    if (take) {
+      G.gold -= take; G.stats.stolen += take;
+      G.ai.gold += Math.round(take * 0.5); G.stats.aiEarn += Math.round(take * 0.5);
+      addText(VIVI.x + 40, VIVI.y - 120, '被偷走 ' + take + ' 糖晶！', '#ff9fd8', 20);
+      SFX.steal();
+    }
+  }
+}
+
+// ---------- 對話與提示 ----------
+function say(who, text, dur = 4.5) {
+  if (!G) return;
+  if ((who === 'clock' || who === 'raven') && G.toastQ.length > 1) return;
+  G.toastQ.push({ who, text, dur, t: 0 });
+}
+function tip(key, who, text) { if (G.tips[key]) return; G.tips[key] = 1; say(who, text, 5); }
+function tipsUpdate() {
+  const g = G;
+  const L = LV.id;
+  if (g.t > 1) {
+    if (L === '9-2') tip('start', 'owl', '路分成上下兩條了咕！按下面的「換路」或 T 鍵，之後出發的夥伴就會走另一條。');
+    else if (L === '9-4') tip('start', 'owl', '輸送帶往前轉的時候，夥伴會跑得好快！看準時機再派大隊咕！');
+    else if (L === '9-5') tip('start', 'owl', '鐘錶匠會定時「上緊發條」讓塔變快。那 6 秒先別派大隊咕！');
+    else if (L === '10-1') tip('start', 'owl', '霧裡藏著看不見的塔！按右下角的「咕咕偵察」或 G 鍵，再點霧，我就飛過去照亮它咕！');
+    else if (L === '10-2') tip('start', 'owl', '先派我去霧裡看看，再決定夥伴走上路還是下路咕！');
+    else if (L === '10-3') tip('start', 'owl', '糖晶超過 ' + THIEF_MIN + ' 就會被烏鴉盯上！聽到「嘎」就趕快把糖晶花掉咕。');
+    else if (L === '10-4') tip('start', 'owl', '黑羽風暴會把所有的塔藏起來偷襲。風暴來的時候，讓我照亮夥伴前面的路咕！');
+    else tip('start', 'owl', '先派幾個強盜小弟出發！每派一隻，糖晶收入就會增加咕！');
+  }
+  if (g.towers.some(t => t.type === 'rewinder' && t.build <= 0 && !t.hidden)) tip('rewinder', 'vivi', tname('rewinder') + '蓋好了！先用冰霜新星把它凍住，夥伴就不會被推回去！');
+  if (g.towers.some(t => t.type === 'horn' && t.build <= 0 && !t.hidden)) tip('horn', 'moen', '那是霧笛，它會把旁邊的塔藏進霧裡。讓咕咕照過去，就看得見了。');
+  if (g.ambushed && g.owl) tip('ambush', 'vivi', '看不見的塔在偷襲我們！霧裡的塔傷害比較高，咕咕，照亮那邊！');
+  if (g.owl && g.owl.lv === 1 && g.min >= 25 && g.gold >= OWL_UP[1]) tip('owlup', 'owl', '糖晶夠了的話，按「升級」讓我變強！二級會把照到的塔嚇得停擺一下咕。');
+  if (g.towers.some(t => t.type === 'winder' && t.build <= 0)) tip('winder', 'moen', '上鍊塔旁邊的塔會變快。冰霜新星要連上鍊塔一起凍住。');
+  if (g.t > 14 && g.stats.sent < 4) tip('eco', 'owl', '上面的「+收入／6秒」越高，之後錢來得越快。多派幾隻咕！');
+  if (g.min >= 30) tip('crab', 'owl', '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！');
+  if (g.stats.lost >= 14) tip('bounty', 'owl', '被打倒的夥伴會變成夢魘的金幣！點一下塔，看清楚它打得到什麼咕。');
+  if (g.mp >= 98 && g.t > 30) tip('mp', 'vivi', '魔力滿了！選冰霜新星，再點塔最多的地方，把它們凍起來！');
+  if (g.min >= 60) tip('giant', 'owl', '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！');
+  if (g.min >= 90) tip('balloon', 'owl', '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！');
+  if (g.min >= 150) tip('late', 'owl', '只剩 30 分鐘了咕！把糖晶全部派出去！');
+  if (g.stats.breach > 0) tip('breach', 'vivi', CH.n === 10 ? '打中霧燈了！大家繼續加油！' : '打中鐘塔了！大家繼續加油！');
+}
+
+// ---------- 結束 ----------
+function endGame(win) {
+  G.over = win ? 'win' : 'lose'; G.endT = 0;
+  G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
+  if (win) {
+    const b = save.best[LV.id] = save.best[LV.id] || {};
+    b[G.diff] = Math.max(b[G.diff] || 0, G.stars);
+    save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, G.level + 2));
+    writeSave();
+    for (const t of G.towers) { t.jam = 99; t.jamMax = 99; t.jamKind = 'star'; }
+    for (let i = 0; i < 5; i++) burst(CORE.x - 40 + Math.random() * 80, CORE.y - 60 - Math.random() * 160, 24, i % 2 ? '#ffd84d' : '#ff9fd8', 260, 6, 'star');
+    SFX.win();
+  } else SFX.lose();
+  hold = null; aim = null;
+  if (typeof setMusic === 'function') setMusic(win ? 'title' : null);
+}

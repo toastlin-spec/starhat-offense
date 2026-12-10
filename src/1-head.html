@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星帽小法師：午夜前的反攻</title>
+<meta name="claude:search" content="一款攻塔策略小遊戲：派出強盜小弟、軟糖史萊姆、鉗子蟹、薑餅巨人和熱氣球，沿著彎曲的道路進攻發條鐘塔。對手會看你派什麼兵來蓋塔反制，你要用冰霜新星、魔法護盾、治癒之光輔助，在午夜鐘響前打破鐘塔核心。Q版手繪風格的 3/4 俯視戰場，玩法像是反過來玩的塔防對戰（tower offense）。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  /* VOICE: 童話繪本般的冒險，溫暖又帶一點午夜前的緊張感
+     IDEA: 發條鐘塔前的夜間庭院，像一張會動的桌遊地圖
+     PICTURE: 整個畫面就是戰場：奶油色石板路、發條防禦塔、會走的鐘塔核心
+     COLOUR and TYPE: 沿用原作的深紫夜色、奶油色、星星黃與糖果粉；系統黑體 900
+     LAYOUT: 1280×720 等比縮放置中；上方狀態列，下方出兵卡與魔法按鈕 */
+  :root{--bg:#1d1533;--fg:#ffffff;--accent:#ffe46b;color-scheme:dark}
+  html{height:100%;box-sizing:border-box;background:var(--bg);overflow:hidden}
+  body{margin:0;height:100%;box-sizing:border-box;overflow:hidden;background:var(--bg);color:var(--fg);
+    padding:env(safe-area-inset-top,0px) max(10px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(10px,env(safe-area-inset-left,0px));
+    display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;touch-action:none;outline:none}
+  #rotate{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);color:var(--fg);font:900 22px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;text-align:center;z-index:5}
+  #rotate .phone{width:56px;height:96px;border:6px solid var(--accent);border-radius:14px;animation:rot 1.8s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
+  @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+  @media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="星帽小法師：午夜前的反攻 遊戲畫面"></canvas>
+<div id="rotate"><div class="phone"></div><div>請將手機橫放來遊玩</div></div>
+<script>
+(() => {
+'use strict';
+
+// ============================================================
+//  基本設定
+// ============================================================
+const W = 1280, H = 720;
+const HUD_H = 70;                 // 上方狀態列高度
+const BAR_Y = 604;                // 下方出兵列的頂端
+const OUT = '#3a2a4a';            // Q版粗輪廓色（沿用原作）
+const FONT = '"Microsoft JhengHei","PingFang TC","Noto Sans TC","Heiti TC",sans-serif';
+const MAX_RES = 1.6;
+const MIN_SEC = 1.5;              // 真實 1.5 秒 = 遊戲時鐘 1 分鐘
+const MATCH_MIN = 180;            // 9:00 → 12:00
+const INCOME_IV = 6;              // 每 6 秒發一次糖晶收入
+
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+let T = 0;                        // 動畫用的真實時間
+
+// ============================================================
+//  畫面縮放與快取
+// ============================================================
+let scale = 1, K = 1;
+let bgCache = null, vignette = null;
+const glowCache = {};
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const cs = getComputedStyle(document.body);
+  const aw = document.body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const ah = document.body.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  scale = Math.max(0.1, Math.min(aw / W, ah / H));
+  K = Math.min(scale * dpr, MAX_RES);
+  cv.style.width = Math.floor(W * scale) + 'px'; cv.style.height = Math.floor(H * scale) + 'px';
+  cv.width = Math.floor(W * K); cv.height = Math.floor(H * K);
+  bgCache = null; vignette = null;
+}
+window.addEventListener('resize', resize);
+function makeLayer(paint) {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(W * K); c.height = Math.ceil(H * K);
+  const g = c.getContext('2d'); g.scale(K, K); paint(g);
+  return c;
+}
+function glow(color) {
+  if (!glowCache[color]) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, color); gr.addColorStop(1, color + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    glowCache[color] = c;
+  }
+  return glowCache[color];
+}
+function drawGlow(x, y, r, color, alpha = 1) {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(glow(color), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+}
+
+// ============================================================
+//  繪圖小工具（沿用原作）
+// ============================================================
+function rrect(x, y, w, h, r, c = ctx) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function ell(x, y, rx, ry, c = ctx) { c.beginPath(); c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2); }
+function circ(x, y, r, c = ctx) { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, Math.PI * 2); }
+function fillStroke(fill, lw = 4, stroke = OUT, c = ctx) {
+  c.fillStyle = fill; c.fill();
+  if (lw) { c.lineWidth = lw; c.strokeStyle = stroke; c.stroke(); }
+}
+function txt(s, x, y, size, color, align = 'center', sw = 0, stroke = OUT) {
+  ctx.font = `900 ${size}px ${FONT}`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (sw) { ctx.lineJoin = 'round'; ctx.lineWidth = sw; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+// 自動換行，回傳用掉的行數
+function wrapText(s, x, y, maxW, lineH, size, color, align = 'left') {
+  ctx.font = `900 ${size}px ${FONT}`;
+  const lines = [];
+  let line = '';
+  for (const ch of s) {
+    if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ''; }
+    line += ch;
+  }
+  if (line) lines.push(line);
+  lines.forEach((l, i) => txt(l, x, y + i * lineH, size, color, align));
+  return lines.length;
+}
+function drawStar(x, y, r, fill, stroke = OUT, lw = 3) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.48 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (lw) { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+function snowflake(x, y, r, color = '#bff0ff') {
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI / 3;
+    ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
+  }
+}
+// 齒輪：n 齒，rot 旋轉角
+function drawGear(x, y, r, n, rot, color, lw = 3) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const a0 = i * Math.PI / n, a1 = (i + 1) * Math.PI / n, rr = i % 2 ? r : r * 1.22;
+    ctx.arc(0, 0, rr, a0, a1);
+  }
+  ctx.closePath(); fillStroke(color, lw);
+  circ(0, 0, r * 0.36); fillStroke('#4a3d6b', lw * 0.7);
+  ctx.restore();
+}
+// 糖晶（我方金錢）
+function drawCrystal(x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(9, -3); ctx.lineTo(0, 12); ctx.lineTo(-9, -3); ctx.closePath();
+  fillStroke('#ff9fd8', 2.5);
+  ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(3, -3); ctx.lineTo(0, 9); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fill();
+  ctx.restore();
+}
+// 夢魘金幣（敵方金錢）
+function drawNightCoin(x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  circ(0, 0, 10); fillStroke('#8a5ae0', 2.5);
+  ctx.beginPath(); ctx.arc(0, 0, 6, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(2.5, 0, 5, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.fillStyle = '#ffd84d'; ctx.fill();
+  ctx.restore();
+}
+function drawLock(x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath(); ctx.arc(0, -6, 8, Math.PI, 0); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke();
+  rrect(-12, -6, 24, 19, 4); fillStroke('#9a8fae', 3);
+  circ(0, 3, 3); ctx.fillStyle = OUT; ctx.fill();
+  ctx.restore();
+}
+function drawClockFace(x, y, r, minutes, lw = 3) {
+  circ(x, y, r); fillStroke('#fff6e8', lw);
+  ctx.strokeStyle = OUT; ctx.lineCap = 'round';
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6, r0 = r * (i % 3 ? 0.78 : 0.68);
+    ctx.lineWidth = i % 3 ? 1.5 : 2.5;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88); ctx.stroke();
+  }
+  const total = (CH ? CH.hour : 9) * 60 + minutes;
+  const ha = (total / 60 % 12) / 12 * Math.PI * 2 - Math.PI / 2, ma = (total % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  ctx.lineWidth = Math.max(2.5, r * 0.12); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ha) * r * 0.5, y + Math.sin(ha) * r * 0.5); ctx.stroke();
+  ctx.lineWidth = Math.max(2, r * 0.08); ctx.strokeStyle = '#e8484f'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ma) * r * 0.76, y + Math.sin(ma) * r * 0.76); ctx.stroke();
+  circ(x, y, Math.max(2, r * 0.1)); ctx.fillStyle = OUT; ctx.fill();
+}
+
+// ============================================================
+//  魔法圖示（沿用原作的四種）
+// ============================================================
+function drawSpellIcon(id, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (id === 'frostnova') { circ(0, 0, 19); fillStroke('#d9f6ff', 3); snowflake(0, 0, 13, '#3d9fd0'); }
+  else if (id === 'barrier') {
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(17, -12); ctx.quadraticCurveTo(16, 10, 0, 21); ctx.quadraticCurveTo(-16, 10, -17, -12); ctx.closePath();
+    fillStroke('#c9a8ff', 3);
+    drawStar(0, 0, 8, '#fff6c0', OUT, 2);
+  } else if (id === 'heal') {
+    ctx.beginPath(); ctx.moveTo(0, 16);
+    ctx.bezierCurveTo(-24, 0, -12, -20, 0, -8); ctx.bezierCurveTo(12, -20, 24, 0, 0, 16);
+    fillStroke('#7be38a', 3);
+    ctx.fillStyle = '#fff'; ctx.fillRect(-2.5, -8, 5, 15); ctx.fillRect(-7.5, -3, 15, 5);
+  } else if (id === 'starfall') {
+    drawStar(0, 2, 17, '#ffe46b', OUT, 3); drawStar(-15, -14, 5, '#fff', OUT, 1.5); drawStar(15, -15, 6, '#fff', OUT, 1.5);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+//  原作角色：維維、咕咕、莫恩，以及進攻夥伴
+//  （原作的敵人都面向左邊；薑餅巨人面向右邊）
+// ============================================================
+const STAFF_CAST = 0.95;
+const WIZ_PAL = { boot: '#6b4a3a', robe: '#4f7cf0', trim: '#ffd84d', hair: '#8a5a3c', skin: '#ffe3c8', eye: OUT, blush: 'rgba(255,120,150,.55)', hat: '#7a4fe0', brim: '#6a3fd0', staff: '#fdf6ff', orb: '#ff8fc8' };
+function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const br = Math.sin(t * 3) * 1.5;
+  ell(-10, -3, 9, 5); fillStroke(pal.boot);
+  ell(10, -3, 9, 5); fillStroke(pal.boot);
+  ctx.beginPath(); ctx.moveTo(-25, -4);
+  ctx.quadraticCurveTo(-22, -32, -13, -46 + br); ctx.lineTo(13, -46 + br);
+  ctx.quadraticCurveTo(22, -32, 25, -4); ctx.quadraticCurveTo(0, 4, -25, -4); ctx.closePath();
+  fillStroke(pal.robe);
+  ctx.strokeStyle = pal.trim; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-22, -9); ctx.quadraticCurveTo(0, -2, 22, -9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -44 + br); ctx.lineTo(0, -8); ctx.stroke();
+  drawStar(0, -30 + br * 0.5, 5.5, pal.trim, OUT, 2);
+  const hy = -76 + br;
+  ell(-24, hy + 6, 9, 13); fillStroke(pal.hair);
+  ell(24, hy + 6, 9, 13); fillStroke(pal.hair);
+  circ(0, hy, 30); fillStroke(pal.skin);
+  ctx.fillStyle = pal.hair;
+  ctx.beginPath(); ctx.moveTo(-28, hy - 8); ctx.quadraticCurveTo(-16, hy - 2, -8, hy - 14);
+  ctx.quadraticCurveTo(0, hy - 4, 10, hy - 14); ctx.quadraticCurveTo(20, hy - 3, 28, hy - 8);
+  ctx.lineTo(28, hy - 24); ctx.lineTo(-28, hy - 24); ctx.closePath(); ctx.fill();
+  const blink = (t % 4) > 3.86;
+  ctx.fillStyle = pal.eye; ctx.strokeStyle = pal.eye;
+  if (blink) {
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-13, hy + 3); ctx.lineTo(-3, hy + 3); ctx.moveTo(7, hy + 3); ctx.lineTo(17, hy + 3); ctx.stroke();
+  } else {
+    ell(-8, hy + 2, 4.8, 6.8); ctx.fill(); ell(12, hy + 2, 4.8, 6.8); ctx.fill();
+    ctx.fillStyle = '#fff'; circ(-6.5, hy - 1, 2); ctx.fill(); circ(13.5, hy - 1, 2); ctx.fill();
+  }
+  ctx.fillStyle = pal.blush; ell(-18, hy + 13, 6, 3.5); ctx.fill(); ell(22, hy + 13, 6, 3.5); ctx.fill();
+  ctx.beginPath(); ctx.arc(3, hy + 12, 5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+  const hb = hy - 20, sw = Math.sin(t * 2) * 3;
+  ctx.beginPath(); ctx.moveTo(-26, hb); ctx.quadraticCurveTo(-12, hb - 50, 26 + sw, hb - 74);
+  ctx.quadraticCurveTo(12, hb - 40, 26, hb); ctx.closePath();
+  fillStroke(pal.hat);
+  ctx.beginPath(); ctx.moveTo(-25, hb - 3); ctx.lineTo(25, hb - 3); ctx.lineTo(22, hb - 14); ctx.lineTo(-21, hb - 14); ctx.closePath();
+  fillStroke(pal.trim, 3);
+  ell(0, hb, 42, 9); fillStroke(pal.brim);
+  drawStar(-1, hb - 30, 4, '#ffe98a', OUT, 0); drawStar(11, hb - 47, 3, '#ffe98a', OUT, 0);
+  drawStar(26 + sw, hb - 74, 9, glowColor || '#ffd84d', OUT, 3);
+  const a = cast > 0 ? STAFF_CAST : 0.25 + Math.sin(t * 2) * 0.04;
+  ctx.save(); ctx.translate(16, -34 + br); ctx.rotate(a);
+  rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
+  ctx.strokeStyle = pal.orb; ctx.lineWidth = 3;
+  for (let k = -64; k < 8; k += 14) { ctx.beginPath(); ctx.moveTo(-3, k + 6); ctx.lineTo(3, k); ctx.stroke(); }
+  if (glowColor) drawGlow(0, -72, cast > 0 ? 42 : 28, glowColor, 0.6);
+  circ(0, -72, 13); fillStroke(pal.orb, 3);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
+  for (let k = 0; k < 26; k++) { const an = k * 0.55, rr = k * 0.42; ctx.lineTo(Math.cos(an) * rr, -72 + Math.sin(an) * rr); }
+  ctx.stroke();
+  ctx.restore();
+  circ(16, -34 + br, 7); fillStroke(pal.skin, 3);
+  ctx.restore();
+}
+function drawOwl(x, y, t, shoot, s = 1, fly = false) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+  const hop = fly ? 0 : shoot > 0 ? -4 : Math.sin(t * 2.5) * 1;
+  ctx.translate(0, hop);
+  if (fly) { ell(-5, -4, 4, 3); fillStroke('#ffb03d', 2); ell(5, -4, 4, 3); fillStroke('#ffb03d', 2); }
+  else { ell(-6, -2, 5, 3); fillStroke('#ffb03d', 2.5); ell(6, -2, 5, 3); fillStroke('#ffb03d', 2.5); }
+  const flap = fly ? 1.5 + Math.sin(t * 16) * 0.75 : shoot > 0 ? 0.8 : 0;
+  ctx.save(); ctx.translate(-16, -24); ctx.rotate(-0.3 - flap); ell(0, 6, 7, 13); fillStroke('#8a5a3a', 3); ctx.restore();
+  ctx.save(); ctx.translate(16, -24); ctx.rotate(0.3 + flap); ell(0, 6, 7, 13); fillStroke('#8a5a3a', 3); ctx.restore();
+  ell(0, -22, 18, 21); fillStroke('#a8764a', 3.5);
+  ell(0, -15, 11, 12); ctx.fillStyle = '#f2dcc0'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-15, -36); ctx.lineTo(-14, -48); ctx.lineTo(-6, -40); ctx.closePath(); fillStroke('#a8764a', 3);
+  ctx.beginPath(); ctx.moveTo(15, -36); ctx.lineTo(14, -48); ctx.lineTo(6, -40); ctx.closePath(); fillStroke('#a8764a', 3);
+  circ(-7, -28, 7.5); fillStroke('#fff', 2.5); circ(7, -28, 7.5); fillStroke('#fff', 2.5);
+  if ((t % 5) > 4.85) { ctx.fillStyle = OUT; ctx.fillRect(-11, -29, 8, 2.5); ctx.fillRect(3, -29, 8, 2.5); }
+  else { ctx.fillStyle = OUT; circ(-6, -28, 3.6); ctx.fill(); circ(8, -28, 3.6); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(-3, -22); ctx.lineTo(3, -22); ctx.lineTo(0, -16); ctx.closePath(); fillStroke('#ffb03d', 2);
+  ctx.restore();
+}
+function head(x, y, r, color = '#ffd5ad') { circ(x, y, r); fillStroke(color, 3.5); }
+function feet(step) {
+  ell(-8 + step * 5, -3, 7, 5); fillStroke('#5a3d2e', 3);
+  ell(8 - step * 5, -3, 7, 5); fillStroke('#5a3d2e', 3);
+}
+function swingOf(e, len = 0.3) { return e.swing > 0 ? Math.sin((1 - e.swing / len) * Math.PI) : 0; }
+function drawBandit(e) {
+  const sw = swingOf(e);
+  ell(0, -24, 19, 17); fillStroke('#b4713f', 3.5);
+  ctx.beginPath(); ctx.moveTo(-18, -17); ctx.quadraticCurveTo(0, -12, 18, -17); ctx.lineWidth = 5; ctx.strokeStyle = '#5b3a26'; ctx.stroke();
+  head(0, -52, 21);
+  ctx.beginPath(); ctx.arc(0, -52, 21, Math.PI, 0); ctx.lineTo(21, -56); ctx.quadraticCurveTo(0, -50, -21, -56); ctx.closePath();
+  fillStroke('#e8484f', 3.5);
+  ctx.beginPath(); ctx.moveTo(18, -62); ctx.lineTo(32, -70); ctx.lineTo(30, -57); ctx.closePath(); fillStroke('#e8484f', 3);
+  ctx.beginPath(); ctx.moveTo(18, -59); ctx.lineTo(33, -53); ctx.lineTo(25, -49); ctx.closePath(); fillStroke('#e8484f', 3);
+  ctx.fillStyle = '#fff'; circ(-8, -64, 2.2); ctx.fill(); circ(5, -68, 2.2); ctx.fill(); circ(12, -60, 2.2); ctx.fill();
+  rrect(-21, -52, 28, 10, 5); ctx.fillStyle = '#2b2238'; ctx.fill();
+  ctx.fillStyle = '#fff'; circ(-14, -47, 3.4); ctx.fill(); circ(-3, -47, 3.4); ctx.fill();
+  ctx.fillStyle = OUT; circ(-15, -47, 1.8); ctx.fill(); circ(-4, -47, 1.8); ctx.fill();
+  ctx.beginPath(); ctx.arc(-9, -33, 4, 1.15 * Math.PI, 1.85 * Math.PI); ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.save(); ctx.translate(-14, -28); ctx.rotate(-0.3 - sw * 1.6);
+  ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(-7, -30); ctx.quadraticCurveTo(0, -42, 7, -30); ctx.lineTo(3, 2); ctx.closePath();
+  fillStroke('#c98b50', 3);
+  circ(0, 0, 5.5); fillStroke('#ffd5ad', 3);
+  ctx.restore();
+}
+function drawSlime(e, s = 1) {
+  const wob = Math.sin(e.age * 6 + e.id) * 0.08;
+  ctx.save(); ctx.scale(s * (1 + wob), s * (1 - wob));
+  ctx.beginPath(); ctx.moveTo(-26, 0); ctx.quadraticCurveTo(-28, -40, 0, -44); ctx.quadraticCurveTo(28, -40, 26, 0); ctx.closePath();
+  fillStroke('#6edc78', 3.5);
+  ell(-10, -30, 6, 4); ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fill();
+  ctx.fillStyle = OUT; circ(-9, -20, 3.5); ctx.fill(); circ(5, -20, 3.5); ctx.fill();
+  ctx.beginPath(); ctx.arc(-2, -12, 4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.restore();
+}
+function drawCrab(e) {
+  const sw = swingOf(e), step = e.moving ? Math.sin(e.walk * 0.2) * 3 : 0;
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const s of [-1, 1]) for (const k of [0, 1, 2]) { ctx.beginPath(); ctx.moveTo(s * (10 + k * 6), -12); ctx.lineTo(s * (24 + k * 6), (k % 2 ? step : -step)); ctx.stroke(); }
+  ell(0, -22, 30, 18); fillStroke('#ff6a5a', 4);
+  ctx.strokeStyle = '#e0483a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, -14, 18, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+  for (const x of [-12, 4]) { ctx.beginPath(); ctx.moveTo(x, -36); ctx.lineTo(x, -48); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); circ(x, -51, 5.5); fillStroke('#fff', 2.5); ctx.fillStyle = OUT; circ(x - 1.5, -51, 2.2); ctx.fill(); }
+  ctx.save(); ctx.translate(-30, -30); ctx.rotate(-0.3 - sw * 0.8);
+  ell(-6, -6, 12, 9); fillStroke('#ff7a6a', 3);
+  ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(-24, -20); ctx.lineTo(-15, -4); ctx.closePath(); fillStroke('#ff7a6a', 2.5);
+  ctx.restore();
+  ell(30, -34, 10, 8); fillStroke('#ff7a6a', 3);
+}
+// 薑餅巨人（原點在腳底，面向右）swing：揮拳動畫 0～1
+function drawGingerbread(x, y, s, swing, ratio) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const B = '#c98a4a', icing = '#fff6e8';
+  ell(-22, -10, 20, 14); fillStroke(B, 4); ell(22, -10, 20, 14); fillStroke(B, 4);
+  ctx.save(); ctx.translate(-34, -74); ctx.rotate(0.5); ell(0, 20, 15, 28); fillStroke(B, 4); ctx.restore();
+  rrect(-38, -94, 76, 84, 28); fillStroke(B, 4);
+  ctx.save(); ctx.translate(30, -76); ctx.rotate(-0.5 - swing * 1.3); ell(0, 24, 16, 30); fillStroke(B, 4);
+  ctx.strokeStyle = icing; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-10, 32); ctx.lineTo(10, 32); ctx.stroke(); ctx.restore();
+  for (const [bx, by] of [[0, -74], [0, -52], [0, -30]]) { circ(bx, by, 6); fillStroke(['#ff8fc8', '#ffd84d', '#7be38a'][(-by / 22 | 0) % 3], 2.5); }
+  circ(0, -124, 36); fillStroke(B, 4);
+  ctx.fillStyle = OUT; circ(-2, -130, 5); ctx.fill(); circ(18, -130, 5); ctx.fill();
+  ctx.strokeStyle = icing; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(8, -118, 13, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-28, -148); ctx.quadraticCurveTo(0, -158, 28, -148); ctx.stroke();
+  ctx.strokeStyle = '#6b4020'; ctx.lineWidth = 3;
+  if (ratio < 0.66) { ctx.beginPath(); ctx.moveTo(-24, -86); ctx.lineTo(-14, -66); ctx.lineTo(-24, -46); ctx.stroke(); }
+  if (ratio < 0.33) { ctx.beginPath(); ctx.moveTo(26, -142); ctx.lineTo(12, -122); ctx.lineTo(22, -102); ctx.stroke(); }
+  ctx.restore();
+}
+function drawBalloon(e) {
+  const sw = Math.sin(e.age * 2) * 0.05;
+  ctx.save(); ctx.rotate(sw);
+  ell(0, -82, 32, 36); fillStroke('#ff6a6a', 3.5);
+  ell(0, -82, 13, 36); ctx.fillStyle = '#ffd84d'; ctx.fill();
+  ell(0, -82, 32, 36); ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, -48); ctx.lineTo(-12, -40); ctx.lineTo(12, -40); ctx.lineTo(14, -48); fillStroke('#e8484f', 3);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-11, -40); ctx.lineTo(-15, -22); ctx.moveTo(11, -40); ctx.lineTo(15, -22); ctx.stroke();
+  head(0, -28, 10);
+  ctx.beginPath(); ctx.arc(0, -28, 10, Math.PI, 0); ctx.closePath(); fillStroke('#e8484f', 2.5);
+  ctx.fillStyle = OUT; circ(-5, -26, 1.8); ctx.fill(); circ(2, -26, 1.8); ctx.fill();
+  rrect(-17, -24, 34, 22, 5); fillStroke('#b5733f', 3.5);
+  ctx.strokeStyle = '#8a5530'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-17, -13); ctx.lineTo(17, -13); ctx.stroke();
+  ctx.restore();
+}
+// 莫恩（被救回後的樣子）
+function drawMoen(x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+  drawGlow(0, -80, 110, '#7af0ff', 0.2 + Math.sin(t * 3) * 0.06);
+  ctx.beginPath(); ctx.moveTo(-40, -10);
+  for (let i = 0; i <= 8; i++) ctx.lineTo(-40 + i * 10, i % 2 ? -2 : -14);
+  ctx.lineTo(28, -70); ctx.lineTo(-28, -70); ctx.closePath();
+  fillStroke('#3a2858', 4);
+  ctx.strokeStyle = '#b38bff'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, -68); ctx.lineTo(0, -12); ctx.stroke();
+  head(0, -94, 26, '#d9cfe8');
+  ctx.fillStyle = OUT; ell(-10, -94, 3.5, 5); ctx.fill(); ell(8, -94, 3.5, 5); ctx.fill();
+  ctx.fillStyle = '#fff'; circ(-9, -96, 1.3); ctx.fill(); circ(9, -96, 1.3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,140,170,.45)'; ell(-16, -84, 5, 3); ctx.fill(); ell(14, -84, 5, 3); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -84, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+  const hb = -112;
+  ctx.beginPath(); ctx.moveTo(-34, hb); ctx.quadraticCurveTo(-10, hb - 60, -40, hb - 96); ctx.quadraticCurveTo(10, hb - 60, 34, hb); ctx.closePath();
+  fillStroke('#2a1d40', 4);
+  ell(0, hb, 50, 10); fillStroke('#3a2858', 4);
+  ctx.beginPath(); ctx.arc(-6, hb - 34, 9, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(-3, hb - 34, 7, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.fillStyle = '#ffe14d'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-40, -20); ctx.lineTo(-48, -120); ctx.lineWidth = 6; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#6a5a8a'; ctx.stroke();
+  drawGlow(-49, -128, 26, '#c08aff', 0.8);
+  ctx.beginPath(); ctx.moveTo(-49, -142); ctx.lineTo(-40, -128); ctx.lineTo(-49, -114); ctx.lineTo(-58, -128); ctx.closePath(); fillStroke('#c08aff', 3);
+  circ(-40, -60, 7); fillStroke('#d9cfe8', 3);
+  ctx.restore();
+}
+// 新角色：夢魘手下的鐘錶匠（原點在腳底）
+function drawClockmaker(x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.save(); ctx.translate(22, -36); ctx.rotate(t * 3);
+  rrect(-3, -16, 6, 16, 2); fillStroke('#c9a46a', 2.5);
+  ell(-7, -19, 7, 5); fillStroke('#e0c07a', 2.5); ell(7, -19, 7, 5); fillStroke('#e0c07a', 2.5);
+  ctx.restore();
+  ell(-9, -3, 7, 4); fillStroke('#4a3d6b', 3); ell(9, -3, 7, 4); fillStroke('#4a3d6b', 3);
+  ell(0, -28, 23, 22); fillStroke('#d9b56a', 3.5);
+  drawClockFace(0, -28, 12, (t * 40) % 720, 2.5);
+  circ(0, -64, 19); fillStroke('#f2dcc0', 3.5);
+  ctx.fillStyle = 'rgba(255,140,170,.45)'; ell(-12, -58, 4, 2.5); ctx.fill();
+  ctx.fillStyle = OUT; circ(-7, -67, 2.6); ctx.fill(); circ(7, -67, 2.6); ctx.fill();
+  circ(7, -67, 6.5); ctx.lineWidth = 2.5; ctx.strokeStyle = '#c9a46a'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(13, -64); ctx.quadraticCurveTo(18, -56, 14, -48); ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -58); ctx.quadraticCurveTo(-8, -63, -15, -56); ctx.quadraticCurveTo(-7, -53, 0, -56);
+  ctx.quadraticCurveTo(7, -53, 15, -56); ctx.quadraticCurveTo(8, -63, 0, -58); ctx.closePath(); fillStroke('#ffffff', 2);
+  rrect(-14, -104, 28, 24, 4); fillStroke('#4a3070', 3);
+  ctx.fillStyle = '#ffd84d'; ctx.fillRect(-13, -89, 26, 5);
+  ell(0, -81, 23, 5); fillStroke('#3a2458', 3);
+  drawGear(0, -97, 5, 6, t * 2, '#e0c07a', 2);
+  ctx.restore();
+}
+// 第十章的新角色：擺渡的渡鴉（戴斗笠、提著霧燈；原點在腳底）
+function drawRaven(x, y, s, t, lamp = true) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const br = Math.sin(t * 2.4) * 1.2;
+  // 腳
+  ctx.strokeStyle = '#ffb03d'; ctx.lineWidth = 3;
+  for (const fx of [-9, 9]) { ctx.beginPath(); ctx.moveTo(fx, -10); ctx.lineTo(fx, -2); ctx.moveTo(fx - 6, -1); ctx.lineTo(fx, -3); ctx.lineTo(fx + 6, -1); ctx.stroke(); }
+  // 霧燈（提在右手）
+  if (lamp) {
+    ctx.beginPath(); ctx.moveTo(26, -34); ctx.lineTo(34, -104); ctx.lineWidth = 6; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#8a5a3a'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(34, -104); ctx.quadraticCurveTo(46, -108, 48, -96); ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke();
+    const sw = Math.sin(t * 2) * 0.12;
+    ctx.save(); ctx.translate(48, -96); ctx.rotate(sw);
+    drawGlow(0, 16, 30, '#7af0e0', 0.55 + Math.sin(t * 5) * 0.1);
+    rrect(-8, 4, 16, 22, 4); fillStroke('rgba(160,250,235,.85)', 2.5);
+    ctx.fillStyle = '#e8fffb'; ell(0, 16, 3.5, 6); ctx.fill();
+    rrect(-10, 0, 20, 5, 2); fillStroke('#4a4a7a', 2); rrect(-10, 25, 20, 5, 2); fillStroke('#4a4a7a', 2);
+    ctx.restore();
+  }
+  // 身體與翅膀
+  ell(-22, -34, 9, 20); fillStroke('#2e2c58', 3);
+  ell(0, -36 + br * 0.5, 25, 29); fillStroke('#3b3a6b', 3.5);
+  ell(2, -30 + br * 0.5, 15, 19); ctx.fillStyle = '#56578f'; ctx.fill();
+  ctx.save(); ctx.translate(22, -40 + br * 0.5); ctx.rotate(-0.5); ell(0, 6, 8, 15); fillStroke('#2e2c58', 3); ctx.restore();
+  // 圍巾
+  ctx.beginPath(); ctx.moveTo(-18, -58 + br); ctx.quadraticCurveTo(0, -50 + br, 18, -58 + br); ctx.lineTo(18, -64 + br); ctx.quadraticCurveTo(0, -56 + br, -18, -64 + br); ctx.closePath(); fillStroke('#5ad0c0', 2.5);
+  ctx.beginPath(); ctx.moveTo(-14, -56 + br); ctx.lineTo(-20, -38 + br); ctx.lineTo(-10, -40 + br); ctx.closePath(); fillStroke('#5ad0c0', 2.5);
+  // 頭
+  const hy = -78 + br;
+  circ(0, hy, 21); fillStroke('#3b3a6b', 3.5);
+  ctx.beginPath(); ctx.moveTo(-6, hy + 1); ctx.quadraticCurveTo(-30, hy + 4, -34, hy + 10); ctx.quadraticCurveTo(-18, hy + 12, -4, hy + 9); ctx.closePath(); fillStroke('#ffc24d', 2.5);
+  ctx.beginPath(); ctx.moveTo(-6, hy + 6); ctx.lineTo(-26, hy + 8); ctx.lineWidth = 1.5; ctx.strokeStyle = OUT; ctx.stroke();
+  circ(-7, hy - 4, 6.5); fillStroke('#ffffff', 2); circ(9, hy - 4, 6.5); fillStroke('#ffffff', 2);
+  ctx.fillStyle = OUT; circ(-8, hy - 3, 3); ctx.fill(); circ(8, hy - 3, 3); ctx.fill();
+  ctx.fillStyle = '#3b3a6b'; ctx.fillRect(-14, hy - 11, 28, 5);              // 半垂的眼皮
+  ctx.beginPath(); ctx.moveTo(-14, hy - 6); ctx.lineTo(16, hy - 6); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.fillStyle = 'rgba(150,170,255,.35)'; ell(12, hy + 8, 4, 2.5); ctx.fill();
+  // 斗笠
+  const hb = hy - 14;
+  ctx.beginPath(); ctx.moveTo(-40, hb + 4); ctx.lineTo(0, hb - 26); ctx.lineTo(40, hb + 4); ctx.quadraticCurveTo(0, hb + 10, -40, hb + 4); ctx.closePath(); fillStroke('#d9b56a', 3);
+  ctx.strokeStyle = 'rgba(138,90,58,.6)'; ctx.lineWidth = 1.5;
+  for (const k of [-24, -10, 10, 24]) { ctx.beginPath(); ctx.moveTo(0, hb - 24); ctx.lineTo(k, hb + 4); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-20, hb - 8); ctx.quadraticCurveTo(0, hb - 4, 20, hb - 8); ctx.lineWidth = 3; ctx.strokeStyle = '#5ad0c0'; ctx.stroke();
+  // 頭頂翹起的羽毛
+  ctx.beginPath(); ctx.moveTo(4, hb - 22); ctx.quadraticCurveTo(14, hb - 36, 8, hb - 44); ctx.quadraticCurveTo(4, hb - 32, 0, hb - 24); ctx.closePath(); fillStroke('#3b3a6b', 2);
+  ctx.restore();
+}
+// 會飛的小烏鴉（偷糖晶、黑羽風暴用；原點在身體中央）
+function drawCrow(x, y, s, t, face = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * face, s); ctx.lineJoin = 'round';
+  const f = Math.sin(t * 18) * 0.9;
+  ctx.save(); ctx.rotate(-0.4 - f); ell(-4, -12, 7, 15); fillStroke('#2e2c58', 2.5); ctx.restore();
+  ell(0, 0, 15, 10); fillStroke('#3b3a6b', 2.5);
+  circ(-13, -5, 8); fillStroke('#3b3a6b', 2.5);
+  ctx.beginPath(); ctx.moveTo(-19, -5); ctx.lineTo(-30, -2); ctx.lineTo(-19, 0); ctx.closePath(); fillStroke('#ffc24d', 2);
+  circ(-14, -7, 2.5); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(13, -2); ctx.lineTo(24, -6); ctx.lineTo(22, 4); ctx.closePath(); fillStroke('#2e2c58', 2);
+  ctx.save(); ctx.rotate(0.3 + f); ell(4, -10, 6, 13); fillStroke('#4a4a80', 2.5); ctx.restore();
+  ctx.restore();
+}
+// 師父（白鬍子的老法師；原點在腳底）
+function drawMaster(x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const br = Math.sin(t * 2) * 1.2;
+  // 法杖（月亮）
+  ctx.beginPath(); ctx.moveTo(-34, -4); ctx.lineTo(-40, -118); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = '#a8703f'; ctx.stroke();
+  drawGlow(-41, -128, 26, '#fff0a8', 0.6);
+  ctx.beginPath(); ctx.arc(-41, -128, 11, 0.6 * Math.PI, 1.9 * Math.PI); ctx.arc(-37, -131, 9, 1.9 * Math.PI, 0.6 * Math.PI, true); ctx.closePath(); fillStroke('#ffe46b', 2.5);
+  // 長袍
+  ell(-12, -3, 10, 5); fillStroke('#6b4a3a', 3); ell(12, -3, 10, 5); fillStroke('#6b4a3a', 3);
+  ctx.beginPath(); ctx.moveTo(-32, -4); ctx.quadraticCurveTo(-28, -40, -16, -62 + br); ctx.lineTo(16, -62 + br); ctx.quadraticCurveTo(28, -40, 32, -4); ctx.quadraticCurveTo(0, 4, -32, -4); ctx.closePath();
+  fillStroke('#5a4fb0', 3.5);
+  ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-29, -10); ctx.quadraticCurveTo(0, -3, 29, -10); ctx.stroke();
+  drawStar(-14, -24, 4, '#ffe98a', OUT, 0); drawStar(16, -34, 3.5, '#ffe98a', OUT, 0);
+  circ(-30, -40 + br, 7); fillStroke('#ffe3c8', 3);
+  // 頭與鬍子
+  const hy = -86 + br;
+  circ(0, hy, 24); fillStroke('#ffe3c8', 3.5);
+  ctx.beginPath(); ctx.moveTo(-20, hy + 4); ctx.quadraticCurveTo(-26, hy + 40, -6, hy + 58); ctx.quadraticCurveTo(0, hy + 50, 4, hy + 60); ctx.quadraticCurveTo(26, hy + 40, 20, hy + 4);
+  ctx.quadraticCurveTo(0, hy + 16, -20, hy + 4); ctx.closePath(); fillStroke('#fbfbff', 3);
+  ctx.strokeStyle = 'rgba(160,160,200,.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-8, hy + 20); ctx.quadraticCurveTo(-10, hy + 36, -4, hy + 48); ctx.moveTo(8, hy + 20); ctx.quadraticCurveTo(10, hy + 36, 6, hy + 46); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, hy + 10); ctx.quadraticCurveTo(-4, hy + 4, 0, hy + 10); ctx.quadraticCurveTo(4, hy + 4, 14, hy + 10); ctx.lineWidth = 5; ctx.strokeStyle = '#fbfbff'; ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = OUT; ctx.stroke();
+  circ(0, hy + 4, 4.5); fillStroke('#ffc8a8', 2);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = OUT;
+  ctx.beginPath(); ctx.arc(-9, hy - 4, 4.5, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(9, hy - 4, 4.5, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke();
+  ctx.fillStyle = '#fbfbff'; ell(-10, hy - 12, 7, 3); ctx.fill(); ell(10, hy - 12, 7, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,120,150,.45)'; ell(-16, hy + 6, 4.5, 3); ctx.fill(); ell(16, hy + 6, 4.5, 3); ctx.fill();
+  // 大帽子
+  const hb = hy - 16, sw = Math.sin(t * 1.6) * 3;
+  ctx.beginPath(); ctx.moveTo(-28, hb); ctx.quadraticCurveTo(-8, hb - 56, -36 + sw, hb - 84); ctx.quadraticCurveTo(8, hb - 48, 28, hb); ctx.closePath(); fillStroke('#3d3a8a', 3.5);
+  ell(0, hb, 46, 10); fillStroke('#2e2c70', 3.5);
+  ctx.beginPath(); ctx.arc(-4, hb - 28, 7, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(-1, hb - 28, 5.5, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.fillStyle = '#ffe46b'; ctx.fill();
+  drawStar(10, hb - 14, 3.5, '#ffe98a', OUT, 0); drawStar(-16, hb - 50, 3, '#ffe98a', OUT, 0);
+  drawStar(-36 + sw, hb - 84, 6, '#ffe46b', OUT, 2);
+  ctx.restore();
+}
