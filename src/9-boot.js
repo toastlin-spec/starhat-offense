@@ -9,6 +9,8 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   get save() { return save; },
   get rest() { return rest; }, get modal() { return modal; }, get note() { return note; }, resting, cheatsOn, parseSaveFile, freshSave,
   UPGRADES, ITEMS, SPELL_IDS, spellStat, pointsLeft, totalStars, endGame,
+  GEAR, gearOf, gearOwned, gearBonus, goldSet, ACHIEVEMENTS, achvDone, achvVal, achvClaimable, checkAchv, spellCd, owlLv,
+  setShopTab: (i, s) => { shopTab = i; if (s) styleTab = s; },
 };
 loadLevel(0);
 resize();

@@ -288,11 +288,11 @@ function drawSpellBtn(b) {
   if (hv && ready) { circ(b.x, y, r - 4); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
   drawSpellIcon(S.icon, b.x, y - 5, 1.3);
   if (!isUlt && G.cd[b.id] > 0) {
-    ctx.beginPath(); ctx.moveTo(b.x, y); ctx.arc(b.x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.cd[b.id] / S.cd); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(b.x, y); ctx.arc(b.x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.cd[b.id] / spellCd(b.id)); ctx.closePath();
     ctx.fillStyle = 'rgba(30,22,58,.6)'; ctx.fill();
     txt(String(Math.ceil(G.cd[b.id])), b.x, y - 4, 22, '#ffffff', 'center', 5);
   } else if (!ready) { circ(b.x, y, r - 2); ctx.fillStyle = 'rgba(30,22,58,.5)'; ctx.fill(); }
-  const label = isUlt ? (G.ult ? '每場一次' : '用過了') : S.cost + ' 魔力';
+  const label = isUlt ? (!G.ult ? '用過了' : G.fx.set ? '還有 ' + G.ult + ' 次' : '每場一次') : S.cost + ' 魔力';
   rrect(b.x - 30, y + r - 16, 60, 20, 10); ctx.fillStyle = isUlt ? '#ffd84d' : (G.mp >= S.cost ? '#7ad7ff' : '#9a90b0'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
   txt(label, b.x, y + r - 5.5, 12, OUT);
   circ(b.x - r + 6, y - r + 8, 10); ctx.fillStyle = OUT; ctx.fill();
@@ -330,7 +330,7 @@ function owlAim() {
 }
 function owlUpBtn() { if (G.paused || G.over) return; if (!owlUpgrade()) SFX.fizzle(); }
 function drawOwlPanel() {
-  const O = G.owl, L = OWL_LV[O.lv], b = OWL_BTN, ready = owlReady(), aiming = aim === 'owl', hv = hovered(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+  const O = G.owl, L = owlLv(O.lv), b = OWL_BTN, ready = owlReady(), aiming = aim === 'owl', hv = hovered(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
   if (aiming) drawGlow(b.x, b.y, b.r + 34, '#fff3c0', 0.9 + Math.sin(T * 8) * 0.1);
   circ(b.x, b.y, b.r); fillStroke('#fff6e8', aiming ? 5 : 3.5);
   if (hv && ready) { circ(b.x, b.y, b.r - 4); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd88a'; ctx.stroke(); }
@@ -378,12 +378,12 @@ function drawTooltip() {
     const r = b.id === 'ult' ? 42 : 38;
     if (hovered(b.x - r, BAR_Y + 56 - r, r * 2, r * 2)) {
       const S = b.id === 'ult' ? ULT : SPELL[b.id];
-      title = S.name; sub = '按 ' + S.key + '・Lv' + spellLv(b.id); body = spellDesc(b.id, spellLv(b.id)); x = b.x - 160;
-      foot = b.id === 'ult' ? '不用魔力，每場只能用一次' : `消耗 ${S.cost} 魔力・冷卻 ${S.cd} 秒・選好後點地圖施放`;
+      title = S.name; sub = '按 ' + S.key + '・Lv' + spellLv(b.id); body = spellDesc(b.id, spellLv(b.id), G.sp[b.id]); x = b.x - 160;
+      foot = b.id === 'ult' ? (G.fx.set ? '不用魔力，金色套裝：每場可以用 2 次' : '不用魔力，每場只能用一次') : `消耗 ${S.cost} 魔力・冷卻 ${+spellCd(b.id).toFixed(1)} 秒・選好後點地圖施放`;
     }
   }
   if (G.owl) {
-    const b = OWL_BTN, L = OWL_LV[G.owl.lv];
+    const b = OWL_BTN, L = owlLv(G.owl.lv);
     if (hovered(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2)) {
       title = '咕咕偵察'; sub = '按 G・Lv' + G.owl.lv; x = b.x - 300;
       body = '點地圖，咕咕會飛過去照亮一圈，看穿霧裡的塔' + (L.scare ? '，還會把它們嚇得停擺 ' + L.scare + ' 秒' : '') + (L.moon ? '；照亮的地方夥伴少受 25% 傷害' : '') + '。';
@@ -434,7 +434,7 @@ function drawAimPreview() {
   txt(msg, W / 2, BAR_Y - 26, 16, '#ffffff');
 }
 function drawOwlAim() {
-  const r = OWL_LV[G.owl.lv].r;
+  const r = owlLv(G.owl.lv).r;
   if (pointer.in && !lastTouch && pointer.y > HUD_H && pointer.y < BAR_Y) {
     const { x, y } = pointer;
     circ(x, y, r); ctx.fillStyle = 'rgba(255,243,192,.12)'; ctx.fill();
@@ -586,6 +586,7 @@ function drawResult() {
   });
   drawRewardLine(W / 2, y + 322);
   rrect(x + 40, y + 350, w - 80, 92, 16); ctx.fillStyle = win ? '#ffeef6' : '#efeaff'; ctx.fill();
+  drawAchvLine(W / 2, y + 470);
   if (win) {
     const [who, line] = WIN_LINES[LV.id];
     drawPortrait(who, x + 84, y + 396, 30);
@@ -1089,6 +1090,7 @@ function render() {
   else if (state === 'savefile') drawSaveFile();
   else if (state === 'shop') drawShop();
   else if (state === 'book') drawBook();
+  else if (state === 'achv') drawAchv();
   else if (state === 'play' && G) {
     drawField();
     drawAimPreview();

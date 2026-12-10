@@ -49,12 +49,12 @@ function spellStat(id, lv) {
   if (id === 'heal') return { amt: 0.6 + 0.1 * k, regen: lv >= 5 };
   return { jam: 4 + 0.5 * k, heal: 0.3 + 0.05 * k };
 }
-function spellDesc(id, lv) {
-  const P = spellStat(id, lv), pct = v => Math.round(v * 100) + '%';
+function spellDesc(id, lv, P = spellStat(id, lv)) {     // P：戰鬥中傳入這一場的實際數值（含造型加成）
+  const pct = v => Math.round(v * 100) + '%';
   if (id === 'frost') return `凍住範圍內的塔 ${+P.dur.toFixed(1)} 秒。` + (lv >= 5 ? '範圍變大 10%。' : '');
   if (id === 'shield') return `替範圍內的夥伴罩上護盾，擋下 ${pct(P.amt)} 血量的傷害 7 秒。`;
   if (id === 'heal') return `範圍內的夥伴回復 ${pct(P.amt)} 血量。` + (P.regen ? '之後 4 秒每秒再回 5%。' : '');
-  return `每場只能用一次：全場的塔停擺 ${P.jam} 秒，所有夥伴回復 ${pct(P.heal)} 血量。`;
+  return `每場只能用一次：全場的塔停擺 ${+P.jam.toFixed(1)} 秒，所有夥伴回復 ${pct(P.heal)} 血量。`;
 }
 const spellLv = id => save.spells[id] || 1;
 const spellInfo = id => id === 'ult' ? ULT : SPELL[id];
@@ -83,15 +83,20 @@ shopReady = true;
 fixShopSave();
 writeSave();
 
-// ---------- 開場：套用強化、魔法等級、補給品 ----------
+// ---------- 開場：套用強化、魔法等級、造型、補給品 ----------
 function applyMeta(g) {
-  const u = save.up;
-  g.gold = 100 + UPS.bank * u.bank;
-  g.income = BAL.income + UPS.income * u.income;
-  g.mpMax = 100 + UPS.crystal * u.crystal;
-  g.regen = BAL.mpRegen + UPS.spring * u.spring;
-  g.hpMul = 1 + UPS.train * u.train;
+  const u = save.up, b = g.fx = gearBonus();
+  g.gold = 100 + UPS.bank * u.bank + b.gold;
+  g.income = BAL.income + UPS.income * u.income + b.income;
+  g.mpMax = 100 + UPS.crystal * u.crystal + b.mp;
+  g.regen = (BAL.mpRegen + UPS.spring * u.spring) * (1 + b.regen);
+  g.hpMul = 1 + UPS.train * u.train + b.hp;
   g.sp = Object.fromEntries(SPELL_IDS.map(id => [id, spellStat(id, spellLv(id))]));
+  const sp = g.sp;
+  sp.frost.dur += b.frost; sp.shield.amt += b.shield; sp.heal.amt = Math.min(1, sp.heal.amt + b.heal);
+  sp.ult.jam += b.ultJam; sp.ult.heal += b.ultHeal;
+  for (const id of ['frost', 'shield', 'heal']) sp[id].r = Math.round((sp[id].r || SPELL[id].r) * (1 + b.range));
+  g.ult = b.set ? 2 : 1;
   g.supply = { scroll: 0, potion: false, lucky: false, used: [] };
   for (const it of ITEMS) {
     if (!save.use[it.id] || save.items[it.id] <= 0) continue;
@@ -111,11 +116,11 @@ function giveReward(win, prevStars) {
     base = DUST.win[D]; starPart = DUST.star * G.stars;
     fresh = DUST.newStar * Math.max(0, G.stars - prevStars);
   } else base = DUST.lose + Math.round(DUST.loseMax * (1 - G.core.hp / G.core.max));
-  const mul = G.supply.lucky ? 2 : 1;
-  const total = (base + starPart) * mul + fresh;
+  const mul = G.supply.lucky ? 2 : 1, bonus = fxv('dust');          // bonus：咕咕造型的星塵加成
+  const total = Math.round((base + starPart) * mul * (1 + bonus)) + fresh;
   save.dust += total;
   writeSave();
-  return { base, starPart, fresh, mul, total, points: win ? Math.max(0, G.stars - prevStars) : 0 };
+  return { base, starPart, fresh, mul, bonus, total, points: win ? Math.max(0, G.stars - prevStars) : 0 };
 }
 
 // ============================================================
@@ -213,10 +218,11 @@ function drawShop() {
   menuTitle('咕咕雜貨鋪', goLevels);
   dustPill(40, 30, 230, true);
   card(60, 100, 1160, 600);
-  ['強化', '補給品'].forEach((nm, i) => bigButton(90 + i * 184, 118, 170, 52, nm, () => { shopTab = i; SFX.click(); }, shopTab === i ? '#ffe46b' : '#e8e0f0', 22));
+  ['強化', '補給品', '造型'].forEach((nm, i) => bigButton(90 + i * 184, 118, 170, 52, nm, () => { shopTab = i; SFX.click(); }, shopTab === i ? '#ffe46b' : '#e8e0f0', 22));
   drawPortrait('owl', 1150, 144, 26);
-  txt(shopTab === 0 ? '強化會一直有效，每一場都用得到咕！' : '設成「使用中」的補給品，每場開始自動用掉 1 個咕！', 1112, 145, 17, '#7a6a8a', 'right');
-  if (shopTab === 0) UPGRADES.forEach((u, i) => {
+  txt(['強化會一直有效，每一場都用得到咕！', '設成「使用中」的補給品，每場開始自動用掉 1 個咕！', '換上造型會有一點小加成咕！'][shopTab], 1112, 145, 17, '#7a6a8a', 'right');
+  if (shopTab === 2) drawStyleTab();
+  else if (shopTab === 0) UPGRADES.forEach((u, i) => {
     const y = 186 + i * 100, lv = upLv(u.id), full = lv >= u.max, price = upPrice(u, lv);
     rrect(90, y, 1100, 90, 18); fillStroke('#ffffff', 3);
     drawShopIcon(u.id, 140, y + 45);
@@ -242,15 +248,15 @@ function drawShop() {
   });
 }
 // 有價錢的按鈕：星塵不夠時變灰
-function priceButton(x, y, w, price, label, act) {
-  const ok = save.dust >= price;
-  bigButton(x, y, w, 56, '', act, ok ? '#ffe46b' : '#e8e0f0', 20);
+function priceButton(x, y, w, price, label, act, h = 56) {
+  const ok = save.dust >= price, fs = h < 44 ? 16 : 18, cy = y + h / 2 + 1;
+  bigButton(x, y, w, h, '', act, ok ? '#ffe46b' : '#e8e0f0', 20);
   buttons[buttons.length - 1].label = label;
-  ctx.font = `900 18px ${FONT}`;
+  ctx.font = `900 ${fs}px ${FONT}`;
   const tw = 26 + ctx.measureText(String(price)).width + 10 + ctx.measureText(label).width, sx = x + w / 2 - tw / 2;
-  drawDust(sx + 10, y + 28, 0.8);
-  txt(String(price), sx + 24, y + 29, 18, ok ? OUT : '#9a8fae', 'left');
-  txt(label, sx + tw, y + 29, 18, ok ? OUT : '#9a8fae', 'right');
+  drawDust(sx + 10, cy - 1, fs / 22.5);
+  txt(String(price), sx + 24, cy, fs, ok ? OUT : '#9a8fae', 'left');
+  txt(label, sx + tw, cy, fs, ok ? OUT : '#9a8fae', 'right');
 }
 
 // ---------- 魔法書 ----------
@@ -292,9 +298,11 @@ function drawBook() {
   });
 }
 
-// ---------- 選關畫面上的星塵、魔法書、雜貨鋪 ----------
+// ---------- 選關畫面上的星塵、成就、魔法書、雜貨鋪 ----------
 function drawLevelMenu() {
   dustPill(1006, 18, 190, false);
+  bigButton(484, 634, 180, 50, '成就', () => { SFX.click(); goAchv(); }, '#fff6e8', 18);
+  const a = achvClaimable(); if (a) redDot(654, 638, a);
   bigButton(676, 634, 180, 50, '魔法書', () => { SFX.click(); goBook(); }, '#fff6e8', 18);
   const n = bookAlert(); if (n) redDot(846, 638, pointsLeft());
   bigButton(868, 634, 180, 50, '咕咕雜貨鋪', () => { SFX.click(); goShop(); }, '#fff6e8', 18);
@@ -307,6 +315,7 @@ function drawRewardLine(cx, y) {
   if (G.over === 'win') parts.push('過關 ' + R.base, '星星 ' + R.starPart);
   else parts.push('打掉核心 ' + Math.round((1 - G.core.hp / G.core.max) * 100) + '%');
   if (R.mul > 1) parts.push('幸運 ×2');
+  if (R.bonus) parts.push('咕咕 +' + Math.round(R.bonus * 100) + '%');
   if (R.fresh) parts.push('新星星 +' + R.fresh);
   const main = '+' + R.total + ' 星塵', sub = '（' + parts.join('・') + '）' + (R.points ? '　魔法點數 +' + R.points : '');
   ctx.font = `900 22px ${FONT}`; const w1 = ctx.measureText(main).width;

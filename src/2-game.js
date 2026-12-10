@@ -273,7 +273,8 @@ const REC_KEYS = ['matches', 'wins', 'sent', 'breach', 'frozen', 'punch', 'scout
 function freshSave() {
   return { ver: SAVE_VER, best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
            rec: Object.fromEntries(REC_KEYS.map(k => [k, 0])),
-           dust: 0, dustInit: false, up: {}, items: {}, use: {}, spells: {} };       // 星塵、強化、補給品、魔法等級（src/6-shop.js）
+           dust: 0, dustInit: false, up: {}, items: {}, use: {}, spells: {},        // 星塵、強化、補給品、魔法等級（src/6-shop.js）
+           gear: {}, owned: {}, achv: {}, achvNote: {} };                          // 穿的造型、買過的造型（src/7-style.js）、領過和提示過的成就（src/8-achv.js）
 }
 let save = freshSave();
 try {
@@ -299,6 +300,7 @@ function fixSave() {
   save.sel = Math.max(0, Math.min(save.unlocked - 1, save.sel | 0));
   for (const k of REC_KEYS) { const v = Number(save.rec[k]); save.rec[k] = isFinite(v) && v > 0 ? v : 0; }
   if (shopReady) fixShopSave();
+  if (styleReady) fixStyleSave();
 }
 function bestOf(id, diff) { return (save.best[id] && save.best[id][diff]) || 0; }
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
@@ -313,7 +315,7 @@ function newGame(level, diff) {
   const D = DIFF[diff], core = Math.round(D.core * LV.coreMul);
   G = {
     level, diff, t: 0, min: 0, speed: 1, paused: false, over: null, endT: 0, stars: 0, banner: 3,
-    gold: 100, eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true, income: BAL.income, regen: BAL.mpRegen, hpMul: 1,
+    gold: 100, eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: 1, income: BAL.income, regen: BAL.mpRegen, hpMul: 1,
     core: { hp: core, max: core, flash: 0, shake: 0 },
     units: [], towers: [], shots: [], parts: [], rings: [], beams: [], texts: [],
     ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0 },
@@ -389,7 +391,7 @@ function staffTip() {
 }
 function spellReady(id) {
   if (!G || G.over) return false;
-  if (id === 'ult') return G.ult;
+  if (id === 'ult') return G.ult > 0;
   return G.mp >= SPELL[id].cost && G.cd[id] <= 0;
 }
 function castSpell(id, x, y) {
@@ -397,7 +399,7 @@ function castSpell(id, x, y) {
   const tip = staffTip();
   G.cast = 0.5;
   if (id === 'ult') {
-    G.ult = false;
+    G.ult = Math.max(0, G.ult - 1);
     const P = G.sp.ult;
     for (const t of G.towers) jamTower(t, P.jam, 'star');
     for (const u of G.units) u.hp = Math.min(u.max, u.hp + u.max * P.heal);
@@ -410,7 +412,7 @@ function castSpell(id, x, y) {
   }
   if (y < HUD_H || y > BAR_Y) return false;
   const S = SPELL[id], P = G.sp[id], R = P.r || S.r;
-  G.mp -= S.cost; G.cd[id] = S.cd;
+  G.mp -= S.cost; G.cd[id] = spellCd(id);
   G.beams.push({ x0: tip.x, y0: tip.y, x1: x, y1: y, t: 0, dur: 0.3, color: S.color });
   ring(x, y, R, S.color, 0.55, 0.15);
   const r2 = R * R;
@@ -430,6 +432,10 @@ function castSpell(id, x, y) {
   G.stats.spells++;
   return true;
 }
+// 魔法冷卻（時鐘杖會縮短）
+function spellCd(id) { return SPELL[id].cd * (1 - fxv('cd')); }
+// 這一場的造型加成（沒有就是 0）
+function fxv(k) { return (G && G.fx && G.fx[k]) || 0; }
 function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
   if (G.ai && !G.over && kind !== 'owl') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
@@ -454,7 +460,7 @@ function hurt(u, dmg, pierce) {
 function killUnit(u) {
   u.dead = true;
   const D = UNIT[u.type];
-  const bounty = D.child ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
+  const bounty = D.child ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty * (1 - fxv('bounty')));   // 夜梟：夢魘拿到的金幣變少
   G.ai.gold += bounty; G.stats.lost++; G.stats.bounty += bounty;
   const ay = u.y - (D.air ? FLY : 0);
   addText(u.x, ay - D.h - 6, '+' + bounty, '#d9b8ff', 14, 'coin');
@@ -940,11 +946,13 @@ function ravenUpdate(B, dt) {
 // ============================================================
 //  第十章：咕咕偵察
 // ============================================================
+// 咕咕這一級的偵察數值（加上造型：範圍變大、冷卻變短）
+function owlLv(lv) { const L = OWL_LV[lv]; return Object.assign({}, L, { r: Math.round(L.r * (1 + fxv('scout'))), cd: Math.max(5, L.cd - fxv('scoutCd')) }); }
 function owlReady() { return !!(G && G.owl && !G.over && G.owl.cd <= 0); }
 function owlHome() { return { x: OWL.x + 6, y: OWL.y - 40 }; }
 function owlScout(x, y) {
   if (!owlReady() || y < HUD_H || y > BAR_Y) return false;
-  const O = G.owl, L = OWL_LV[O.lv];
+  const O = G.owl, L = owlLv(O.lv);
   if (O.light) O.fade = { x: O.light.x, y: O.light.y, r: O.light.r, t: 0.5 };
   O.light = null; O.state = 'fly'; O.tx = x; O.ty = y; O.cd = L.cd;
   G.stats.scouts++;
@@ -957,7 +965,7 @@ function owlUpgrade() {
   if (!O || G.over || O.lv >= 3 || G.gold < OWL_UP[O.lv]) return false;
   G.gold -= OWL_UP[O.lv]; G.stats.owlGold += OWL_UP[O.lv];
   O.lv++;
-  if (O.light) O.light.r = OWL_LV[O.lv].r;
+  if (O.light) O.light.r = owlLv(O.lv).r;
   burst(O.x, O.y - 20, 18, '#fff0a8', 160, 5, 'star');
   say('owl', O.lv === 2 ? '咕咕升到二級！照到的塔會被我嚇一跳，停擺一下咕！' : '咕咕升到三級！月光羽毛：我照亮的地方，夥伴受到的傷害變少咕！', 3.4);
   SFX.star();
@@ -976,7 +984,7 @@ function owlUpdate(dt) {
   };
   if (O.state === 'fly') {
     if (fly(O.tx, O.ty - 74)) {
-      const L = OWL_LV[O.lv];
+      const L = owlLv(O.lv);
       O.state = 'hover';
       O.light = { x: O.tx, y: O.ty, r: L.r, t: L.dur, max: L.dur };
       ring(O.tx, O.ty, L.r, '#fff3c0', 0.6, 0.1);
@@ -1083,6 +1091,7 @@ function endGame(win) {
     for (let i = 0; i < 5; i++) burst(CORE.x - 40 + Math.random() * 80, CORE.y - 60 - Math.random() * 160, 24, i % 2 ? '#ffd84d' : '#ff9fd8', 260, 6, 'star');
     SFX.win();
   } else SFX.lose();
+  G.newAchv = checkAchv();          // 這一場新完成的成就（結算畫面會列出來）
   hold = null; aim = null;
   if (typeof setMusic === 'function') setMusic(win ? 'title' : null);
 }

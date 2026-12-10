@@ -11,7 +11,7 @@ function drawNotice() {
   const a = Math.max(0, Math.min(1, note.t * 6, (note.dur - note.t) * 4));
   ctx.save(); ctx.globalAlpha = a;
   ctx.font = `900 20px ${FONT}`;
-  const w = Math.max(260, ctx.measureText(note.text).width + 70), y = state === 'title' ? H - 124 : 86;   // 選單畫面的按鈕多在下方，所以放上面
+  const w = Math.max(260, ctx.measureText(note.text).width + 70), y = state === 'title' ? H - 124 : ['shop', 'book', 'achv', 'savefile', 'parent'].includes(state) ? 28 : 86;   // 選單畫面的按鈕多在下方，所以放上面（有分頁的畫面蓋在標題上）
   rrect(W / 2 - w / 2, y, w, 52, 26); fillStroke('rgba(30,22,58,.94)', 3, '#ffe46b');
   txt(note.text, W / 2, y + 27, 20, '#ffffff');
   ctx.restore();
@@ -128,6 +128,7 @@ function metaTick(dt) {
     return;
   }
   if (!SIM && state === 'play' && G && !G.paused && !G.over && !showHelp) tickPlayTime(dt);
+  if (!SIM && !modal) achvTick(dt);
 }
 function askParent(ok) {
   openPad('請輸入家長密碼', v => { if (v !== rest.cfg.pw) return '密碼不對，請再試一次'; ok(); }, '這裡是給家長用的喔');
@@ -249,7 +250,7 @@ function drawCheats() {
   }));
   hit(72, VIVI.y - 96, 66, 100, tripleTap('vivi', () => {
     const had = G.ult;
-    G.ult = true; castSpell('ult'); G.ult = had;
+    G.ult = 1; castSpell('ult'); G.ult = had;
   }));
 }
 // 時鐘秘技：換維維倒轉時間（已經過去的事件不會再發生，已經解鎖的夥伴也不會鎖回去）
@@ -291,6 +292,7 @@ function parseSaveFile(text) {
     best, seen, unlocked: s.unlocked, sel: s.sel | 0, diff: s.diff,
     seenIntro: !!s.seenIntro, seenEnd: !!s.seenEnd, seenIntro10: !!s.seenIntro10, seenEnd10: !!s.seenEnd10,
     dust: s.dust, dustInit: !!s.dustInit, up: s.up, items: s.items, use: s.use, spells: s.spells,   // 交給 fixShopSave 整理
+    gear: s.gear, owned: s.owned, achv: s.achv, achvNote: s.achvNote,                             // 交給 fixStyleSave 整理
   });
   if (isObj(s.rec)) Object.assign(clean.rec, s.rec);
   return { s: clean, savedAt: +o.savedAt || 0 };
@@ -397,6 +399,6 @@ function metaKey(e) {
   }
   if (resting() || restDone) return true;
   if (e.key === 'Escape' && state === 'parent') { goTitle(); return true; }
-  if (e.key === 'Escape' && ['savefile', 'shop', 'book'].includes(state)) { goLevels(); return true; }
+  if (e.key === 'Escape' && ['savefile', 'shop', 'book', 'achv'].includes(state)) { goLevels(); return true; }
   return false;
 }
