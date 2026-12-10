@@ -263,14 +263,21 @@ function litAt(p, pad = 0) { const L = G && G.owl && G.owl.light; return !!L && 
 const FLY = 46;                   // 空中單位的飛行高度
 
 // ============================================================
-//  存檔（只存最佳成績與聲音設定）
+//  存檔
 // ============================================================
 // best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
+// ver 3 起多了 rec：累計戰績（給成就用），舊存檔讀進來時自動補上
 const SAVE_KEY = 'starhat_offense_v2';
-let save = { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal' };
+const SAVE_VER = 3;
+const REC_KEYS = ['matches', 'wins', 'sent', 'breach', 'frozen', 'punch', 'scouts', 'maxIncome', 'fastest', 'cleanForest'];
+function freshSave() {
+  return { ver: SAVE_VER, best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
+           rec: Object.fromEntries(REC_KEYS.map(k => [k, 0])) };
+}
+let save = freshSave();
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-  if (s && typeof s === 'object') save = Object.assign(save, s, { best: Object.assign({}, s.best), seen: Object.assign({}, s.seen) });
+  if (s && typeof s === 'object') save = Object.assign(save, s, { best: Object.assign({}, s.best), seen: Object.assign({}, s.seen), rec: Object.assign(save.rec, s.rec) });
   else {                                                   // 從第一版原型的存檔接過來
     const o = JSON.parse(localStorage.getItem('starhat_offense_proto_v1'));
     if (o && typeof o === 'object') {
@@ -281,10 +288,16 @@ try {
     }
   }
 } catch (e) {}
-if (!DIFF[save.diff]) save.diff = 'normal';
 if (Object.values(save.best['9-5'] || {}).some(v => v > 0)) save.unlocked = Math.max(save.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
-save.unlocked = Math.max(1, Math.min(LEVELS.length, save.unlocked | 0));
-save.sel = Math.max(0, Math.min(save.unlocked - 1, save.sel | 0));
+fixSave();
+// 讀進來的存檔（本機或檔案）整理成正確的格式
+function fixSave() {
+  if (!DIFF[save.diff]) save.diff = 'normal';
+  save.ver = SAVE_VER;
+  save.unlocked = Math.max(1, Math.min(LEVELS.length, save.unlocked | 0));
+  save.sel = Math.max(0, Math.min(save.unlocked - 1, save.sel | 0));
+  for (const k of REC_KEYS) { const v = Number(save.rec[k]); save.rec[k] = isFinite(v) && v > 0 ? v : 0; }
+}
 function bestOf(id, diff) { return (save.best[id] && save.best[id][diff]) || 0; }
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
@@ -305,7 +318,7 @@ function newGame(level, diff) {
           routeUse: ROUTES.map(() => 1), built: LV.start.length, lastSay: -99, said: {} },
     cd: { frost: 0, shield: 0, heal: 0 },
     queue: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
-    stats: { sent: 0, maxEco: 0, lost: 0, spells: 0, breach: 0, bounty: 0, earn: 100, aiEarn: BAL.aiGold, by: {}, scouts: 0, stolen: 0, owlGold: 0 },
+    stats: { sent: 0, maxEco: 0, lost: 0, spells: 0, breach: 0, bounty: 0, earn: 100, aiEarn: BAL.aiGold, by: {}, scouts: 0, stolen: 0, owlGold: 0, frozen: 0, punch: 0 },
     rewind: { list: [80, 140], warned: false, wave: 0 },
     belt: BELTS.length ? { dir: 1, t: 16, warned: false, flip: 0 } : null,
     boss: LV.boss === 'clock' ? { kind: 'clock', windT: 26, warned: false, wind: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
@@ -337,9 +350,11 @@ function unitAim(u) {
 }
 
 // ---------- 出兵 ----------
+// 夥伴到了指定時間才能派（秘技倒轉時間後，已經解鎖的不會再鎖回去：peak 記住走到過的最晚時間）
+function unitOpen(type) { return Math.max(G.min, G.peak || 0) >= UNIT[type].unlock; }
 function canSend(type) {
   const D = UNIT[type];
-  return !!G && !G.over && G.min >= D.unlock && G.gold >= D.cost;
+  return !!G && !G.over && unitOpen(type) && G.gold >= D.cost;
 }
 function send(type) {
   if (!canSend(type)) return false;
@@ -414,6 +429,7 @@ function castSpell(id, x, y) {
 function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
   if (G.ai && !G.over && kind !== 'owl') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
+  if (kind === 'ice') G.stats.frozen++; else if (kind === 'punch') G.stats.punch++;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
   if (kind !== 'star') addText(t.x, t.y - 74, kind === 'ice' ? '凍結！' : kind === 'owl' ? '嚇一跳！' : '停擺！', kind === 'ice' ? '#bff0ff' : '#ffe46b', 16);
 }
@@ -1031,9 +1047,22 @@ function tipsUpdate() {
 }
 
 // ---------- 結束 ----------
+// 把這一場的戰績加進累計紀錄
+function addRecord(win) {
+  const r = save.rec, st = G.stats;
+  r.matches++; r.sent += st.sent; r.breach += st.breach; r.frozen += st.frozen; r.punch += st.punch; r.scouts += st.scouts;
+  r.maxIncome = Math.max(r.maxIncome, Math.round(BAL.income + st.maxEco));
+  if (win) {
+    r.wins++;
+    r.fastest = r.fastest ? Math.min(r.fastest, G.min) : G.min;
+    if (LV.thief && !st.stolen) r.cleanForest++;
+  }
+  writeSave();
+}
 function endGame(win) {
   G.over = win ? 'win' : 'lose'; G.endT = 0;
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
+  addRecord(win);
   if (win) {
     const b = save.best[LV.id] = save.best[LV.id] || {};
     b[G.diff] = Math.max(b[G.diff] || 0, G.stars);

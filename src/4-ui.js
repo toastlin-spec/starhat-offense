@@ -251,7 +251,7 @@ const SPELL_BTNS = [{ id: 'frost', x: 722 }, { id: 'shield', x: 814 }, { id: 'he
 function cardAt(i) { return { x: 10 + i * 130, y: BAR_Y + 8, w: 122, h: 104 }; }
 function drawCard(type, i) {
   const D = UNIT[type], c = cardAt(i), { x, w, h } = c, fl = cardFlash[type] || 0, y = c.y + (fl > 0 ? 3 : 0);
-  const locked = G.min < D.unlock, afford = G.gold >= D.cost, hv = hovered(c.x, c.y, w, h);
+  const locked = !unitOpen(type), afford = G.gold >= D.cost, hv = hovered(c.x, c.y, w, h);
   rrect(x, y, w, h, 14); fillStroke(locked ? '#9a90b0' : '#fff6e8', 3.5);
   ctx.save(); rrect(x + 5, y + 5, w - 10, 62, 10); ctx.clip();
   ctx.fillStyle = locked ? '#7a7090' : '#ffe6f2'; ctx.fillRect(x, y, w, 70);
@@ -276,7 +276,7 @@ function drawCard(type, i) {
   hit(c.x, c.y, w, h, () => {
     if (G.paused || G.over) return;
     if (send(type)) hold = { type, t: 0.42 };
-    else if (G.min < D.unlock) { SFX.fizzle(); say('owl', D.name + '要到 ' + fmtClock(D.unlock) + ' 才會來幫忙咕！', 2.5); }
+    else if (!unitOpen(type)) { SFX.fizzle(); say('owl', D.name + '要到 ' + fmtClock(D.unlock) + ' 才會來幫忙咕！', 2.5); }
     else SFX.fizzle();
   });
 }
@@ -694,8 +694,9 @@ function drawTitle() {
   const n = totalStars();
   drawStar(W / 2 - 74, 436, 11, '#ffe46b', OUT, 2);
   txt('收集到 ' + n + ' / ' + LEVELS.length * 9 + ' 顆星', W / 2 + 10, 437, 17, '#ffffff', 'center', 4);
-  bigButton(W / 2 - 230, 476, 210, 54, '怎麼玩', () => { showHelp = true; SFX.click(); }, '#fff6e8', 20);
-  bigButton(W / 2 + 20, 476, 210, 54, '看劇情', () => { SFX.click(); playStory(INTRO, goLevels); }, '#fff6e8', 20);
+  bigButton(W / 2 - 340, 476, 210, 54, '怎麼玩', () => { showHelp = true; SFX.click(); }, '#fff6e8', 20);
+  bigButton(W / 2 - 105, 476, 210, 54, '看劇情', () => { SFX.click(); playStory(INTRO, goLevels); }, '#fff6e8', 20);
+  bigButton(W / 2 + 130, 476, 210, 54, '家長設定', () => { SFX.click(); askParent(goParent); }, '#e8e0f0', 20);
   txt('沿用《星帽小法師》的角色・塔防反過來玩的攻塔對戰', W / 2, 590, 14, 'rgba(255,255,255,.75)');
   roundBtn(1236, 40, 24, 'sound', toggleSound);
 }
@@ -823,6 +824,7 @@ function drawLevels() {
     SFX.click(); loadLevel(save.sel); playStory(STORIES[L.id], goLevels);
   }, '#fff6e8', 18);
   bigButton(40, 34 + 600, 160, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
+  bigButton(1060, 34 + 600, 180, 50, '存檔／讀取', () => { SFX.click(); goSaveFile(); }, '#fff6e8', 18);
   const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, W / 2, 650, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
@@ -905,6 +907,7 @@ function onDown(x, y) {
 }
 window.addEventListener('keydown', e => {
   audio();
+  if (metaKey(e)) return;
   if (state === 'story' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); nextStory(); return; }
   if (state !== 'play' || !G) return;
   if (e.key === 'Escape') {
@@ -1080,6 +1083,8 @@ function render() {
   if (state === 'title') drawTitle();
   else if (state === 'levels') drawLevels();
   else if (state === 'story') drawStory();
+  else if (state === 'parent') drawParent();
+  else if (state === 'savefile') drawSaveFile();
   else if (state === 'play' && G) {
     drawField();
     drawAimPreview();
@@ -1094,11 +1099,13 @@ function render() {
     else if (G.paused && !showHelp) drawPause();
   }
   if (showHelp) drawHelp();
+  drawMeta();
 }
 let last = performance.now();
 function frame(now) {
   const rdt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now; T += rdt;
+  metaTick(rdt);
   if (state === 'play' && G && !SIM) {
     const running = !G.paused && !showHelp;
     if (running) {
@@ -1112,21 +1119,3 @@ function frame(now) {
   try { render(); } catch (err) { console.error(err); }
   requestAnimationFrame(frame);
 }
-// 自動測試用（只在網址帶 ?sim 或 ?flow 時開放；?flow 照常跑遊戲迴圈）
-if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
-  get buttons() { return buttons; }, get state() { return state; }, get CH() { return CH; }, get FOG() { return FOG; },
-  owlScout, owlUpgrade, owlReady, owlUpCost, fogAt, OWL_LV, OWL_UP, chFirst,
-  newGame: (lv, d) => { newGame(lv, d); state = 'play'; }, get G() { return G; }, update, updateFx, send, castSpell, spellReady, setRoute,
-  UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
-  setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
-  setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
-  get save() { return save; },
-};
-loadLevel(0);
-resize();
-setMusic('title');
-requestAnimationFrame(frame);
-})();
-</script>
-</body>
-</html>
