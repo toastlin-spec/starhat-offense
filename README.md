@@ -2,6 +2,8 @@
 
 [《星帽小法師：守護糖霜城》](https://github.com/toastlin-spec/starhat-wizard)的姊妹作，這次換維維去進攻！派出夥伴沿著彎彎曲曲的道路前進，躲過壞人的防禦塔，在時間到之前把對方的大本營打到停擺。玩法類似「攻塔」的對戰塔防：你負責出兵與施法，電腦 AI 負責蓋塔與升級。
 
+**▶ 線上直接玩：<https://toastlin-spec.github.io/starhat-offense/>**
+
 整個遊戲就是一個 HTML 檔（`index.html`），不需要安裝，用瀏覽器打開就能玩。
 
 ## 怎麼玩
