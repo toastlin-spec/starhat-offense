@@ -21,11 +21,11 @@ const UNIT = {
   shield:  { name: '盾牌兵',     from: '城門的守衛',   cost: 60,  hp: 360, speed: 42, eco: 1.8, breach: 2,  gap: 0.2, unlock: 20, r: 17, h: 46, guard: true, shop: 60,
              desc: '舉著大盾牌：身邊的夥伴受到的傷害少 30%。', th: { armor: 0.7, swarm: 0.5 } },
   fairy:   { name: '治療小精靈', from: '森林的朋友',   cost: 70,  hp: 150, speed: 46, eco: 1.5, breach: 1,  gap: 0.2, unlock: 40, r: 12, h: 26, air: true, heal: 14, shop: 80,
-             desc: () => `飛在天上，幫身邊的夥伴每秒回 14 點血；只有${tname('bolt')}打得到。`, th: { air: 0.6 } },
+             desc: () => `飛在天上，幫身邊的夥伴每秒回 14 點血；只有${tname('bolt')}打得到。`, th: { air: 0.6, heal: 1 } },
   bats:    { name: '蝙蝠群',     from: '火山洞窟來的', cost: 60,  hp: 70,  speed: 82, eco: 1.6, breach: 1,  gap: 0.3, unlock: 45, r: 12, h: 26, air: true, group: 3, kid: 'bat', shop: 80,
              desc: () => `一次派出 3 隻會飛的蝙蝠，只有${tname('bolt')}打得到。`, th: { air: 1 } },
   ghost:   { name: '糖晶幽靈',   from: '聖殿的幽靈',   cost: 75,  hp: 230, speed: 52, eco: 2,   breach: 3,  gap: 0.24, unlock: 50, r: 15, h: 40, phase: true, shop: 100,
-             desc: '每 4.5 秒會變透明 1.8 秒，這時候塔打不到它。', th: { swarm: 1.2 } },
+             desc: '每 4.5 秒會變透明 1.8 秒，這時候塔打不到它。', th: { swarm: 1, phase: 1 } },
   ram:     { name: '攻城槌',     from: '強盜團的寶貝', cost: 120, hp: 1000, speed: 28, eco: 2.2, breach: 16, gap: 0.5, unlock: 75, r: 26, h: 40, armor: true, big: true, shop: 120,
              desc: () => `硬殼又耐打，撞到核心一次 -16！${tname('gear')}和${tname('pendulum')}只打得出一半傷害。`, th: { armor: 1, big: 0.6 } },
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
@@ -36,6 +36,37 @@ const ALL_UNITS = [...BASE_UNITS, 'wolf', 'shield', 'fairy', 'bats', 'ghost', 'r
 // 出戰隊伍（最多 6 隻，依序對應鍵盤 1～6）
 function TEAM() { return save.team; }
 function udesc(type) { const d = UNIT[type].desc; return typeof d === 'function' ? d() : d; }
+// ---------- 夥伴升級：用星幣升到 Lv3，Lv3 會學會「星級特技」 ----------
+const ULV_HP = [1, 1.1, 1.2];                       // 各等級的血量倍率
+const STAR_SKILL = {
+  bandit:  { name: '溜得快',   desc: '被打倒時，對手只拿到一半的金幣。' },
+  slime:   { name: '大分裂',   desc: '倒下時分裂成 3 隻小史萊姆。' },
+  crab:    { name: '鐵甲殼',   desc: () => `${tname('bomb')}和${tname('bolt')}打牠也少 25% 傷害。` },
+  giant:   { name: '超級重拳', desc: '一拳讓塔停擺 3.5 秒，出拳也更快。' },
+  balloon: { name: '大吊籃',   desc: '被打下來時掉出 5 個強盜。' },
+  wolf:    { name: '疾風',     desc: '完全不會被減速。' },
+  shield:  { name: '大盾陣',   desc: '身邊的夥伴少受 40% 傷害，保護範圍更大。' },
+  fairy:   { name: '森林之歌', desc: '每秒幫身邊的夥伴回 22 點血。' },
+  bats:    { name: '疾飛',     desc: '蝙蝠飛得快 30%，更快飛過塔的射程。' },
+  ghost:   { name: '隱身術',   desc: '透明的時間變成 2.6 秒。' },
+  ram:     { name: '破城',     desc: '撞到核心一次 -22！' },
+};
+const KID_OF = { mini: 'slime', bat: 'bats' };
+function sdesc(type) { const d = STAR_SKILL[type].desc; return typeof d === 'function' ? d() : d; }
+// 夥伴等級（商店強化關掉時一律當 Lv1）；小史萊姆、蝙蝠跟著主人的等級
+function ulv(type) { type = KID_OF[type] || type; return save.useShop === false ? 1 : Math.max(1, Math.min(3, save.ulv[type] | 0)); }
+function starOn(type) { return ulv(type) >= 3; }
+function ulvCost(type, lv = Math.max(1, save.ulv[type] | 0)) {
+  if (lv >= 3) return 0;
+  const c = UNIT[type].cost;
+  return Math.round((lv === 1 ? 20 + c * 0.3 : 45 + c * 0.6) / 5) * 5;
+}
+function upgradeUnit(type) {
+  const lv = Math.max(1, save.ulv[type] | 0), cost = ulvCost(type, lv);
+  if (!save.units.includes(type) || lv >= 3 || save.coins < cost) return false;
+  save.coins -= cost; save.ulv[type] = lv + 1; writeSave();
+  return true;
+}
 // 平衡參數集中在這裡（模擬測試時可以直接改）
 const BAL = {
   income: 26,      // 我方基本收入（每 6 秒）
@@ -69,6 +100,11 @@ const TOWER = {
               desc: '旁邊的塔射得更快，被凍住也會更快醒來。', hits: '不會攻擊', shell: '幫附近的塔加速', color: '#ffb03d' },
   horn:     { name: '霧笛',     cost: 90,  range: 130, aura: true,
               desc: '嗚——吹出濃霧，把旁邊的塔藏起來。藏在霧裡的塔會偷襲。', hits: '不會攻擊', shell: '把附近的塔藏進霧裡', color: '#9fb8e0' },
+  // ---- 第十一章：夢魘專門用來對付新夥伴的塔 ----
+  net:      { name: '捕夢網',   cost: 100, range: 165, dmg: 15, rate: 1.5, air: true, airOnly: true, pierce: true, splash: 70, hit: 4,
+              desc: '只網天上飛的夥伴，一次網住好幾隻，還讓它們飛得很慢。', hits: '只打空中', shell: '打得穿硬殼', color: '#ff9fd8' },
+  eye:      { name: '惡夢之眼', cost: 80,  range: 140, aura: true,
+              desc: '盯著的地方，幽靈變不了透明，治療也只剩一半。', hits: '不會攻擊', shell: '看穿幽靈、治療減半', color: '#c98bff' },
 };
 // 第十章「夢之彼岸」：渡鴉的塔功能和發條塔一樣，只是換成夢境的造型
 const SKIN = {
@@ -81,12 +117,13 @@ const SKIN = {
     rewinder: { name: '回流漩渦', desc: '每隔幾秒捲起漩渦，把附近的夥伴沖回去一段路。', color: '#5ab8e8' },
   },
 };
-function tdef(type) { const k = LV && LV.skin && SKIN[LV.skin][type]; return k ? Object.assign({}, TOWER[type], k) : TOWER[type]; }
+function tdef(type) { const k = LV && LV.skin && SKIN[LV.skin] && SKIN[LV.skin][type]; return k ? Object.assign({}, TOWER[type], k) : TOWER[type]; }
 function tname(type) { return tdef(type).name; }
 // 章節：開始的時刻、截止的說法、對手
 const CHAPTERS = {
   9:  { n: 9,  name: '發條鐘塔', sub: '一層一層往上打，救出師父！', hour: 9, end: '午夜', foe: 'clock', core: '鐘塔核心', music: 'clock' },
   10: { n: 10, name: '夢之彼岸', sub: '在天亮之前，把師父從夢裡叫醒！', hour: 3, end: '天亮', foe: 'raven', core: '霧燈', music: 'dream' },
+  11: { n: 11, name: '夢魘之心', sub: '在永夜降臨之前，叫醒整個世界！', hour: 18, end: '永夜', foe: 'night', core: '惡夢水晶', music: 'night' },
 };
 let CH = CHAPTERS[9];
 const TOWER_TYPES = Object.keys(TOWER);
@@ -194,6 +231,35 @@ const LEVELS = [
     core: [694, 404], fog: [[370, 330, 90, 150], [1010, 360, 90, 150]],
     slots: [[830, 465], [940, 355], [250, 385], [490, 265], [890, 255], [440, 365], [300, 285], [370, 175], [990, 555], [1020, 175], [1090, 425], [640, 555]],
     start: [[0, 'gear'], [3, 'gear']] },
+  // ---------- 第十一章「夢魘之心」：夢魘親自對付新夥伴（捕夢網、惡夢之眼、瞌睡泡泡） ----------
+  { id: '11-1', ch: 11, name: '糖果惡夢', theme: 'candy', skin: 'night', towers: [...BASE_T, 'net'], ai: 1, coreMul: 1,
+    special: '新塔「捕夢網」：只網天上飛的夥伴，一次網住好幾隻。',
+    ways: [[[40, 500], [210, 500], [300, 540], [430, 545], [510, 470], [505, 360], [430, 280], [450, 185], [570, 145], [690, 175], [730, 275], [705, 385],
+            [765, 485], [885, 525], [985, 470], [1010, 365], [1080, 300], [1164, 330]]],
+    core: [1200, 362],
+    slots: [[530, 225], [440, 445], [630, 225], [870, 455], [1060, 415], [790, 405], [360, 485], [590, 395], [670, 305], [940, 405], [190, 555], [420, 355]],
+    start: [[1, 'gear'], [5, 'gear']] },
+  { id: '11-2', ch: 11, name: '鏡子迷宮', theme: 'mirror', skin: 'night', towers: [...BASE_T, 'net', 'eye'], ai: 1.4, coreMul: 1.5,
+    special: '迷宮分成上下兩條路；新塔「惡夢之眼」看得穿幽靈，也讓治療變弱。',
+    ways: [[[40, 500], [210, 500], [290, 470], [340, 370], [430, 260], [580, 200], [760, 190], [900, 230], [980, 300], [1060, 330], [1164, 350]],
+           [[40, 500], [210, 500], [290, 470], [400, 540], [580, 570], [760, 560], [900, 500], [990, 400], [1060, 350], [1164, 350]]],
+    core: [1200, 378], sign: [262, 432],
+    slots: [[240, 555], [370, 435], [1050, 265], [1050, 415], [950, 345], [330, 565], [270, 365], [440, 485], [460, 315], [810, 255], [550, 265], [640, 245]],
+    start: [[6, 'gear'], [7, 'gear']] },
+  { id: '11-3', ch: 11, name: '瞌睡雲梯', theme: 'cloud', skin: 'night', sleep: 20, towers: [...BASE_T, 'net', 'eye', 'rewinder'], ai: 0.9, coreMul: 0.85,
+    special: '夢魘會吹出「瞌睡泡泡」，破掉時裡面的夥伴會睡著一下。護盾擋得住，治癒之光叫得醒。',
+    ways: [[[40, 500], [210, 500], [320, 530], [460, 500], [520, 410], [440, 320], [330, 250], [370, 165], [520, 150], [640, 200], [680, 300], [650, 410],
+            [720, 520], [860, 550], [960, 480], [930, 380], [880, 290], [930, 190], [1060, 170], [1150, 240], [1166, 330]]],
+    core: [1204, 360],
+    slots: [[460, 255], [400, 445], [550, 275], [570, 385], [830, 445], [990, 245], [560, 475], [730, 425], [1080, 245], [310, 465], [390, 355], [750, 275]],
+    start: [[0, 'gear'], [3, 'gear']] },
+  { id: '11-4', ch: 11, name: '夢魘之心', theme: 'heart', skin: 'night', boss: 'night', sleep: 20, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'winder'], ai: 0.85, coreMul: 0.72,
+    special: '夢魘親自上陣：會封印維維的魔法、吹出瞌睡泡泡，血少時張開惡夢護盾。',
+    ways: [[[40, 500], [210, 500], [320, 530], [470, 565], [650, 575], [830, 555], [980, 495], [1070, 390], [1040, 260], [920, 175], [730, 148], [540, 170],
+            [420, 240], [390, 340], [450, 420], [560, 450], [640, 452]]],
+    core: [690, 420],
+    slots: [[500, 505], [400, 465], [590, 515], [460, 325], [310, 455], [1010, 315], [990, 405], [500, 245], [530, 375], [920, 235], [220, 555], [830, 495]],
+    start: [[0, 'gear'], [5, 'gear']] },
 ];
 // 螺旋路線：從營地走進鐘面，繞一圈半到中央的鐘錶匠
 for (const L of LEVELS) if (L.spiral) {
@@ -302,8 +368,8 @@ const WIZ_BASE = Object.assign({}, WIZ_PAL);
 // best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
 const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
-  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
-           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice() };
+  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, diff: 'normal',
+           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {} };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -328,6 +394,8 @@ function normalizeSave(s) {
   d.team = [];
   if (Array.isArray(s.team)) for (const id of s.team) if (d.units.includes(id) && !d.team.includes(id) && d.team.length < TEAM_MAX) d.team.push(id);
   if (!d.team.length) d.team = BASE_UNITS.slice();
+  d.ulv = {};
+  for (const id of d.units) { const v = s.ulv && s.ulv[id] | 0; if (v > 1) d.ulv[id] = Math.min(3, v); }
   if (!DIFF[d.diff]) d.diff = 'normal';
   d.coins = Math.max(0, Math.floor(+d.coins || 0));
   if (!d.coinsInit) { d.coins += starCoinsOf(d.best); d.coinsInit = true; }   // 商店出現以前拿到的星星，補發星幣
@@ -335,7 +403,7 @@ function normalizeSave(s) {
   if (Object.values(d.best['9-5'] || {}).some(v => v > 0)) d.unlocked = Math.max(d.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
   d.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
   d.sel = Math.max(0, Math.min(d.unlocked - 1, d.sel | 0));
-  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10']) d[k] = !!d[k];
+  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11']) d[k] = !!d[k];
   return d;
 }
 let save = defaultSave();
@@ -421,7 +489,7 @@ function newGame(level, diff) {
     gold: 100 + BAL.pGold * perk('gold'), eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true,
     core: { hp: core, max: core, flash: 0, shake: 0 },
     units: [], towers: [], shots: [], parts: [], rings: [], beams: [], texts: [],
-    ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0 },
+    ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0, phase: 0, heal: 0 },
           routeUse: ROUTES.map(() => 1), built: LV.start.length, lastSay: -99, said: {} },
     cd: { frost: 0, shield: 0, heal: 0 },
     queue: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
@@ -429,7 +497,9 @@ function newGame(level, diff) {
     rewind: { list: [80, 140], warned: false, wave: 0 },
     belt: BELTS.length ? { dir: 1, t: 16, warned: false, flip: 0 } : null,
     boss: LV.boss === 'clock' ? { kind: 'clock', windT: 26, warned: false, wind: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
-        : LV.boss === 'raven' ? { kind: 'raven', stormT: 24, warned: false, storm: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+        : LV.boss === 'raven' ? { kind: 'raven', stormT: 24, warned: false, storm: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
+        : LV.boss === 'night' ? { kind: 'night', sealT: 30, warned: false, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+    sleepy: LV.sleep ? { t: LV.sleep - 4, iv: LV.sleep, list: [] } : null, seal: 0,
     owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
     thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
     tips: {}, toast: null, toastQ: [], late: false,
@@ -444,7 +514,7 @@ function addTower(slot, type, instant) {
   return t;
 }
 function makeUnit(type, d, route = 0) {
-  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1) * (1 + BAL.pHp * perk('hp')));
+  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1) * (1 + BAL.pHp * perk('hp')) * ULV_HP[ulv(type) - 1]);
   const lane = (Math.random() - 0.5) * (D.big ? 10 : 26);   // 在路面上左右散開，一群才不會疊成一根柱子
   const u = { id: G.uid++, type, d, route, lane, x: p.x - p.dy * lane, y: p.y + p.dx * lane * 0.7, hp, max: hp, age: 0, walk: 0, face: 1, swing: 0, hit: 0,
               shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false, phaseT: 1 + Math.random() * 2, phased: false };
@@ -494,6 +564,7 @@ function staffTip() {
 function spellReady(id) {
   if (!G || G.over) return false;
   if (id === 'ult') return G.ult;
+  if (G.seal > 0) return false;                         // 夢魘的封印：魔法暫時不能用
   return G.mp >= SPELL[id].cost && G.cd[id] <= 0;
 }
 function castSpell(id, x, y) {
@@ -503,7 +574,7 @@ function castSpell(id, x, y) {
   if (id === 'ult') {
     G.ult = false;
     for (const t of G.towers) jamTower(t, 4, 'star');
-    for (const u of G.units) u.hp = Math.min(u.max, u.hp + u.max * 0.3);
+    for (const u of G.units) { u.hp = Math.min(u.max, u.hp + u.max * 0.3); u.sleep = 0; }
     for (let i = 0; i < 40; i++) G.beams.push({ x0: tip.x, y0: tip.y, x1: 300 + Math.random() * 900, y1: 120 + Math.random() * 440, t: -i * 0.02, dur: 0.5, color: '#ffe46b', star: true });
     G.flashAll = 0.6;
     SFX.star();
@@ -526,7 +597,7 @@ function castSpell(id, x, y) {
       const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
       if ((u.x - x) * (u.x - x) + dy * dy > r2) continue;
       if (id === 'shield') { u.shield = Math.max(u.shield, u.max * 0.45); u.shieldT = 7; }
-      else { u.hp = Math.min(u.max, u.hp + u.max * 0.6); burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
+      else { u.hp = Math.min(u.max, u.hp + u.max * 0.6); u.sleep = 0; burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
     }
     if (id === 'shield') SFX.shield(); else SFX.heal();
   }
@@ -544,7 +615,11 @@ function jamTower(t, dur, kind) {
 function hurt(u, dmg, pierce) {
   if (u.dead || u.phased) return;                      // 透明的幽靈：打不到
   const D = UNIT[u.type];
-  if (G.guards && u.type !== 'shield') for (const s of G.guards) if (dist2(s, u) <= 75 * 75) { dmg *= 0.7; break; }   // 盾牌兵擋在旁邊
+  if (G.guards && u.type !== 'shield') {                // 盾牌兵擋在旁邊（Lv3 大盾陣：40%、範圍更大）
+    const big = starOn('shield'), r = big ? 90 : 75;
+    for (const s of G.guards) if (dist2(s, u) <= r * r) { dmg *= big ? 0.6 : 0.7; break; }
+  }
+  if (D.armor && pierce && u.type === 'crab' && starOn('crab')) dmg *= 0.75;   // 鐵甲殼
   if (D.armor && !pierce) {
     dmg *= 0.5;
     if (Math.random() < 0.18) addText(u.x + 10, u.y - 44, '鏘！', '#ffe0b0', 13);
@@ -557,18 +632,19 @@ function hurt(u, dmg, pierce) {
 function killUnit(u) {
   u.dead = true;
   const D = UNIT[u.type];
-  const bounty = D.child ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
+  let bounty = D.child ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
+  if (u.type === 'bandit' && starOn('bandit')) bounty = Math.ceil(bounty / 2);   // 溜得快
   G.ai.gold += bounty; G.stats.lost++; G.stats.bounty += bounty;
   const ay = u.y - (D.air ? FLY : 0);
   addText(u.x, ay - D.h - 6, '+' + bounty, '#d9b8ff', 14, 'coin');
   burst(u.x, ay - D.h * 0.4, D.big ? 20 : 9, D.air ? '#ff8a8a' : '#ffffff', D.big ? 160 : 90, D.big ? 6 : 4);
-  if (D.split) for (let i = 0; i < D.split; i++) makeUnit('mini', Math.max(0, u.d - 4 - i * 14), u.route);
-  if (D.drop) for (let i = 0; i < D.drop; i++) { const b = makeUnit('bandit', Math.max(0, u.d - i * 16), u.route); b.dropped = true; }
+  if (D.split) for (let i = 0, n = D.split + (starOn(u.type) ? 1 : 0); i < n; i++) makeUnit('mini', Math.max(0, u.d - 4 - i * 14), u.route);
+  if (D.drop) for (let i = 0, n = D.drop + (starOn(u.type) ? 2 : 0); i < n; i++) { const b = makeUnit('bandit', Math.max(0, u.d - i * 16), u.route); b.dropped = true; }
   SFX[D.big ? 'boom' : 'pop']();
 }
 function breach(u) {
   u.dead = true;
-  const D = UNIT[u.type];
+  const D = UNIT[u.type], power = D.breach + (u.type === 'ram' && starOn('ram') ? 6 : 0);
   G.ai.threat.leak += D.breach * 0.5;
   if (G.boss && G.boss.shield > 0) {
     addText(CORE.x - 20 + Math.random() * 40, CORE.y - 110, '擋住了！', '#ffe0a0', 18);
@@ -576,12 +652,12 @@ function breach(u) {
     SFX.punch();
     return;
   }
-  const dmg = Math.min(G.core.hp, D.breach);
+  const dmg = Math.min(G.core.hp, power);
   G.core.hp -= dmg;
-  G.core.flash = 0.25; G.core.shake = Math.min(10, 3 + D.breach);
+  G.core.flash = 0.25; G.core.shake = Math.min(10, 3 + power);
   G.stats.breach += dmg; G.stats.by[u.type] = (G.stats.by[u.type] || 0) + dmg;
-  addText(CORE.x - 20 + Math.random() * 40, CORE.y - 120, '-' + D.breach, '#ff8fb8', 20 + Math.min(10, D.breach));
-  burst(CORE.x - 22, CORE.y - 30, 6 + D.breach * 2, '#ffd84d', 140, 4, 'star');
+  addText(CORE.x - 20 + Math.random() * 40, CORE.y - 120, '-' + power, '#ff8fb8', 20 + Math.min(10, power));
+  burst(CORE.x - 22, CORE.y - 30, 6 + power * 2, '#ffd84d', 140, 4, 'star');
   SFX.breach();
   const B = G.boss;
   if (B && B.phases.length && G.core.hp > 0 && G.core.hp / G.core.max <= B.phases[0]) {   // 鐘錶匠張開齒輪護盾
@@ -589,7 +665,8 @@ function breach(u) {
     const bonus = Math.round(110 * DIFF[G.diff].ai);
     G.ai.gold += bonus; G.stats.aiEarn += bonus;
     if (B.kind === 'clock') say('clock', B.phases.length ? '齒輪護盾，展開！我還沒輸呢！' : '最後的護盾……全部的發條，轉起來！', 3.6);
-    else say('raven', B.phases.length ? '夜帆，升起來！嘎——我還沒輸！' : '最後的夜帆……風啊，把他們吹回去！', 3.6);
+    else if (B.kind === 'raven') say('raven', B.phases.length ? '夜帆，升起來！嘎——我還沒輸！' : '最後的夜帆……風啊，把他們吹回去！', 3.6);
+    else say('night', B.phases.length ? '惡夢護盾……你們的光，照不進來！' : '不……我不會消失！最深的惡夢，全部醒來吧！', 3.6);
     SFX.warn();
   }
 }
@@ -614,7 +691,7 @@ function update(dt) {
   g.spawnT -= dt;
   if (g.queue.length && g.spawnT <= 0) {
     const type = g.queue.shift(), QD = UNIT[type];
-    if (QD.group) for (let k = 0; k < QD.group; k++) { const b = makeUnit(QD.kid, k * 10, g.route); b.lane = (k - 1) * 16; }
+    if (QD.group) for (let k = 0, n = QD.group; k < n; k++) { const b = makeUnit(QD.kid, k * 10, g.route); b.lane = (k - (n - 1) / 2) * 16; }
     else makeUnit(type, 0, g.route);
     g.ai.routeUse[g.route] += UNIT[type].cost / 30;
     g.spawnT = UNIT[type].gap * BAL.spawnIv;
@@ -629,6 +706,8 @@ function update(dt) {
   bossUpdate(dt);
   owlUpdate(dt);
   thiefUpdate(dt);
+  sleepUpdate(dt);
+  G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
   updateFx(dt);
   g.banner = Math.max(0, g.banner - dt);
@@ -643,6 +722,10 @@ function updateUnits(dt) {
   const g = G;
   g.guards = g.units.filter(u => u.type === 'shield' && !u.dead);
   if (!g.guards.length) g.guards = null;
+  // 惡夢之眼：盯著的地方，幽靈變不了透明、治療只剩一半
+  const eyes = g.towers.filter(t => t.type === 'eye' && t.build <= 0 && t.jam <= 0);
+  const eyed = u => { for (const e of eyes) { const r = tstat(e).range; if (dist2(e, u) <= r * r) return true; } return false; };
+  for (const u of g.units) u.eyed = eyes.length > 0 && eyed(u);
   for (const u of g.units) {
     if (u.dead) continue;
     const D = UNIT[u.type];
@@ -654,23 +737,27 @@ function updateUnits(dt) {
       const st = tstat(t);
       if (dist2(t, u) <= st.range * st.range) slow = Math.max(slow, st.slow);
     }
-    u.slow = D.swift ? slow * 0.5 : slow;
+    if (u.netT > 0) { u.netT -= dt; slow = Math.max(slow, 0.45); }          // 被捕夢網網住
+    u.slow = D.swift ? (starOn(u.type) ? 0 : slow * 0.5) : slow;
     slow = u.slow;
     if (D.phase) {                                          // 幽靈：每 4.5 秒透明 1.8 秒
       u.phaseT -= dt;
-      if (u.phaseT <= 0) { u.phased = !u.phased; u.phaseT = u.phased ? 1.8 : 2.7; }
+      if (u.phaseT <= 0) { u.phased = !u.phased; u.phaseT = u.phased ? (starOn(u.type) ? 2.6 : 1.8) : 2.7; }
+      if (u.eyed && u.phased) { u.phased = false; u.phaseT = 1; addText(u.x, u.y - 50, '被看穿了！', '#e0b8ff', 13); }
+      else if (u.eyed && u.phaseT < 0.3) u.phaseT = 0.3;
     }
     if (D.heal) {                                           // 治療小精靈
       let healed = false;
-      for (const o of g.units) if (!o.dead && o !== u && o.hp < o.max && dist2(o, u) <= 90 * 90) { o.hp = Math.min(o.max, o.hp + D.heal * dt); healed = true; }
+      for (const o of g.units) if (!o.dead && o !== u && o.hp < o.max && dist2(o, u) <= 90 * 90) { o.hp = Math.min(o.max, o.hp + (starOn(u.type) ? 22 : D.heal) * (o.eyed ? 0.5 : 1) * dt); healed = true; }
       u.healing = healed;
       if (healed && Math.random() < dt * 4) burst(u.x + (Math.random() - 0.5) * 60, u.y - 20 - Math.random() * 30, 1, '#9ff0c8', 40, 3, 'star');
     }
-    if (u.back > 0) {
+    if (u.sleep > 0) { u.sleep -= dt; u.moving = false; }       // 睡著了：站在原地
+    else if (u.back > 0) {
       const s = Math.min(u.back, 240 * dt);
       u.d = Math.max(0, u.d - s); u.back -= s;
     } else {
-      let v = D.speed * (1 - slow);
+      let v = D.speed * (1 - slow) * (u.type === 'bat' && starOn('bat') ? 1.3 : 1);
       u.belt = 0;
       if (g.belt && !D.air && u.route === 0) for (const b of BELTS) if (u.d >= b.d0 && u.d <= b.d1) { u.belt = g.belt.dir; v *= g.belt.dir > 0 ? 1.6 : 0.45; }
       u.d += v * dt; u.walk += v * dt;
@@ -688,8 +775,9 @@ function updateUnits(dt) {
           if (d2 < bd) { bd = d2; best = t; }
         }
         if (best) {
-          jamTower(best, 2.2, 'punch');
-          u.swing = 0.4; u.punchCd = 3.5; u.face = best.x > u.x ? 1 : -1;
+          const sp = starOn(u.type);
+          jamTower(best, sp ? 3.5 : 2.2, 'punch');
+          u.swing = 0.4; u.punchCd = sp ? 2.8 : 3.5; u.face = best.x > u.x ? 1 : -1;
           burst((u.x + best.x) / 2, (u.y + best.y) / 2 - 40, 10, '#ffe46b', 160, 4, 'star');
           SFX.punch();
         }
@@ -706,6 +794,7 @@ function pickTarget(t, st) {
     if (u.dead || u.phased) continue;
     const D = UNIT[u.type];
     if (D.air && !canAir) continue;
+    if (!D.air && TOWER[t.type].airOnly) continue;
     if (dist2(t, u) > r2) continue;
     const p = t.type === 'bolt' && (D.air || D.big) ? 1 : 0;
     if (p > pri || (p === pri && u.d > bestD)) { pri = p; bestD = u.d; best = u; }
@@ -734,7 +823,7 @@ function updateTowers(dt) {
     }
     if (t.jam > 0) { t.jam -= dt * WIND_JAM[t.boost]; continue; }
     t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind;
-    if (t.type === 'sand' || t.type === 'winder' || t.type === 'horn' || t.cd > 0) continue;
+    if (t.type === 'sand' || TOWER[t.type].aura || t.cd > 0) continue;
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'rewinder') {
       const r2 = st.range * st.range;
@@ -777,6 +866,9 @@ function updateTowers(dt) {
       const lead = pathAt(target.d + UNIT[target.type].speed * (1 - target.slow) * 0.7, target.route);
       G.shots.push({ kind: 'bomb', x0: mx, y0: my - 10, x1: lead.x, y1: lead.y, t: 0, dur: 0.7, dmg: st.dmg * amb, r: D.splash, hit: st.hit });
       SFX.thump();
+    } else if (t.type === 'net') {
+      G.shots.push({ kind: 'net', x: mx + ca * 18, y: my + sa * 18, tgt: target, sp: 520, dmg: st.dmg * amb, pierce: true, r: D.splash, hit: st.hit });
+      SFX.twang();
     }
   }
 }
@@ -802,6 +894,14 @@ function updateShots(dt) {
     s.ang = Math.atan2(dy, dx);
     if (d <= step + 6) {
       s.done = true;
+      if (s.kind === 'net') {                                // 捕夢網：張開來，網住附近天上的夥伴
+        const c = { x: s.tgt.x, y: s.tgt.y };
+        const hits = G.units.filter(u => !u.dead && !u.phased && UNIT[u.type].air && dist2(u, c) <= s.r * s.r).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
+        for (const u of hits) { u.netT = 2; hurt(u, s.dmg, true); }
+        ring(tp.x, tp.y, s.r * 0.7, '#ff9fd8', 0.35, 0.3);
+        burst(tp.x, tp.y, 8, '#ffd0ec', 90, 3);
+        continue;
+      }
       if (!s.tgt.dead) hurt(s.tgt, s.dmg, s.pierce);
       burst(tp.x, tp.y, 3, s.kind === 'arrow' ? '#bff0ff' : '#ffe0a0', 60, 2.5);
     } else { s.x += dx / d * step; s.y += dy / d * step; }
@@ -854,6 +954,18 @@ const AI_LINES = { clock: {
   swap: ['拆掉沒用的，換一座新的。嘎。'],
   bank: ['嘎嘎……你在存糖晶對吧？我聞到亮晶晶的味道了！'],
   up: ['升級！嘎嘎！', '再亮一點、再兇一點……'],
+}, night: {
+  bolt: ['巨大的東西？讓弩炮把它射穿。', '飛得再高，也逃不出我的惡夢。'],
+  net: ['捕夢網，張開！天上的小東西，全部網起來。', '飛進網子裡來吧……做個好夢。'],
+  eye: ['惡夢之眼，睜開！躲起來也沒用。', '幽靈？小精靈？我全都看得見。'],
+  bomb: ['硬殼？炸開它。'],
+  sand: ['慢慢走……慢慢睡著……'],
+  pendulum: ['一大群小兵？掃乾淨。'],
+  rewinder: ['回去吧。回到惡夢的起點。'],
+  winder: ['轉快一點……再快一點……'],
+  swap: ['沒用的塔，就讓它消失在夢裡。'],
+  bank: ['呵呵……你在存糖晶？我在夢裡都聽得見。'],
+  up: ['惡夢，變得更深了。', '再黑一點……'],
 } };
 function aiSay(key, force) {
   const A = G.ai;
@@ -884,7 +996,7 @@ function coverLen(slot, type) {
 }
 function pickSlot(type, empty) {
   let best = empty[0], bs = -1;
-  const late = type === 'bolt' || type === 'bomb' || type === 'rewinder' ? 0.9 : 0.5;
+  const late = type === 'bolt' || type === 'bomb' || type === 'rewinder' || type === 'net' ? 0.9 : 0.5;
   for (const i of empty) {
     let s;
     if (type === 'winder') {                               // 上鍊塔：蓋在塔最多的地方
@@ -913,10 +1025,11 @@ function aiUpgrade(t) {
 // 依威脅算出各種反制塔「需要的總等級」（一座三級塔 = 3）
 function aiNeeds() {
   const th = G.ai.threat;
-  let airOn = 0, bigOn = 0, armorOn = 0, swarmOn = 0;
+  let airOn = 0, bigOn = 0, armorOn = 0, swarmOn = 0, phaseOn = 0, healOn = 0;
   for (const u of G.units) {
     const D = UNIT[u.type];
     if (D.air) airOn++; else if (D.big) { bigOn++; if (D.armor) armorOn++; } else if (D.armor) armorOn++; else swarmOn++;
+    if (D.phase) phaseOn++; if (D.heal) healOn++;
   }
   const air = th.air + airOn * 0.8, big = th.big + bigOn * 0.6, armor = th.armor + armorOn * 0.3, swarm = th.swarm + swarmOn * 0.2;
   const need = {
@@ -925,6 +1038,12 @@ function aiNeeds() {
     sand: big > 0.8 ? Math.min(4, 1 + big * 0.4) : 0,
     pendulum: swarm > 4 ? 1 + swarm / 6 : 0,
   };
+  // 第十一章：天上的用捕夢網（弩炮就專心打大隻的），幽靈和小精靈用惡夢之眼
+  if (LV.towers.includes('net')) {
+    need.net = air > 0.3 ? 1.5 + air * 1.3 : 0;
+    need.bolt = Math.max(air > 0.3 ? 1 + air * 0.5 : 0, big > 0.5 ? big * 1.3 : 0);
+  }
+  if (LV.towers.includes('eye')) { const v = th.phase + th.heal + (phaseOn + healOn) * 0.5; need.eye = v > 0.8 ? Math.min(4, 1 + v * 0.6) : 0; }
   // 新塔：被打穿就蓋倒帶鐘；塔常被凍住就蓋上鍊塔
   if (LV.towers.includes('rewinder')) need.rewinder = th.leak > 1.5 ? Math.min(6, 1 + th.leak * 0.5) : 0;
   if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
@@ -941,7 +1060,7 @@ function aiNeeds() {
   }
   return need;
 }
-const AI_PRIO = { bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8 };
+const AI_PRIO = { bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9 };
 function aiThink() {
   const A = G.ai;
   if (G.towers.some(t => t.build > 0)) return;          // 一次只蓋一座
@@ -1000,7 +1119,7 @@ function rewindUpdate() {
   const r = G.rewind;
   if (!r.list.length) return;
   const at = r.list[0];
-  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
+  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
   if (G.min >= at) {
     r.list.shift(); r.warned = false; r.wave = 1.2;
     for (const u of G.units) { u.back = 100; burst(u.x, u.y - 20, 4, '#c9a0ff', 80, 4); }
@@ -1030,6 +1149,7 @@ function bossUpdate(dt) {
   if (!B) return;
   B.shield = Math.max(0, B.shield - dt);
   if (B.kind === 'raven') return ravenUpdate(B, dt);
+  if (B.kind === 'night') return nightUpdate(B, dt);
   if (B.wind > 0) { B.wind -= dt; return; }
   B.windT -= dt;
   if (!B.warned && B.windT <= 2.5) { B.warned = true; say('clock', '上緊發條！全部的塔，加速！', 2.6); SFX.warn(); }
@@ -1046,6 +1166,59 @@ function ravenUpdate(B, dt) {
   B.stormT -= dt;
   if (!B.warned && B.stormT <= 2.5) { B.warned = true; say('raven', '黑羽，遮住天空！', 2.6); SFX.warn(); }
   if (B.stormT <= 0) { B.storm = 7; B.stormT = 30; B.warned = false; SFX.storm(); }
+}
+
+// ---------- 夢魘之心：封印維維的魔法 ----------
+function nightUpdate(B, dt) {
+  B.sealT -= dt;
+  if (!B.warned && B.sealT <= 2.5) { B.warned = true; say('night', '封印吧，小小的星光！', 2.6); SFX.warn(); }
+  if (B.sealT <= 0) {
+    B.sealT = 32; B.warned = false; G.seal = 6;
+    if (typeof aim !== 'undefined' && aim && aim !== 'owl') aim = null;
+    addText(VIVI.x + 30, VIVI.y - 130, '魔法被封印了！', '#e0b8ff', 20);
+    SFX.storm();
+  }
+}
+
+// ---------- 第十一章：瞌睡泡泡（破掉時，裡面的夥伴睡著 2.5 秒） ----------
+const BUBBLE_R = 85, BUBBLE_WARN = 3, SLEEP_T = 2.5;
+function sleepUpdate(dt) {
+  const S = G.sleepy;
+  if (!S) return;
+  S.t -= dt;
+  if (S.t <= 0) {
+    S.t = S.iv;
+    // 吹在夥伴最擠的地方前面一點
+    let best = null, bn = 0;
+    for (const u of G.units) {
+      if (u.dead) continue;
+      let n = 0; for (const o of G.units) if (!o.dead && dist2(o, u) <= 100 * 100) n++;
+      if (n > bn) { bn = n; best = u; }
+    }
+    let p;
+    if (best) p = pathAt(best.d + UNIT[best.type].speed * BUBBLE_WARN * 0.8, best.route);
+    else { const r = Math.floor(Math.random() * ROUTES.length); p = pathAt(routeLen(r) * (0.35 + Math.random() * 0.4), r); }
+    S.list.push({ x: p.x, y: p.y, t: BUBBLE_WARN, pop: 0 });
+    if (!G.tips.bubble) { G.tips.bubble = 1; say('owl', '瞌睡泡泡！破掉的時候，裡面的夥伴會睡著。用護盾擋，或用治癒之光叫醒他們咕！', 4.5); }
+    SFX.hoot();
+  }
+  for (const b of S.list) {
+    if (b.pop > 0) { b.pop -= dt; continue; }
+    b.t -= dt;
+    if (b.t <= 0) {
+      b.pop = 0.5;
+      let n = 0;
+      for (const u of G.units) {
+        if (u.dead || dist2(u, b) > BUBBLE_R * BUBBLE_R) continue;
+        if (u.shield > 0) { addText(u.x, u.y - 50, '擋住了！', '#c9a8ff', 13); continue; }
+        u.sleep = SLEEP_T; n++;
+      }
+      if (n) addText(b.x, b.y - 70, '呼呼……睡著了 ' + n + ' 隻', '#e0b8ff', 16);
+      burst(b.x, b.y - 30, 14, '#e8d0ff', 150, 4, 'star');
+      SFX.pop();
+    }
+  }
+  S.list = S.list.filter(b => b.t > 0 || b.pop > 0);
 }
 
 // ============================================================
@@ -1151,6 +1324,10 @@ function tipsUpdate() {
     else if (L === '10-2') tip('start', 'owl', '先派我去霧裡看看，再決定夥伴走上路還是下路咕！');
     else if (L === '10-3') tip('start', 'owl', '糖晶超過 ' + THIEF_MIN + ' 就會被烏鴉盯上！聽到「嘎」就趕快把糖晶花掉咕。');
     else if (L === '10-4') tip('start', 'owl', '黑羽風暴會把所有的塔藏起來偷襲。風暴來的時候，讓我照亮夥伴前面的路咕！');
+    else if (L === '11-1') tip('start', 'owl', '捕夢網只打天上飛的！看到粉紅色的網子，就改派地上的夥伴咕。');
+    else if (L === '11-2') tip('start', 'owl', '惡夢之眼看得穿幽靈。先看清楚它蓋在哪一條路，再決定幽靈走哪邊咕！');
+    else if (L === '11-3') tip('start', 'owl', '紫色的圈圈是瞌睡泡泡！先用魔法護盾罩住夥伴，就不會睡著咕。');
+    else if (L === '11-4') tip('start', 'owl', '夢魘會定時封印魔法 6 秒。聽到「封印吧」，就趕快把魔法用掉咕！');
     else tip('start', 'owl', '先派幾個強盜小弟出發！每派一隻，糖晶收入就會增加咕！');
   }
   if (g.towers.some(t => t.type === 'rewinder' && t.build <= 0 && !t.hidden)) tip('rewinder', 'vivi', tname('rewinder') + '蓋好了！先用冰霜新星把它凍住，夥伴就不會被推回去！');
@@ -1158,6 +1335,8 @@ function tipsUpdate() {
   if (g.ambushed && g.owl) tip('ambush', 'vivi', '看不見的塔在偷襲我們！霧裡的塔傷害比較高，咕咕，照亮那邊！');
   if (g.owl && g.owl.lv === 1 && g.min >= 25 && g.gold >= owlUpCost()) tip('owlup', 'owl', '糖晶夠了的話，按「升級」讓我變強！二級會把照到的塔嚇得停擺一下咕。');
   if (g.towers.some(t => t.type === 'winder' && t.build <= 0)) tip('winder', 'moen', '上鍊塔旁邊的塔會變快。冰霜新星要連上鍊塔一起凍住。');
+  if (g.towers.some(t => t.type === 'net' && t.build <= 0)) tip('net', 'vivi', '那是捕夢網！它只網得到天上的夥伴，地上的完全不怕它。');
+  if (g.towers.some(t => t.type === 'eye' && t.build <= 0)) tip('eye', 'moen', '惡夢之眼盯著的地方，幽靈沒辦法隱身，治療也只剩一半。冰霜新星可以讓它閉上眼睛。');
   if (g.t > 14 && g.stats.sent < 4) tip('eco', 'owl', '上面的「+收入／6秒」越高，之後錢來得越快。多派幾隻咕！');
   if (g.stats.lost >= 14) tip('bounty', 'owl', '被打倒的夥伴會變成夢魘的金幣！點一下塔，看清楚它打得到什麼咕。');
   if (g.mp >= 98 && g.t > 30) tip('mp', 'vivi', '魔力滿了！選冰霜新星，再點塔最多的地方，把它們凍起來！');
@@ -1171,7 +1350,7 @@ function tipsUpdate() {
     tip(type, 'owl', line);
   }
   if (g.min >= 150) tip('late', 'owl', '只剩 30 分鐘了咕！把糖晶全部派出去！');
-  if (g.stats.breach > 0) tip('breach', 'vivi', CH.n === 10 ? '打中霧燈了！大家繼續加油！' : '打中鐘塔了！大家繼續加油！');
+  if (g.stats.breach > 0) tip('breach', 'vivi', '打中' + CH.core + '了！大家繼續加油！');
 }
 
 // ---------- 結束 ----------

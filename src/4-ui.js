@@ -6,9 +6,9 @@ let buttons = [];
 let state = 'title', story = null, demo = null;
 let hold = null, aim = null, info = null, showHelp = false, lastTouch = false;
 const pointer = { x: -999, y: -999, in: false, down: false };
-const NAMES = { owl: '咕咕', vivi: '維維', moen: '莫恩', clock: '鐘錶匠', raven: '渡鴉', master: '師父' };
-const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2a8', raven: '#c4d4f0', master: '#ffe9b8' };
-const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master'];
+const NAMES = { owl: '咕咕', vivi: '維維', moen: '莫恩', clock: '鐘錶匠', raven: '渡鴉', master: '師父', night: '夢魘' };
+const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2a8', raven: '#c4d4f0', master: '#ffe9b8', night: '#e6c8ff' };
+const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master', 'night'];
 const LOSE_TIPS = [
   '鉗子蟹不怕齒輪砲塔，可是很怕鬧鐘炸彈。先點塔看看它打得穿硬殼嗎？',
   '熱氣球只有發條弩炮打得到。弩炮少的時候，就是派熱氣球的好時機！',
@@ -118,7 +118,7 @@ const ENDING10 = [
   ['master', '……嗯？是維維嗎？我好像……睡了好長的一覺。'],
   ['vivi', '師父！你終於醒了！'],
   ['master', '謝謝你，維維。不過夢魘還在更深的地方……它想讓整個世界都睡著。'],
-  ['owl', '第十章　完。第十一章「夢魘之心」，敬請期待咕！'],
+  ['owl', '第十章　完。接下來，前往第十一章「夢魘之心」咕！'],
 ];
 // 每一層打贏時的一句話
 const WIN_LINES = {
@@ -131,11 +131,71 @@ const WIN_LINES = {
   '10-2': ['vivi', '不管哪條路，咕咕都幫我們看清楚了！'],
   '10-3': ['moen', '烏鴉們都飛回巢了。前面就是渡口。'],
   '10-4': ['raven', '……天快亮了。帶你們的師父，回家吧。'],
+  '11-1': ['owl', '糖果的惡夢醒了咕！甜甜的味道回來了！'],
+  '11-2': ['vivi', '鏡子裡的我，也在幫我們加油！'],
+  '11-3': ['moen', '大家都醒著。前面……就是夢魘之心了。'],
+  '11-4': ['night', '……原來，天亮的光，是這麼溫暖的嗎？'],
 };
+const LOSE_TIPS11 = [
+  '捕夢網只打天上飛的。看到它，就多派地上的夥伴，或先用冰霜新星凍住它再派蝙蝠。',
+  '惡夢之眼盯著的地方，幽靈變不了透明。讓幽靈走沒有眼睛的那條路！',
+  '瞌睡泡泡破掉前，先用魔法護盾罩住夥伴，就不會睡著；治癒之光也能叫醒他們。',
+  '夢魘說「封印吧」的時候，趕快把魔法用掉，封印的 6 秒裡魔法不能用。',
+  '到星星小舖幫夥伴升級！升到三星會學會星級特技，例如軟糖史萊姆會分裂成 3 隻。',
+  '盾牌兵擋在大家旁邊，可以讓整隊少受傷；搭配治療小精靈更耐打（但要小心惡夢之眼）。',
+  '被打倒的夥伴會變成夢魘的金幣。一次派一整群，比一隻一隻送有用！',
+];
+// 第十一章開場
+const INTRO11 = [
+  ['master', '維維，夢魘逃進了「夢魘之心」，那是所有惡夢開始的地方。'],
+  ['moen', '它想在今晚讓永夜降臨，讓整個世界再也醒不過來。'],
+  ['night', '呵呵……小小的星光，你的新夥伴們，我全都看見了。'],
+  ['night', '會飛的、會隱身的、會治療的……我準備了專門對付它們的惡夢。'],
+  ['vivi', '那我們就一起變得更強！師父，請看我們的反攻！'],
+  ['owl', '到星星小舖幫夥伴升級咕！升到三星，就會學會「星級特技」！'],
+];
+Object.assign(STORIES, {
+  '11-1': [
+    ['owl', '這裡是……糖果做的世界？可是糖果都被染黑了咕。'],
+    ['night', '甜甜的夢，最適合變成惡夢了。'],
+    ['moen', '小心新塔「捕夢網」，它專門網天上飛的夥伴。'],
+    ['vivi', '那就讓地上的夥伴打頭陣！'],
+  ],
+  '11-2': [
+    ['vivi', '到處都是鏡子……哪一個才是真的路？'],
+    ['night', '鏡子裡的你，也會害怕吧？'],
+    ['moen', '新塔「惡夢之眼」看得穿幽靈，治療在它旁邊也會變弱。'],
+    ['owl', '迷宮有上下兩條路！看清楚眼睛蓋在哪邊，再按「換路」咕！'],
+  ],
+  '11-3': [
+    ['owl', '呼啊……這裡的雲好軟，好想睡覺咕……'],
+    ['night', '睡吧、睡吧。睡著了，就不會難過了。'],
+    ['moen', '是「瞌睡泡泡」！破掉的時候，裡面的夥伴會睡著。'],
+    ['vivi', '魔法護盾擋得住泡泡，治癒之光可以把大家叫醒！'],
+  ],
+  '11-4': [
+    ['vivi', '夢魘！我們來了！'],
+    ['night', '為什麼要醒來？夢裡沒有分離，也沒有眼淚。'],
+    ['master', '可是夢裡也沒有明天。孩子們想要的，是明天。'],
+    ['night', '……那我就把你們的魔法，全部封印起來！'],
+    ['owl', '夢魘本人就是核心！它會封印魔法、吹瞌睡泡泡，血少時還會張開荊棘護盾咕！'],
+  ],
+});
+const ENDING11 = [
+  ['night', '……為什麼？為什麼你們都不怕我？'],
+  ['vivi', '怕呀！可是大家在一起，就沒有那麼怕了。'],
+  ['night', '我只是……不想一個人待在黑漆漆的夢裡。所以想讓大家都睡著，陪我。'],
+  ['master', '惡夢也是夢的一部分。你不用把大家關起來，也可以有朋友。'],
+  ['clock', '我的發條會準時叫太陽起床！'],
+  ['raven', '嘎，我來划船，載大家去看日出。'],
+  ['moen', '要不要一起來？這是你第一次看到早晨吧。'],
+  ['night', '……早晨。好亮……好溫暖。'],
+  ['owl', '第十一章　完。全部的關卡都打完了！謝謝你陪維維一路反攻咕！'],
+];
 // 章節內的第幾關（第九章叫「層」，第十章叫「站」）
 function chFirst(ch) { return LEVELS.findIndex(L => L.ch === ch); }
 function lvNum(i) { return i - chFirst(LEVELS[i].ch) + 1; }
-function lvWord(i) { return LEVELS[i].ch === 9 ? '層' : '站'; }
+function lvWord(i) { return LEVELS[i].ch === 9 ? '層' : LEVELS[i].ch === 10 ? '站' : '重'; }
 function lvTitle(i) { return '第 ' + lvNum(i) + ' ' + lvWord(i) + '・' + LEVELS[i].name; }
 function hit(x, y, w, h, act) { buttons.push({ x, y, w, h, act }); }
 function hovered(x, y, w, h) { return !lastTouch && pointer.in && pointer.x >= x && pointer.x <= x + w && pointer.y >= y && pointer.y <= y + h; }
@@ -163,6 +223,7 @@ function drawPortrait(who, x, y, r) {
   else if (who === 'clock') { const s = r / 21; drawClockmaker(x, y + 64 * s + r * 0.3, s, T); }
   else if (who === 'raven') { const s = r / 22; drawRaven(x - 2 * s, y + 70 * s + r * 0.3, s, T); }
   else if (who === 'master') { const s = r / 24; drawMaster(x, y + 88 * s + r * 0.3, s, T); }
+  else if (who === 'night') { const s = r / 56; drawNightmare(x, y + 176 * s + r * 0.12, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'night' || state === 'story' && story && story.lines === ENDING11 }); }
   ctx.restore();
 }
 // 卡片、說明用的夥伴小圖（原點在腳底，面向右）
@@ -264,10 +325,11 @@ function drawHUD() {
   for (const s of SPELLS) { const x = 348 + 146 * s.cost / g.mpMax; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x - 1, 36, 2, 12); }
   panel(770, 8, 500, 56);
   drawPortrait(CH.foe, 804, 36, 21);
-  const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0);
+  const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0 || (B.kind === 'night' && g.seal > 0));
   let label = CH.core;
   if (B && B.kind === 'clock') label = B.shield > 0 ? '鐘錶匠・齒輪護盾中！' : B.wind > 0 ? '鐘錶匠・上緊發條中！' : '鐘錶匠';
-  else if (B) label = B.shield > 0 ? '渡鴉・夜帆護盾中！' : B.storm > 0 ? '渡鴉・黑羽風暴中！' : '渡鴉';
+  else if (B && B.kind === 'raven') label = B.shield > 0 ? '渡鴉・夜帆護盾中！' : B.storm > 0 ? '渡鴉・黑羽風暴中！' : '渡鴉';
+  else if (B) label = B.shield > 0 ? '夢魘・荊棘護盾中！' : g.seal > 0 ? '夢魘・封印魔法中！' : '夢魘';
   txt(label, 836, 23, 13, busy ? '#ffd88a' : '#ffffff', 'left');
   txt(Math.ceil(g.core.hp) + ' / ' + g.core.max, 1126, 23, 13, '#ffc2e8', 'right');
   rrect(836, 33, 290, 18, 9); ctx.fillStyle = '#16102a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
@@ -307,6 +369,8 @@ function drawCard(type, i) {
   txt('+' + D.eco, x + w - 25, y + 17.5, 12, OUT);
   circ(x + 16, y + 17, 10); ctx.fillStyle = OUT; ctx.fill();
   txt(String(i + 1), x + 16, y + 17.5, 12, '#ffffff');
+  const lv = ulv(type);
+  if (lv > 1) for (let k = 0; k < lv; k++) drawStar(x + 14 + k * 15, y + 56, 6.5, lv >= 3 ? '#ffe46b' : '#fff6c0', OUT, 1.5);
   if (!locked && !afford) { rrect(x, y, w, h, 14); ctx.fillStyle = 'rgba(40,28,70,.28)'; ctx.fill(); }
   if (locked) {
     rrect(x, y, w, h, 14); ctx.fillStyle = 'rgba(30,22,58,.7)'; ctx.fill();
@@ -334,6 +398,13 @@ function drawSpellBtn(b) {
     ctx.fillStyle = 'rgba(30,22,58,.6)'; ctx.fill();
     txt(String(Math.ceil(G.cd[b.id])), b.x, y - 4, 22, '#ffffff', 'center', 5);
   } else if (!ready) { circ(b.x, y, r - 2); ctx.fillStyle = 'rgba(30,22,58,.5)'; ctx.fill(); }
+  if (!isUlt && G.seal > 0) {                           // 夢魘的封印：鎖鏈纏住魔法
+    ctx.save(); ctx.strokeStyle = '#ff9fd8'; ctx.lineWidth = 4;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(b.x - r * 0.75, y - r * 0.75 * sd); ctx.lineTo(b.x + r * 0.75, y + r * 0.75 * sd); ctx.stroke(); }
+    ctx.restore();
+    drawLock(b.x, y - 4, 0.9);
+    txt(Math.ceil(G.seal) + '', b.x + r - 8, y - r + 10, 14, '#ffffff', 'center', 4);
+  }
   const label = isUlt ? (G.ult ? '每場一次' : '用過了') : S.cost + ' 魔力';
   rrect(b.x - 30, y + r - 16, 60, 20, 10); ctx.fillStyle = isUlt ? '#ffd84d' : (G.mp >= S.cost ? '#7ad7ff' : '#9a90b0'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
   txt(label, b.x, y + r - 5.5, 12, OUT);
@@ -407,13 +478,16 @@ function drawOwlPanel() {
 }
 function drawTooltip() {
   if (lastTouch || !pointer.in || pointer.y < BAR_Y) return;
-  let title = '', sub = '', body = '', foot = '', x = 0;
+  let title = '', sub = '', body = '', foot = '', x = 0, extra = '';
   TEAM().forEach((type, i) => {
     const c = cardAt(i);
     if (hovered(c.x, c.y, c.w, c.h)) {
       const D = UNIT[type];
-      title = D.name; sub = D.from; body = udesc(type); x = c.x;
-      foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${D.hp}${D.group ? ' ×' + D.group : ''}・打到核心 -${D.breach}`;
+      const lv = ulv(type), n = D.group || 0, kid = D.kid ? UNIT[D.kid] : D;
+      title = D.name + (lv > 1 ? '  Lv' + lv : ''); sub = D.from; x = c.x;
+      body = udesc(type);
+      if (starOn(type)) extra = '★ ' + STAR_SKILL[type].name + '：' + sdesc(type);
+      foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${Math.round(kid.hp * ULV_HP[lv - 1])}${n ? ' ×' + n : ''}・打到核心 -${D.breach + (type === 'ram' && starOn('ram') ? 6 : 0)}`;
     }
   });
   for (const b of SPELL_BTNS) {
@@ -440,13 +514,16 @@ function drawTooltip() {
   }
   if (!title) return;
   x = Math.max(10, Math.min(W - 350, x));
-  const y = BAR_Y - 104;
-  panel(x, y, 340, 94);
+  const nLines = str => { if (!str) return 0; ctx.font = `900 14px ${FONT}`; let n = 1, line = ''; for (const ch of str) { if (ctx.measureText(line + ch).width > 310 && line) { n++; line = ''; } line += ch; } return n; };
+  const nb = Math.max(1, nLines(body)), ne = nLines(extra), h = 66 + (nb + ne) * 18;
+  const y = BAR_Y - 10 - h;
+  panel(x, y, 340, h);
   txt(title, x + 16, y + 22, 18, '#ffe46b', 'left');
   ctx.font = `900 18px ${FONT}`;
   txt(sub, x + 26 + ctx.measureText(title).width, y + 23, 13, '#c9b8e8', 'left');
   wrapText(body, x + 16, y + 48, 310, 18, 14, '#ffffff');
-  txt(foot, x + 16, y + 80, 12, '#b8f0c0', 'left');
+  if (extra) wrapText(extra, x + 16, y + 48 + nb * 18, 310, 18, 14, '#ffe9a0');
+  txt(foot, x + 16, y + h - 14, 12, '#b8f0c0', 'left');
 }
 
 // ============================================================
@@ -547,6 +624,12 @@ function drawWarn() {
       txt('夢魘要倒轉時間了！夥伴會被拉回去 ' + sec.toFixed(1), W / 2 + 20, 197, 20, '#ffffff', 'center', 5);
     }
     ctx.restore();
+  } else if (G.boss && G.boss.kind === 'night' && G.boss.warned) {
+    ctx.save(); ctx.globalAlpha = 0.85 + Math.sin(T * 10) * 0.15;
+    rrect(W / 2 - 250, 166, 500, 60, 20); fillStroke('rgba(70,20,90,.94)', 3, '#ff9fd8');
+    drawSpellIcon('barrier', W / 2 - 212, 196, 0.9);
+    txt('夢魘要封印魔法了！快把魔法用掉 ' + Math.max(0, G.boss.sealT).toFixed(1), W / 2 + 20, 197, 20, '#ffffff', 'center', 5);
+    ctx.restore();
   } else if (R && R.warned && G.gold >= THIEF_MIN) {
     ctx.save(); ctx.globalAlpha = 0.85 + Math.sin(T * 10) * 0.15;
     rrect(W / 2 - 250, 166, 500, 60, 20); fillStroke('rgba(40,30,70,.94)', 3, '#ff9fd8');
@@ -573,6 +656,7 @@ function enterLevel(i) {
   const go = () => { if (!save.seen[id]) playStory(STORIES[id], () => { save.seen[id] = true; writeSave(); startGame(i); }); else startGame(i); };
   // 第一次進第十章，先看第十章的開場
   if (LEVELS[i].ch === 10 && !save.seenIntro10) playStory(INTRO10, () => { save.seenIntro10 = true; writeSave(); go(); });
+  else if (LEVELS[i].ch === 11 && !save.seenIntro11) playStory(INTRO11, () => { save.seenIntro11 = true; writeSave(); go(); });
   else go();
 }
 function goTitle() {
@@ -605,7 +689,7 @@ function drawResult() {
   ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
   const x = 320, y = 96, w = 640, h = 520;
   rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
-  const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : '午夜鐘響了……';
+  const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : CH.n === 11 ? '永夜降臨了……' : '午夜鐘響了……';
   txt(title, W / 2, y + 56, 44, win ? '#ff8fb8' : '#a89ad8', 'center', 9);
   for (let i = 0; i < 3; i++) {
     const got = i < G.stars, pop = got ? Math.min(1, Math.max(0, (G.endT - 1.6 - i * 0.25) * 4)) : 1;
@@ -640,9 +724,9 @@ function drawResult() {
     drawPortrait(who, x + 84, y + 364, 30);
     wrapText('「' + line + '」', x + 128, y + 350, w - 190, 22, 17, OUT);
     const next = LEVELS[G.level + 1];
-    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : '十') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
+    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : CH.n === 10 ? '十' : '十一') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
   } else {
-    const tips = CH.n === 10 ? LOSE_TIPS10 : LOSE_TIPS;
+    const tips = CH.n === 10 ? LOSE_TIPS10 : CH.n === 11 ? LOSE_TIPS11 : LOSE_TIPS;
     drawPortrait('moen', x + 84, y + 364, 30);
     wrapText('小提示：' + tips[(G.tipIdx || 0) % tips.length], x + 128, y + 350, w - 190, 22, 16, OUT);
   }
@@ -651,7 +735,8 @@ function drawResult() {
     bigButton(x + 40, by, 270, 62, '看結局', () => {
       SFX.click();
       if (CH.n === 9) playStory(ENDING, () => { save.seenEnd = true; save.sel = chFirst(10); writeSave(); goLevels(); });
-      else playStory(ENDING10, () => { save.seenEnd10 = true; writeSave(); goLevels(); });
+      else if (CH.n === 10) playStory(ENDING10, () => { save.seenEnd10 = true; save.sel = chFirst(11); writeSave(); goLevels(); });
+      else playStory(ENDING11, () => { save.seenEnd11 = true; writeSave(); goLevels(); });
     }, '#ffe46b');
     bigButton(x + w - 310, by, 270, 62, '再玩一次', () => { SFX.click(); startGame(); });
   } else if (win) {
@@ -671,9 +756,10 @@ function drawHelp() {
   txt('怎麼玩', W / 2, 52, 30, OUT);
   txt(CH.n === 10
     ? '派夥伴沿著海岸衝向霧燈，在天亮 6:00 前把它打壞。霧裡的塔看不見又會偷襲，先讓咕咕去照亮！'
+    : CH.n === 11 ? '派夥伴衝向惡夢水晶，在永夜 21:00 降臨前把它打碎。夢魘的新塔專門對付新夥伴，記得看清楚再出兵！'
     : '派夥伴沿著石板路衝進鐘塔，在午夜 12:00 前把核心打壞。派得越多，糖晶收入越高；但被打倒的夥伴會變成夢魘的金幣。', W / 2, 88, 15, '#6a5a7a');
   txt('我方夥伴', 64, 122, 20, '#e8484f', 'left');
-  txt('這一' + lvWord(LV_IDX) + '的' + (CH.n === 10 ? '渡鴉的塔' : '發條塔') + '（點戰場上的塔，也能看它的弱點）', 656, 122, 20, '#6a4ab0', 'left');
+  txt('這一' + lvWord(LV_IDX) + '的' + (CH.n === 10 ? '渡鴉的塔' : CH.n === 11 ? '夢魘的塔' : '發條塔') + '（點戰場上的塔，也能看它的弱點）', 656, 122, 20, '#6a4ab0', 'left');
   const owl = !!LV.owl, team = TEAM(), uh = Math.min(owl ? 76 : 92, Math.floor((owl ? 380 : 460) / team.length)), small = uh < 72;
   team.forEach((type, i) => {
     const D = UNIT[type], y = 140 + i * uh;
@@ -700,7 +786,8 @@ function drawHelp() {
     ctx.save(); ctx.translate(700, y + rh - 12); ctx.scale(sc, sc); drawTower(fakeTower(type, i), false); ctx.restore();
     txt(D.name, 758, y + 20, 18, OUT, 'left');
     txt(D.hits + '・' + D.shell, 1220, y + 20, 12, '#6a4ab0', 'right');
-    wrapText(D.desc, 758, y + (rh > 80 ? 50 : 44), 450, 20, 15, '#5a4a6a');
+    if (rh < 60) wrapText(D.desc, 758, y + 38, 460, 15, 13, '#5a4a6a');
+    else wrapText(D.desc, 758, y + (rh > 80 ? 50 : 44), 450, 20, 15, '#5a4a6a');
   });
   txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～6 出兵、Q W E 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
   bigButton(W / 2 - 110, 638, 220, 50, '知道了', () => { showHelp = false; SFX.click(); }, '#ffe46b', 20);
@@ -735,7 +822,7 @@ function drawTitle() {
   txt('星帽小法師', W / 2, 118, 34, '#ffc2e8', 'center', 9);
   txt('午夜前的反攻', W / 2, 192, 76, '#ffe46b', 'center', 13);
   drawStar(W / 2 - 262, 168, 16, '#fff6c0', OUT, 3); drawStar(W / 2 + 268, 214, 12, '#fff6c0', OUT, 3);
-  txt(save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
+  txt(save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
   bigButton(W / 2 - 170, 318, 340, 84, '開始進攻！', () => {
     SFX.click();
     if (!save.seenIntro) playStory(INTRO, () => { save.seenIntro = true; writeSave(); goLevels(); });
@@ -784,15 +871,37 @@ function drawLighthouseMap() {
   ctx.beginPath(); ctx.moveTo(612, 42); ctx.lineTo(640, 14); ctx.lineTo(668, 42); ctx.closePath(); fillStroke('#3b3a6b', 4);
   drawCrow(652, 12, 0.55, T * 0.2, -1);
 }
+// 第十一章的選關背景：夜空裡漂著一顆黑色的大心臟，雲做的階梯一路往上
+function drawHeartMap() {
+  const beat = 1 + Math.max(0, Math.sin(T * 3)) * 0.04;
+  drawGlow(640, 110, 230, '#ff4aa8', 0.22 + Math.sin(T * 3) * 0.05);
+  ctx.save(); ctx.translate(640, 112); ctx.scale(beat, beat);
+  ctx.beginPath(); ctx.moveTo(0, 70); ctx.bezierCurveTo(-120, -10, -80, -90, 0, -40); ctx.bezierCurveTo(80, -90, 120, -10, 0, 70); ctx.closePath();
+  fillStroke('#3a1a50', 5);
+  ctx.strokeStyle = 'rgba(255,110,200,.55)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-50, -30); ctx.quadraticCurveTo(-20, 0, -30, 30); ctx.moveTo(40, -36); ctx.quadraticCurveTo(14, 4, 26, 34); ctx.stroke();
+  drawGlow(0, 0, 30, '#ff8ad8', 0.7);
+  ctx.restore();
+  // 荊棘
+  ctx.strokeStyle = OUT; ctx.lineWidth = 6;
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(640 + sd * 60, 150); ctx.quadraticCurveTo(640 + sd * 190, 170, 640 + sd * 230, 90); ctx.stroke(); }
+  // 雲階梯
+  for (let i = 0; i < 4; i++) {
+    const r = floorRect(i);
+    ctx.fillStyle = 'rgba(230,220,255,.16)';
+    for (const [dx, rr] of [[-30, 34], [40, 42], [r.w + 10, 34], [r.w - 60, 40]]) { circ(r.x + dx, r.y + r.h * 0.7, rr); ctx.fill(); }
+  }
+}
 function chLevels(ch) { return LEVELS.map((L, i) => i).filter(i => LEVELS[i].ch === ch); }
 function drawLevels() {
-  const L = LEVELS[save.sel], chN = L.ch, C = CHAPTERS[chN], list = chLevels(chN), ten = chN === 10;
+  const L = LEVELS[save.sel], chN = L.ch, C = CHAPTERS[chN], list = chLevels(chN), ten = chN === 10, ele = chN === 11;
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, ten ? '#0d1a3a' : '#120d30'); sky.addColorStop(1, ten ? '#1f3a5c' : '#2b2150');
+  sky.addColorStop(0, ten ? '#0d1a3a' : ele ? '#1a0a2a' : '#120d30'); sky.addColorStop(1, ten ? '#1f3a5c' : ele ? '#3a1848' : '#2b2150');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 70; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.6})`; circ(rnd(i + 40) * W, rnd(i + 90) * H * (ten ? 0.45 : 0.8), 1 + rnd(i) * 1.2); ctx.fill(); }
   ctx.beginPath(); ctx.arc(1150, 110, 40, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(1164, 110, 34, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); ctx.fillStyle = '#fff0b8'; ctx.fill();
-  if (!ten) {
+  if (ele) drawHeartMap();
+  else if (!ten) {
     // 鐘塔外牆與屋頂
     rrect(430, 150, 420, 470, 18); fillStroke('#3d3270', 5);
     ctx.beginPath(); ctx.moveTo(410, 158); ctx.lineTo(640, 40); ctx.lineTo(870, 158); ctx.closePath(); fillStroke('#2b1f48', 5);
@@ -800,12 +909,11 @@ function drawLevels() {
     ell(640, 624, 300, 26); ctx.fillStyle = 'rgba(10,4,30,.5)'; ctx.fill();
   } else drawLighthouseMap();
   // 章節分頁
-  const tenOpen = save.unlocked > chFirst(10);
-  [9, 10].forEach((n, k) => {
-    const x = 60 + k * 158, y = 26, w = 146, h = 44, on = n === chN, locked = n === 10 && !tenOpen, hv = !locked && hovered(x, y, w, h);
+  [9, 10, 11].forEach((n, k) => {
+    const x = 60 + k * 138, y = 26, w = 128, h = 44, on = n === chN, locked = save.unlocked <= chFirst(n), hv = !locked && hovered(x, y, w, h);
     rrect(x, y, w, h, 16); fillStroke(on ? '#ffe46b' : locked ? '#5a5078' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
-    txt(n === 9 ? '第九章' : '第十章', x + (locked ? 58 : w / 2), y + h / 2 + 1, 18, locked ? '#d0c8e0' : OUT);
-    if (locked) drawLock(x + w - 30, y + h / 2, 0.8);
+    txt(n === 9 ? '第九章' : n === 10 ? '第十章' : '第十一章', x + (locked ? 52 : w / 2), y + h / 2 + 1, n === 11 ? 16 : 18, locked ? '#d0c8e0' : OUT);
+    if (locked) drawLock(x + w - 22, y + h / 2, 0.75);
     hit(x, y, w, h, () => {
       if (locked) { SFX.fizzle(); return; }
       if (n === chN) return;
@@ -821,7 +929,7 @@ function drawLevels() {
     const x = 60, y = 216 + i * 66, w = 300, h = 54, on = save.diff === k, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', 4);
     txt(DIFF[k].name, x + 70, y + h / 2 + 1, 22, OUT);
-    txt(k === 'easy' ? '慢慢學' : k === 'normal' ? '剛剛好' : ten ? '渡鴉全力' : '夢魘全力', x + 210, y + h / 2 + 1, 14, '#6a5a7a');
+    txt(k === 'easy' ? '慢慢學' : k === 'normal' ? '剛剛好' : ten ? '渡鴉全力' : ele ? '永夜模式' : '夢魘全力', x + 210, y + h / 2 + 1, 14, '#6a5a7a');
     hit(x, y, w, h, () => { save.diff = k; writeSave(); SFX.click(); });
   });
   drawOwl(110, 600, T, 0, 1.2);
@@ -829,11 +937,11 @@ function drawLevels() {
   // 樓層／站
   const selK = list.indexOf(save.sel);
   { const r = floorRect(selK); drawGlow(r.x + r.w / 2, r.y + r.h / 2, 230, '#ffe46b', 0.35 + Math.sin(T * 3) * 0.08); }
-  const names = ten ? ['海岸', '棧橋', '森林'] : ['前庭', '一樓', '二樓', '三樓'];
+  const names = ten ? ['海岸', '棧橋', '森林'] : ele ? ['夢境第一重', '夢境第二重', '夢境第三重'] : ['前庭', '一樓', '二樓', '三樓'];
   list.forEach((i, k) => {
     const Li = LEVELS[i], r = floorRect(k), locked = i >= save.unlocked, sel = save.sel === i, hv = !locked && hovered(r.x, r.y, r.w, r.h);
     rrect(r.x, r.y, r.w, r.h, 16); fillStroke(locked ? '#5a5078' : sel ? '#fff2b0' : hv ? '#ffffff' : '#fff6e8', sel ? 5 : 3.5);
-    circ(r.x + 40, r.y + r.h / 2, 26); fillStroke(locked ? '#7a7090' : Li.boss ? '#ff8fb8' : ten ? '#9fd8ff' : '#c9a8ff', 3);
+    circ(r.x + 40, r.y + r.h / 2, 26); fillStroke(locked ? '#7a7090' : Li.boss ? '#ff8fb8' : ten ? '#9fd8ff' : ele ? '#e0a8ff' : '#c9a8ff', 3);
     txt(String(k + 1), r.x + 40, r.y + r.h / 2 + 1, 24, locked ? '#d0c8e0' : OUT);
     if (locked) {
       drawLock(r.x + r.w - 50, r.y + r.h / 2, 1);
@@ -858,8 +966,9 @@ function drawLevels() {
   txt(L.name, px + 24, py + 68, 32, '#ffe46b', 'left', 6);
   wrapText(L.special, px + 24, py + 108, pw - 48, 22, 16, '#ffffff');
   txt(ten ? '渡鴉的塔' : '夢魘的塔', px + 24, py + 168, 14, '#c9b8e8', 'left');
+  const tstep = Math.min(46, (pw - 70) / Math.max(1, L.towers.length - 1)), tsc = tstep < 46 ? 0.42 : 0.48;
   L.towers.forEach((type, i) => {
-    ctx.save(); ctx.translate(px + 44 + i * 46, py + 230); ctx.scale(0.48, 0.48);
+    ctx.save(); ctx.translate(px + 40 + i * tstep, py + 230); ctx.scale(tsc, tsc);
     drawTower(Object.assign(fakeTower(type, i), { skin: L.skin }), false); ctx.restore();
   });
   DIFF_KEYS.forEach((k, i) => {
@@ -875,9 +984,9 @@ function drawLevels() {
   bigButton(40, 34 + 600, 150, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
-  coinPill(388, 26);
+  coinPill(486, 26);
   drawTeamStrip(470, 636);
-  const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
+  const msg = ele ? (save.seenEnd11 ? '全部完成！你就是真正的星帽小法師！' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
   secret('moon', 1100, 64, 96, 96, () => {
@@ -918,7 +1027,7 @@ function drawTeamStrip(x, y) {
   hit(x, y, w, h, () => { SFX.click(); shopTab = 'units'; goShop(); });
   buttons[buttons.length - 1].label = '編隊';
 }
-function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; }
+function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; }
 function shopIcon(id, x, y) {
   if (id === 'hp') drawSpellIcon('heal', x, y, 1.3);
   else if (id === 'gold') drawCrystal(x, y, 1.8);
@@ -948,7 +1057,7 @@ function drawShop() {
     hit(x, y, w, h, () => { shopTab = id; SFX.click(); });
     buttons[buttons.length - 1].label = '分頁' + label;
   });
-  if (shopTab === 'units') { drawShopUnits(); shopFooter(); return; }
+  if (shopTab === 'units') { drawShopUnits(); shopFooter(); if (upPanel) drawUpPanel(); return; }
   // 永久強化
   SHOP.forEach((it, i) => {
     const x = 60 + (i % 2) * 390, y = 140 + (i >> 1) * 182, w = 372, h = 166, n = save.shop[it.id] | 0, full = n >= it.max, cost = full ? 0 : it.cost[n];
@@ -1032,6 +1141,7 @@ function drawShopUnits() {
     ctx.save(); ctx.translate(x + w / 2, y + 76); ctx.scale(1.0, 1.0); drawUnitIcon(type, 0, 0, 1); ctx.restore();
     ctx.restore();
     if (inTeam) { circ(x + 22, y + 22, 13); fillStroke(OUT, 0); txt(String(slot + 1), x + 22, y + 22.5, 15, '#ffe46b'); }
+    if (owned) { const lv = Math.max(1, save.ulv[type] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
     txt(D.name, x + w / 2, y + 96, 18, OUT);
     txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, 12, '#3f9a45');
     wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
@@ -1044,12 +1154,21 @@ function drawShopUnits() {
       act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
     } else if (inTeam) { label = '上場中'; color = '#7be38a'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
     else { label = '休息中'; color = '#fff6e8'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
-    rrect(bx, by - 30 + 4, bw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
-    rrect(bx, by - 30, bw, 34, 14); fillStroke(color, 3);
+    const tw = owned ? 78 : bw;                            // 有了以後：左邊上場／休息，右邊升級
+    rrect(bx, by - 30 + 4, tw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
+    rrect(bx, by - 30, tw, 34, 14); fillStroke(color, 3);
     if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
-    else txt(label, bx + bw / 2, by - 12, 16, OUT);
+    else txt(label, bx + tw / 2, by - 12, 15, OUT);
     hit(x, y, w, h + 6, act);
     buttons[buttons.length - 1].label = (owned ? '隊伍' : '買') + D.name;
+    if (owned) {
+      const ux = bx + tw + 8, uw = bw - tw - 8, lv = Math.max(1, save.ulv[type] | 0), full = lv >= 3, uh = hovered(ux, by - 30, uw, 34);
+      rrect(ux, by - 30 + 4, uw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
+      rrect(ux, by - 30 - (uh ? 2 : 0), uw, 34, 14); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 3);
+      txt(full ? '★ 滿級' : '升級', ux + uw / 2, by - 12 - (uh ? 2 : 0), 15, OUT);
+      hit(ux, by - 30, uw, 34, () => { upPanel = type; SFX.click(); });
+      buttons[buttons.length - 1].label = '升級' + D.name;
+    }
   });
   // 出戰隊伍
   txt('出戰隊伍', 236, 618, 18, '#ffe46b', 'left', 4);
@@ -1065,6 +1184,45 @@ function drawShopUnits() {
       txt(UNIT[type].name, x + 44, y + 76, 11, OUT);
     } else txt('空位', x + 44, y + 44, 14, 'rgba(255,255,255,.5)');
   }
+}
+// 升級視窗：看清楚每一級多了什麼，再決定要不要花星幣
+let upPanel = null;
+function drawUpPanel() {
+  const type = upPanel, D = UNIT[type], lv = Math.max(1, save.ulv[type] | 0), cost = ulvCost(type, lv), SK = STAR_SKILL[type];
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.7)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {});
+  const x = 300, y = 96, w = 680, h = 520;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  circ(x + 96, y + 104, 62); fillStroke('#ffe6f2', 4);
+  ctx.save(); circ(x + 96, y + 104, 60); ctx.clip(); ctx.translate(x + 96, y + 146); ctx.scale(1.25, 1.25); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+  txt(D.name, x + 186, y + 72, 34, OUT, 'left');
+  for (let k = 0; k < 3; k++) drawStar(x + 200 + k * 34, y + 122, 13, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 2.5);
+  txt('Lv' + lv, x + 312, y + 123, 22, '#d0508a', 'left');
+  wrapText(udesc(type), x + 186, y + 160, w - 220, 20, 14, '#8a6a9a');
+  const rows = [
+    ['Lv1', '原本的樣子', ''],
+    ['Lv2', '血量 +10%', ''],
+    ['Lv3', '血量 +20%', '★ 星級特技「' + SK.name + '」：' + sdesc(type)],
+  ];
+  rows.forEach(([name, a, b], i) => {
+    const ry = y + 214 + i * 74, on = i + 1 === lv, done = i + 1 < lv;
+    rrect(x + 40, ry, w - 80, 64, 16); fillStroke(on ? '#fff2b0' : done ? '#efe6ff' : '#ffffff', on ? 4 : 2.5);
+    txt(name, x + 82, ry + 32, 22, i === 2 ? '#d0508a' : OUT);
+    txt(a, x + 130, ry + (b ? 21 : 33), 17, OUT, 'left');
+    if (b) wrapText(b, x + 130, ry + 44, w - 200, 18, 14, '#6a4ab0');
+    if (on) txt('現在', x + w - 60, ry + 33, 15, '#d0508a', 'right');
+    else if (done) txt('✓', x + w - 60, ry + 33, 20, '#3f9a45', 'right');
+  });
+  if (save.useShop === false) txt('（商店的強化現在是關閉的，升級在戰鬥裡暫時不會生效）', W / 2, y + 448, 13, '#d0508a');
+  if (lv < 3) {
+    const can = save.coins >= cost;
+    bigButton(x + 60, y + h - 76, 300, 58, '升到 Lv' + (lv + 1) + '　' + cost + ' 星幣', () => {
+      if (upgradeUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle();
+    }, can ? '#ffe46b' : '#ddd4e6', 20);
+    if (!can) txt('星幣還不夠（有 ' + save.coins + '）', x + 210, y + h - 92, 13, '#d0508a');
+  } else txt('已經是最強的 ' + D.name + ' 了！', x + 210, y + h - 47, 18, '#d0508a');
+  bigButton(x + w - 230, y + h - 76, 170, 58, '關閉', () => { upPanel = null; SFX.click(); }, '#fff6e8', 20);
 }
 // ---------- 存檔視窗 ----------
 let saveInput = null;
@@ -1162,6 +1320,7 @@ function drawStory() {
   if (right === 'clock') drawClockmaker(1040, 548, 2.4, T);
   else if (right === 'raven') drawRaven(1040, 548, 2.2, T);
   else if (right === 'master') drawMaster(1040, 548, 1.75, T);
+  else if (right === 'night') drawNightmare(1040, 560, 1.25, T, { sad: L === ENDING11 });
   else drawMoen(1040, 548, 1.35, T);
   ctx.globalAlpha = 1;
   rrect(140, 524, 1000, 160, 24); fillStroke('#fff6e8', 5);
@@ -1328,6 +1487,11 @@ const TRACKS = {
            chords: [[62, 66, 69], [59, 62, 66], [55, 59, 62], [57, 61, 64]], bass: [38, 35, 43, 45],
            mel: [78, 0, 0, 81, 0, 78, 76, 0, 74, 0, 0, 78, 0, 74, 71, 0, 74, 0, 0, 79, 0, 78, 74, 0, 76, 0, 73, 0, 69, 0, 0, 0],
            hat: [3, 7] },
+  // 夢魘之心：慢慢的三拍子，有點神祕的小調
+  night: { bpm: 90, lead: 'triangle', leadVol: 0.065, len: 2, padVol: 0.022, bassType: 'sine', bassVol: 0.08, bassPat: [0, 3, 6],
+           chords: [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 61, 64]], bass: [38, 34, 36, 33],
+           mel: [74, 0, 77, 0, 81, 0, 79, 77, 76, 0, 74, 0, 70, 0, 0, 0, 72, 0, 76, 0, 79, 0, 77, 76, 73, 0, 76, 0, 69, 0, 0, 0],
+           hat: [2, 5], kick: [0] },
   boss:  { bpm: 148, lead: 'square', leadVol: 0.04, len: 1, padVol: 0.012, bassType: 'sawtooth', bassVol: 0.05, bassPat: ALL8, bassOct: true,
            chords: [[64, 67, 71], [60, 64, 67], [62, 66, 69], [59, 63, 66]], bass: [40, 36, 38, 35],
            mel: [76, 0, 79, 76, 83, 0, 79, 0, 72, 0, 76, 72, 79, 0, 76, 0, 74, 0, 78, 74, 81, 0, 78, 74, 71, 0, 75, 78, 83, 0, 0, 0],
@@ -1434,6 +1598,7 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
   get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
   get savePanel() { return savePanel; }, setSavePanel: p => { savePanel = p; },
+  ev: code => eval(code),                                  // 測試腳本讀寫內部狀態用
 };
 loadLevel(0);
 resize();

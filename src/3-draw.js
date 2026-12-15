@@ -21,6 +21,11 @@ const THEME = {
   pier:   { bg: '#10264a', glow: 'rgba(120,180,255,.24)', road: ['#7a4a2e', '#c98f5a'], plank: true },
   forest: { bg: '#1c2c36', glow: 'rgba(140,230,190,.16)', road: ['#8a7a5a', '#dccca4'], cob: ['#c9b890', '#d4c49c'] },
   ferry:  { bg: '#16203e', glow: 'rgba(160,150,255,.24)', road: ['#7a4a2e', '#c98f5a'], plank: true },
+  // 第十一章：夢魘之心
+  candy:  { bg: '#341a44', glow: 'rgba(255,130,200,.26)', road: ['#c86a9e', '#ffd6ea'], cob: ['#f7b8d6', '#fbc6e0'] },
+  mirror: { bg: '#1c1c42', glow: 'rgba(170,190,255,.26)', road: ['#6a76b8', '#d6dcff'], cob: ['#bcc6f0', '#c8d0f6'] },
+  cloud:  { bg: '#1a2142', glow: 'rgba(210,180,255,.24)', road: ['#a898d8', '#f4f0ff'], cob: ['#e2dcf8', '#ebe6ff'] },
+  heart:  { bg: '#1a0d2c', glow: 'rgba(255,80,170,.26)', road: ['#7a3a8a', '#d8a4e2'], cob: ['#c890d4', '#d09ad8'] },
 };
 const LAKE = { x: 694, y: 318, rx: 232, ry: 128 };      // 渡鴉渡口中央的湖
 // 小小的海浪線
@@ -199,13 +204,99 @@ function paintBg(g) {
       g.beginPath(); g.arc(x, y - 6, 6, Math.PI, 0); g.closePath(); g.fillStyle = '#7af0d0'; g.fill();
     }
   }
+  else if (th === 'candy') {
+    // 糖果惡夢：融化的拐杖糖、棒棒糖、軟糖，地上灑滿彩色糖粒（有些糖已經被惡夢染黑了）
+    for (let i = 0; i < 140; i++) {
+      const x = rnd(i + 801) * W, y = HUD_H + rnd(i + 851) * (BAR_Y - HUD_H);
+      g.fillStyle = ['rgba(255,160,210,.5)', 'rgba(160,220,255,.45)', 'rgba(255,230,140,.45)', 'rgba(120,60,150,.5)'][i % 4];
+      g.save(); g.translate(x, y); g.rotate(rnd(i) * 3); g.fillRect(-4, -1.5, 8, 3); g.restore();
+    }
+    for (const [x, y, r, c] of [[300, 210, 26, '#ff8fb8'], [880, 150, 22, '#8fd4ff'], [1110, 560, 24, '#ffe46b'], [620, 560, 20, '#b98bff'], [230, 330, 18, '#7be3a8'], [1000, 230, 20, '#ff8fb8']]) {
+      g.fillStyle = 'rgba(10,6,30,.35)'; ell(x, y + 8, r * 1.2, r * 0.4, g); g.fill();
+      g.beginPath(); g.moveTo(x - r, y + 4); g.quadraticCurveTo(x - r, y - r * 1.3, x, y - r * 1.3); g.quadraticCurveTo(x + r, y - r * 1.3, x + r, y + 4); g.closePath();
+      fillStroke(c, 3, OUT, g); g.fillStyle = 'rgba(255,255,255,.45)'; ell(x - r * 0.4, y - r * 0.8, r * 0.25, r * 0.15, g); g.fill();
+    }
+    // 拐杖糖（有的歪掉了）
+    for (const [x, y, a] of [[330, 140, -0.2], [790, 590, 0.3], [1150, 150, 0.15], [610, 120, -0.35]]) {
+      g.save(); g.translate(x, y); g.rotate(a); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(0, 50); g.lineTo(0, -10); g.arc(14, -10, 14, Math.PI, 0); g.lineWidth = 14; g.strokeStyle = OUT; g.stroke();
+      g.lineWidth = 9; g.strokeStyle = '#fff6e8'; g.stroke();
+      g.setLineDash([6, 6]); g.strokeStyle = '#ff5a8a'; g.stroke(); g.setLineDash([]);
+      g.restore();
+    }
+    // 棒棒糖
+    for (const [x, y, c] of [[200, 160, '#ff8fb8'], [960, 600, '#9fd8ff'], [1230, 420, '#c9a0ff'], [480, 600, '#ffd84d']]) {
+      g.fillStyle = '#fff6e8'; g.fillRect(x - 2, y, 4, 40);
+      circ(x, y, 20, g); fillStroke(c, 3, OUT, g);
+      g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 3; g.beginPath();
+      for (let a = 0; a < 12; a += 0.3) g.lineTo(x + Math.cos(a) * a * 1.5, y + Math.sin(a) * a * 1.5); g.stroke();
+    }
+    // 惡夢的黑色糖漿
+    for (const [x, y] of [[560, 300], [820, 250], [1060, 520]]) {
+      g.fillStyle = 'rgba(40,10,60,.55)'; ell(x, y, 46, 16, g); g.fill();
+      g.fillStyle = 'rgba(255,90,180,.35)'; ell(x - 12, y - 4, 8, 3, g); g.fill();
+    }
+  } else if (th === 'mirror') {
+    // 鏡子迷宮：六角形的鏡面地板、四周立著大鏡子
+    g.strokeStyle = 'rgba(190,200,255,.12)'; g.lineWidth = 2;
+    for (let y = HUD_H, r = 0; y < BAR_Y + 30; y += 34, r++) for (let x = (r % 2) * 30 - 30; x < W + 30; x += 60) {
+      g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.lineTo(x + Math.cos(a) * 22, y + Math.sin(a) * 15); } g.closePath(); g.stroke();
+    }
+    for (const [x, y, s2] of [[200, 210, 1], [700, 400, 0.9], [1110, 180, 0.9], [1150, 560, 1], [610, 140, 0.7], [860, 360, 0.75]]) {
+      g.save(); g.translate(x, y); g.scale(s2, s2);
+      g.fillStyle = 'rgba(10,6,30,.35)'; ell(0, 4, 40, 10, g); g.fill();
+      ell(0, -56, 32, 56, g); fillStroke('#c9a46a', 5, OUT, g);
+      ell(0, -56, 25, 48, g); const mg = g.createLinearGradient(-25, -100, 25, -10); mg.addColorStop(0, '#e8f0ff'); mg.addColorStop(0.5, '#8a9ae0'); mg.addColorStop(1, '#d0d8ff'); g.fillStyle = mg; g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.beginPath(); g.moveTo(-12, -80); g.lineTo(6, -96); g.moveTo(-14, -64); g.lineTo(12, -86); g.stroke();
+      g.fillStyle = 'rgba(200,60,180,.35)'; ell(4, -40, 8, 12, g); g.fill();               // 鏡子裡的影子
+      g.restore();
+    }
+    for (let i = 0; i < 18; i++) {
+      const x = 200 + rnd(i + 901) * 980, y = 150 + rnd(i + 951) * 430;
+      g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 6, y); g.lineTo(x, y + 4); g.lineTo(x - 6, y); g.closePath(); g.fillStyle = 'rgba(200,215,255,.55)'; g.fill();
+    }
+  } else if (th === 'cloud') {
+    // 瞌睡雲梯：一朵一朵的雲、彎彎的月亮、星星
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.2 + rnd(i + 3) * 0.4})`; circ(rnd(i + 1001) * W, HUD_H + rnd(i + 1051) * 520, 1 + rnd(i) * 1.6, g); g.fill(); }
+    const cloud = (x, y, k, a) => {
+      g.fillStyle = `rgba(230,224,255,${a})`;
+      for (const [dx, dy, r] of [[-38, 0, 22], [-12, -14, 28], [20, -8, 24], [44, 2, 18], [0, 6, 24]]) { circ(x + dx * k, y + dy * k, r * k, g); g.fill(); }
+    };
+    for (let i = 0; i < 22; i++) cloud(rnd(i + 1101) * W, HUD_H + 20 + rnd(i + 1151) * 500, 0.8 + rnd(i + 7) * 1.2, 0.08 + rnd(i + 9) * 0.1);
+    for (const [x, y] of [[230, 150], [820, 600], [1100, 560], [600, 120]]) cloud(x, y, 1.3, 0.22);
+    g.save(); g.translate(1120, 130); circ(0, 0, 34, g); g.fillStyle = '#fff0b8'; g.fill();
+    g.globalCompositeOperation = 'destination-out'; circ(14, -8, 30, g); g.fill(); g.restore();
+    g.font = `900 26px ${FONT}`; g.textAlign = 'center'; g.fillStyle = 'rgba(220,210,255,.25)';
+    for (const [x, y] of [[300, 420], [900, 120], [1010, 600]]) { g.fillText('Z', x, y); g.font = `900 18px ${FONT}`; g.fillText('z', x + 18, y - 18); g.font = `900 26px ${FONT}`; }
+  } else if (th === 'heart') {
+    // 夢魘之心：黑色的荊棘、一跳一跳的紫色血管，中央是夢魘的王座
+    const hg = g.createRadialGradient(CORE.x, CORE.y - 60, 40, CORE.x, CORE.y - 60, 360);
+    hg.addColorStop(0, 'rgba(255,60,160,.22)'); hg.addColorStop(1, 'rgba(255,60,160,0)');
+    g.fillStyle = hg; g.fillRect(0, 0, W, H);
+    g.lineCap = 'round';
+    for (let i = 0; i < 16; i++) {
+      const a = rnd(i + 1201) * Math.PI * 2, r0 = 160 + rnd(i + 1251) * 60, r1 = 520;
+      g.beginPath(); g.moveTo(CORE.x + Math.cos(a) * r0, CORE.y - 40 + Math.sin(a) * r0 * 0.6);
+      g.quadraticCurveTo(CORE.x + Math.cos(a + 0.4) * 340, CORE.y - 40 + Math.sin(a + 0.4) * 210, CORE.x + Math.cos(a) * r1, CORE.y - 40 + Math.sin(a) * r1 * 0.6);
+      g.lineWidth = 5; g.strokeStyle = 'rgba(200,70,190,.22)'; g.stroke();
+    }
+    for (const [x, y, a] of [[180, 180, 0.3], [1120, 150, -0.4], [1180, 560, 0.2], [240, 600, -0.2], [880, 620, 0.1], [520, 110, 0.5]]) {
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.beginPath(); g.moveTo(-70, 10); g.quadraticCurveTo(0, -40, 70, 0); g.lineWidth = 9; g.strokeStyle = OUT; g.stroke(); g.lineWidth = 5; g.strokeStyle = '#3a2050'; g.stroke();
+      for (let k = -2; k <= 2; k++) { const px = k * 26, py = -14 - (2 - Math.abs(k)) * 5; g.beginPath(); g.moveTo(px - 6, py); g.lineTo(px, py - 14); g.lineTo(px + 6, py); g.closePath(); g.fillStyle = '#2a1640'; g.fill(); }
+      g.restore();
+    }
+  }
   // 營地平台
   ell(VIVI.x - 26, VIVI.y + 2, 76, 21, g); g.fillStyle = '#ffe9f3'; g.fill(); g.lineWidth = 4; g.strokeStyle = OUT; g.stroke();
   ell(VIVI.x - 26, VIVI.y + 2, 60, 14, g); g.lineWidth = 2; g.strokeStyle = '#ffb8dc'; g.stroke();
   // 核心底下的廣場（第十章是礁石）
   if (!LV.boss) {
-    ell(CORE.x, CORE.y + 4, 104, 30, g); g.fillStyle = LV.ch === 10 ? '#3c4a70' : '#463a7c'; g.fill();
-    g.lineWidth = 3; g.strokeStyle = LV.ch === 10 ? 'rgba(122,240,224,.5)' : 'rgba(201,164,106,.8)'; g.stroke();
+    ell(CORE.x, CORE.y + 4, 104, 30, g); g.fillStyle = LV.ch === 10 ? '#3c4a70' : LV.ch === 11 ? '#3a2458' : '#463a7c'; g.fill();
+    g.lineWidth = 3; g.strokeStyle = LV.ch === 10 ? 'rgba(122,240,224,.5)' : LV.ch === 11 ? 'rgba(255,130,210,.6)' : 'rgba(201,164,106,.8)'; g.stroke();
+  } else if (LV.boss === 'night') {
+    ell(CORE.x, CORE.y + 4, 130, 36, g); g.fillStyle = '#2a1640'; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,110,200,.7)'; g.stroke();
+    ell(CORE.x, CORE.y + 4, 104, 26, g); g.lineWidth = 2; g.strokeStyle = 'rgba(255,170,230,.4)'; g.stroke();
   }
   // 石板路：先畫所有路線的外框，再畫路面，交會的地方才會接得漂亮
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -445,6 +536,95 @@ function drawRavenBoss() {
   if (c && c.flash > 0) drawGlow(-12, -90, 90, '#ff8fb8', Math.min(1, c.flash * 4));
   ctx.restore();
 }
+// 第十一章的核心：惡夢水晶（打碎它，惡夢就散開了）
+function drawCrystalCore() {
+  const c = G && state === 'play' ? G.core : null, ratio = c ? c.hp / c.max : 1;
+  const sh = c && c.shake > 0 ? (Math.random() - 0.5) * c.shake : 0;
+  const won = G && G.over === 'win' && state === 'play';
+  ctx.save(); ctx.translate(CORE.x + sh, CORE.y); ctx.lineJoin = 'round';
+  // 台座與入口
+  ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(-48, -44); ctx.lineTo(48, -44); ctx.lineTo(60, 0); ctx.closePath(); fillStroke('#4a2a6a', 4);
+  ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-20, -22); ctx.arc(0, -22, 20, Math.PI, 0); ctx.lineTo(20, 0); ctx.closePath(); fillStroke('#1a0d2c', 4);
+  drawGlow(0, -16, 28, '#ff6ac8', won ? 0.1 : 0.45 + Math.sin(T * 4) * 0.1);
+  // 水晶群
+  const pulse = won ? 0 : 0.5 + Math.sin(T * 3) * 0.2;
+  if (!won) drawGlow(0, -140, 110, '#c060ff', 0.35 + pulse * 0.3);
+  const shard = (x, y, w, h, col, tilt) => {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+    ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w * 0.9, -h * 0.75); ctx.lineTo(0, -h); ctx.lineTo(w * 0.9, -h * 0.75); ctx.lineTo(w, 0); ctx.closePath(); fillStroke(col, 3.5);
+    ctx.beginPath(); ctx.moveTo(-w * 0.3, -4); ctx.lineTo(-w * 0.35, -h * 0.7); ctx.lineTo(0, -h * 0.92); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
+    ctx.restore();
+  };
+  shard(-38, -40, 16, 70, won ? '#8a7aa8' : '#8a4ad0', -0.35);
+  shard(40, -40, 14, 60, won ? '#8a7aa8' : '#8a4ad0', 0.4);
+  shard(0, -40, 30, 200, won ? '#b0a0c8' : '#b45af0', 0);
+  if (!won) {
+    ctx.save(); ctx.beginPath(); ctx.moveTo(-30, -40); ctx.lineTo(-27, -190); ctx.lineTo(0, -240); ctx.lineTo(27, -190); ctx.lineTo(30, -40); ctx.closePath(); ctx.clip();
+    drawGlow(0, -130, 46, '#ff8ad8', 0.6 + pulse * 0.3);
+    ctx.fillStyle = '#ffd0f0'; ell(0, -130, 7, 16); ctx.fill();
+    ctx.restore();
+  }
+  // 裂痕
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+  if (ratio < 0.7) { ctx.beginPath(); ctx.moveTo(-18, -200); ctx.lineTo(-6, -180); ctx.lineTo(-16, -160); ctx.stroke(); }
+  if (ratio < 0.45) { ctx.beginPath(); ctx.moveTo(14, -170); ctx.lineTo(4, -150); ctx.lineTo(16, -126); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-40, -40); ctx.lineTo(-30, -26); ctx.stroke(); }
+  if (ratio < 0.2) { ctx.beginPath(); ctx.moveTo(-10, -110); ctx.lineTo(6, -94); ctx.lineTo(-4, -70); ctx.stroke(); }
+  if (won) for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1; drawStar(Math.cos(a) * 34, -250 + Math.sin(a) * 8, 6, '#ffe46b', OUT, 1.5); }
+  if (c && c.flash > 0) drawGlow(0, -130, 90, '#ff8fb8', Math.min(1, c.flash * 4));
+  ctx.restore();
+}
+// 夢魘之心：夢魘本人坐鎮，它就是核心
+function drawNightBoss() {
+  const play = G && state === 'play', c = play ? G.core : null, B = play ? G.boss : null;
+  const sh = c && c.shake > 0 ? (Math.random() - 0.5) * c.shake : 0;
+  const won = play && G.over === 'win', seal = play && G.seal > 0;
+  ctx.save(); ctx.translate(CORE.x + sh, CORE.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (seal) drawGlow(0, -110, 170, '#ff4aa8', 0.35 + Math.sin(T * 8) * 0.1);
+  // 王座
+  rrect(-74, -56, 148, 56, 14); fillStroke('#3a2050', 4);
+  ctx.strokeStyle = 'rgba(255,130,210,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-60, -30); ctx.lineTo(60, -30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-20, -24); ctx.arc(0, -24, 20, Math.PI, 0); ctx.lineTo(20, 0); ctx.closePath(); fillStroke('#12081e', 4);
+  drawGlow(0, -16, 26, '#ff6ac8', won ? 0.1 : 0.5);
+  const fl = won ? 0 : Math.sin(T * 1.6) * 6;
+  drawNightmare(0, -40 + fl, 0.82, won ? T * 0.3 : T, { sad: won, swing: 0 });
+  if (won) for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1; drawStar(Math.cos(a) * 36, -270 + Math.sin(a) * 8, 6, '#ffe46b', OUT, 1.5); }
+  // 惡夢護盾：一圈荊棘
+  if (B && B.shield > 0) {
+    const k = Math.min(1, B.shield, (B.shieldMax - B.shield) * 4);
+    ctx.save(); ctx.globalAlpha = 0.85 * k; ctx.translate(0, -120); ctx.rotate(T * 0.8);
+    circ(0, 0, 130); ctx.fillStyle = 'rgba(200,80,200,.12)'; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = '#3a1a50'; ctx.stroke();
+    for (let i = 0; i < 16; i++) {
+      ctx.save(); ctx.rotate(i * Math.PI / 8); ctx.translate(0, -130);
+      ctx.beginPath(); ctx.moveTo(-7, 2); ctx.lineTo(0, -16); ctx.lineTo(7, 2); ctx.closePath(); fillStroke('#ff8ad8', 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  if (c && c.flash > 0) drawGlow(0, -150, 100, '#ff8fb8', Math.min(1, c.flash * 4));
+  ctx.restore();
+}
+// 第十一章：瞌睡泡泡
+function drawBubbles() {
+  const S = G.sleepy;
+  if (!S) return;
+  for (const b of S.list) {
+    ctx.save(); ctx.translate(b.x, b.y);
+    if (b.pop > 0) {
+      const k = 1 - b.pop / 0.5;
+      ctx.globalAlpha = 1 - k; ell(0, 0, BUBBLE_R * (1 + k * 0.3), BUBBLE_R * 0.55 * (1 + k * 0.3)); ctx.lineWidth = 6; ctx.strokeStyle = '#e8d0ff'; ctx.stroke();
+    } else {
+      const k = 1 - b.t / BUBBLE_WARN;
+      ell(0, 0, BUBBLE_R, BUBBLE_R * 0.55); ctx.fillStyle = `rgba(180,130,255,${0.12 + k * 0.16})`; ctx.fill();
+      ctx.setLineDash([12, 8]); ctx.lineDashOffset = -T * 30; ctx.lineWidth = 3; ctx.strokeStyle = `rgba(230,210,255,${0.5 + k * 0.4})`; ctx.stroke(); ctx.setLineDash([]);
+      const br = 14 + k * 46, by = -40 - k * 20;
+      circ(0, by, br); ctx.fillStyle = 'rgba(220,200,255,.22)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ell(-br * 0.4, by - br * 0.4, br * 0.22, br * 0.13); ctx.fill();
+      txt('Zzz', 0, by + 2, 12 + k * 10, '#6a4ab0', 'center', 3, '#ffffff');
+      txt(Math.max(0, b.t).toFixed(1), 0, BUBBLE_R * 0.55 + 14, 14, '#ffffff', 'center', 4);
+    }
+    ctx.restore();
+  }
+}
 // 發條工坊的輸送帶：往前轉是黃色箭頭，倒轉是紅色
 function drawBelts() {
   const b = G.belt;
@@ -657,14 +837,54 @@ function drawTide(k) {
 function drawTower(t, info) {
   const building = t.build > 0, newBuild = building && !t.upgrading;
   const active = !building && t.jam <= 0;
-  const dream = (t.skin || (LV && LV.skin)) === 'dream', baseA = newBuild ? 0.45 : 1;
+  const skin = t.skin || (LV && LV.skin), dream = skin === 'dream', night = skin === 'night', baseA = newBuild ? 0.45 : 1;
   ctx.save(); ctx.translate(t.x, t.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (newBuild) ctx.globalAlpha = 0.45;
-  rrect(-27, -18, 54, 18, 6); fillStroke(dream ? '#3f5f8a' : '#7a6aa8', 3.5);
-  ell(0, -18, 27, 9); fillStroke(dream ? '#6a90c0' : '#9a8ac8', 3.5);
+  rrect(-27, -18, 54, 18, 6); fillStroke(dream ? '#3f5f8a' : night ? '#4a2a64' : '#7a6aa8', 3.5);
+  ell(0, -18, 27, 9); fillStroke(dream ? '#6a90c0' : night ? '#8a4aa8' : '#9a8ac8', 3.5);
+  if (night) { ctx.strokeStyle = 'rgba(255,140,220,.6)'; ctx.lineWidth = 2; ell(0, -18, 20, 6); ctx.stroke(); }
   for (let i = 0; i < t.lv; i++) drawStar(-(t.lv - 1) * 7 + i * 14, -8, 5, '#ffe46b', OUT, 1.5);
   const spin = active ? t.spin : 0;
   if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
+  else if (t.type === 'net') {
+    // 捕夢網：長柄上掛著一個大圓網，下面垂著羽毛
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -40); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 4.5; ctx.strokeStyle = '#a8703f'; ctx.stroke();
+    const tilt = active ? Math.sin(T * 1.5 + t.id) * 0.12 + (Math.cos(t.aim) > 0 ? 0.12 : -0.12) : 0;
+    ctx.save(); ctx.translate(0, -64); ctx.rotate(tilt);
+    if (t.fire > 0) drawGlow(0, 0, 40, '#ff9fd8', 0.8);
+    for (const fx of [-12, 0, 12]) {
+      ctx.beginPath(); ctx.moveTo(fx, 20); ctx.lineTo(fx, 34 + (fx ? 0 : 6)); ctx.lineWidth = 1.5; ctx.strokeStyle = OUT; ctx.stroke();
+      ctx.save(); ctx.translate(fx, 40 + (fx ? 0 : 6)); ctx.rotate(Math.sin(T * 3 + fx) * 0.25); ell(0, 0, 4, 9); fillStroke(fx ? '#ff9fd8' : '#9fd8ff', 1.8); ctx.restore();
+    }
+    circ(0, 0, 23); ctx.fillStyle = 'rgba(255,200,235,.18)'; ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = '#ff8fc8'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,250,.85)'; ctx.lineWidth = 1.5;
+    ctx.save(); ctx.rotate(active ? spin * 0.6 : 0);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 21, Math.sin(a) * 21); ctx.stroke(); }
+    ctx.beginPath(); for (let i = 0; i <= 6; i++) { const a = i * Math.PI / 3; ctx.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); } ctx.stroke();
+    ctx.restore();
+    drawStar(0, 0, 5, '#ffe46b', OUT, 1.5);
+    ctx.restore();
+  } else if (t.type === 'eye') {
+    // 惡夢之眼：柱子上一顆大眼睛，盯著夥伴看；停擺的時候閉起來
+    rrect(-10, -44, 20, 28, 6); fillStroke('#4a2a64', 3);
+    drawGlow(0, -64, 40, '#c98bff', active ? 0.4 + Math.sin(T * 3) * 0.1 : 0.1);
+    ell(0, -64, 24, 19); fillStroke('#fff6fb', 3.5);
+    if (active) {
+      let lx = Math.sin(T * 0.9 + t.id) * 7, ly = Math.cos(T * 1.3 + t.id) * 3;
+      if (G && state === 'play') {
+        let best = null, bd = 1e9;
+        for (const u of G.units) { const d2 = dist2(u, t); if (d2 < bd) { bd = d2; best = u; } }
+        if (best && bd < 260 * 260) { const a = Math.atan2(best.y - t.y, best.x - t.x); lx = Math.cos(a) * 8; ly = Math.sin(a) * 5; }
+      }
+      circ(lx, -64 + ly, 11); fillStroke('#a050e0', 2.5);
+      circ(lx, -64 + ly, 5); ctx.fillStyle = OUT; ctx.fill();
+      ctx.fillStyle = '#ffffff'; circ(lx - 3, -68 + ly, 2.2); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.moveTo(-22, -64); ctx.quadraticCurveTo(0, -52, 22, -64); ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.stroke();
+    }
+    ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+    for (let i = -2; i <= 2; i++) { const a = -Math.PI / 2 + i * 0.42; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 22, -64 + Math.sin(a) * 17); ctx.lineTo(Math.cos(a) * 31, -64 + Math.sin(a) * 26); ctx.stroke(); }
+  }
   else if (t.type === 'gear') {
     drawGear(0, -48, 17, 8, spin * 1.5, '#e0c07a', 3);
     ell(0, -30, 19, 13); fillStroke('#6a5aa8', 3.5);
@@ -906,6 +1126,16 @@ function drawUnit(u) {
     circ(u.x, cy, D.h * 0.62 + 6); ctx.fillStyle = 'rgba(201,168,255,.22)'; ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(232,220,255,.9)'; ctx.stroke();
   }
+  if (u.netT > 0) {                                     // 被捕夢網網住
+    ctx.save(); ctx.translate(u.x, cy); ctx.rotate(u.age); ctx.globalAlpha = Math.min(1, u.netT);
+    ctx.strokeStyle = '#ff9fd8'; ctx.lineWidth = 1.8; circ(0, 0, D.h * 0.45 + 4); ctx.stroke();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * (D.h * 0.45 + 4), Math.sin(a) * (D.h * 0.45 + 4)); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (u.sleep > 0) {                                    // 睡著了
+    for (let i = 0; i < 2; i++) { const z = (T * 0.9 + i * 0.5) % 1; ctx.globalAlpha = 1 - z; txt(i ? 'z' : 'Z', u.x + 10 + z * 12, cy - D.h * 0.5 - 6 - z * 22, 13 + i * -3, '#e0d0ff', 'center', 3); }
+    ctx.globalAlpha = 1;
+  }
   if (u.slow > 0) { for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1 + u.id; ctx.fillStyle = '#ffd88a'; circ(u.x + Math.cos(a) * 14, u.y - 4 + Math.sin(a) * 4, 2); ctx.fill(); } }
   if (u.hp < u.max || u.shield > 0) {
     const bw = D.big ? 44 : 28, by = u.y - fly - D.h - 10;
@@ -948,6 +1178,12 @@ function drawShots() {
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.ang || 0);
       ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(4, 0); ctx.lineWidth = 3; ctx.strokeStyle = '#e8ecff'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(1, -5); ctx.lineTo(1, 5); ctx.closePath(); fillStroke('#7ad7ff', 1.5);
+      ctx.restore();
+    } else if (s.kind === 'net') {
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(T * 8);
+      drawGlow(0, 0, 14, '#ff9fd8', 0.5);
+      ctx.strokeStyle = '#ffd0ec'; ctx.lineWidth = 1.8; circ(0, 0, 9); ctx.stroke();
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); ctx.lineTo(-Math.cos(a) * 9, -Math.sin(a) * 9); ctx.stroke(); }
       ctx.restore();
     } else {
       drawGlow(s.x, s.y, 10, '#ffe0a0', 0.6);
@@ -997,6 +1233,13 @@ function drawField() {
   drawBelts();
   drawRouteSign();
   drawLightGround();
+  drawBubbles();
+  // 惡夢之眼盯著的範圍
+  for (const t of G.towers) {
+    if (t.type !== 'eye' || t.build > 0 || t.hidden || t.jam > 0) continue;
+    circ(t.x, t.y, tstat(t).range); ctx.fillStyle = 'rgba(200,140,255,.06)'; ctx.fill();
+    ctx.setLineDash([4, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(220,170,255,.4)'; ctx.stroke(); ctx.setLineDash([]);
+  }
   // 沙漏塔的減速範圍
   for (const t of G.towers) {
     if (t.type !== 'sand' || t.build > 0 || t.hidden) continue;
@@ -1030,7 +1273,8 @@ function drawField() {
   for (const t of G.towers) if (!t.hidden) list.push({ y: t.y, f: () => drawTower(t, t === sel) });
   for (const u of G.units) if (!UNIT[u.type].air) list.push({ y: u.y, f: () => drawUnit(u) });
   list.push({ y: VIVI.y, f: drawCamp });
-  list.push({ y: CORE.y, f: LV.boss === 'clock' ? drawBossCore : LV.boss === 'raven' ? drawRavenBoss : LV.ch === 10 ? drawLanternCore : drawCore });
+  list.push({ y: CORE.y, f: LV.boss === 'clock' ? drawBossCore : LV.boss === 'raven' ? drawRavenBoss : LV.boss === 'night' ? drawNightBoss
+    : LV.ch === 10 ? drawLanternCore : LV.ch === 11 ? drawCrystalCore : drawCore });
   if (LV.sign) list.push({ y: LV.sign[1], f: drawSignpost });
   list.sort((a, b) => a.y - b.y);
   for (const o of list) o.f();

@@ -581,6 +581,47 @@ function drawCrow(x, y, s, t, face = 1) {
   ctx.restore();
 }
 // 師父（白鬍子的老法師；原點在腳底）
+// 夢魘（第十一章的頭目，沿用原作《星帽小法師》的夢魘之王）：原點在身體下方
+function drawNightmare(x, y, s, t, opt = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const sw = opt.swing || 0;
+  if (!opt.noGlow) drawGlow(0, -110, 180, '#5a2a9a', 0.45 + Math.sin(t * 2) * 0.1);
+  ctx.beginPath(); ctx.moveTo(-70, -150);
+  ctx.quadraticCurveTo(-96, -80, -80, -20);
+  for (let i = 0; i <= 8; i++) ctx.lineTo(-80 + i * 20, -10 + (i % 2 ? -16 : 0) + Math.sin(t * 4 + i) * 6);
+  ctx.quadraticCurveTo(96, -80, 70, -150); ctx.closePath();
+  fillStroke('#2a1d40', 5);
+  for (const [sx, sy, r] of [[-40, -60, 5], [20, -90, 6], [44, -40, 4], [-14, -112, 4]]) drawStar(sx, sy, r, '#c9a0ff', OUT, 0);
+  for (const [hx, hy, ph] of [[-104, -100, 0], [104, -112, 2]]) {
+    const yy = hy + Math.sin(t * 2 + ph) * 10 + (hx < 0 ? sw * 30 : 0);
+    circ(hx, yy, 18); fillStroke('#3a2a5a', 4);
+    ctx.strokeStyle = '#c9a0ff'; ctx.lineWidth = 3;
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(hx + k * 8, yy + 14); ctx.lineTo(hx + k * 10, yy + 28); ctx.stroke(); }
+  }
+  circ(0, -170, 48); fillStroke('#f4ecff', 5);
+  ctx.fillStyle = '#c9b8ff'; ctx.beginPath(); ctx.arc(0, -170, 48, -0.4 * Math.PI, 0.4 * Math.PI); ctx.quadraticCurveTo(26, -170, 0, -218); ctx.closePath(); ctx.fill();
+  if (opt.sad) {
+    ctx.strokeStyle = OUT; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(-16, -172, 7, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(16, -172, 7, 1.1 * Math.PI, 1.9 * Math.PI); ctx.stroke();
+    ctx.fillStyle = '#9fd8ff'; ell(-22, -160 + (t * 20) % 14, 3, 5); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -140, 9, 1.15 * Math.PI, 1.85 * Math.PI); ctx.lineWidth = 3.5; ctx.stroke();
+  } else {
+    drawGlow(-18, -176, 16, '#ff4aa8', 0.8); drawGlow(14, -176, 16, '#ff4aa8', 0.8);
+    ctx.fillStyle = '#ff4aa8';
+    ctx.beginPath(); ctx.moveTo(-30, -182); ctx.lineTo(-8, -176); ctx.lineTo(-26, -170); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(26, -182); ctx.lineTo(4, -176); ctx.lineTo(22, -170); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-22, -150);
+    for (let i = 1; i <= 8; i++) ctx.lineTo(-22 + i * 5.5, -150 + (i % 2 ? 7 : 0) + sw * 6);
+    ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    const hx = -40 + i * 20, hh = i === 2 ? 40 : i % 2 ? 26 : 32;
+    ctx.beginPath(); ctx.moveTo(hx - 9, -212); ctx.lineTo(hx, -212 - hh); ctx.lineTo(hx + 9, -212); ctx.closePath(); fillStroke('#4a2a7a', 3);
+    drawStar(hx, -214 - hh, 5, '#ffe46b', OUT, 1.5);
+  }
+  ctx.restore();
+}
 function drawMaster(x, y, s, t) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const br = Math.sin(t * 2) * 1.2;
