@@ -457,9 +457,10 @@ function unitAim(u) {
 }
 
 // ---------- 出兵 ----------
+function unitLocked(type) { return !!G && !G.unlockAll && G.min < UNIT[type].unlock; }   // 密技可以讓夥伴提早解鎖
 function canSend(type) {
   const D = UNIT[type];
-  return !!G && !G.over && G.min >= D.unlock && G.gold >= D.cost;
+  return !!G && !G.over && !unitLocked(type) && G.gold >= D.cost;
 }
 function send(type) {
   if (!canSend(type)) return false;
@@ -1162,7 +1163,7 @@ function tipsUpdate() {
   if (g.mp >= 98 && g.t > 30) tip('mp', 'vivi', '魔力滿了！選冰霜新星，再點塔最多的地方，把它們凍起來！');
   for (const type of TEAM()) {                          // 出戰隊伍裡的夥伴解鎖了
     const D = UNIT[type];
-    if (!D.unlock || g.min < D.unlock) continue;
+    if (!D.unlock || unitLocked(type)) continue;
     const line = type === 'crab' ? '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！'
       : type === 'giant' ? '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！'
       : type === 'balloon' ? '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！'

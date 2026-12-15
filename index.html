@@ -1078,9 +1078,10 @@ function unitAim(u) {
 }
 
 // ---------- 出兵 ----------
+function unitLocked(type) { return !!G && !G.unlockAll && G.min < UNIT[type].unlock; }   // 密技可以讓夥伴提早解鎖
 function canSend(type) {
   const D = UNIT[type];
-  return !!G && !G.over && G.min >= D.unlock && G.gold >= D.cost;
+  return !!G && !G.over && !unitLocked(type) && G.gold >= D.cost;
 }
 function send(type) {
   if (!canSend(type)) return false;
@@ -1783,7 +1784,7 @@ function tipsUpdate() {
   if (g.mp >= 98 && g.t > 30) tip('mp', 'vivi', '魔力滿了！選冰霜新星，再點塔最多的地方，把它們凍起來！');
   for (const type of TEAM()) {                          // 出戰隊伍裡的夥伴解鎖了
     const D = UNIT[type];
-    if (!D.unlock || g.min < D.unlock) continue;
+    if (!D.unlock || unitLocked(type)) continue;
     const line = type === 'crab' ? '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！'
       : type === 'giant' ? '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！'
       : type === 'balloon' ? '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！'
@@ -3078,6 +3079,41 @@ function roundBtn(x, y, r, icon, act, on) {
   hit(x - r, y - r, r * 2, r * 2, act);
 }
 function toggleSound() { save.muted = !save.muted; save.musicOff = save.muted; writeSave(); audio(); SFX.click(); }
+// ============================================================
+//  密技：看不見的按鈕，要在同一個地方連點 3 下（每下間隔 0.6 秒內）才有作用
+//  戰鬥：時鐘＝夥伴全部解鎖、糖晶＝+300 糖晶、魔力條＝魔力全滿＋魔法冷卻歸零、
+//        維維＝免費再放一次星辰隕落、對手頭像＝對手的金幣歸零
+//  商店：星幣＝+100 星幣　　選關：月亮＝開放所有關卡
+// ============================================================
+const TAP_N = 3, TAP_GAP = 600;
+let tapRun = { id: '', n: 0, t: 0 };
+function secret(id, x, y, w, h, fn) {
+  hit(x, y, w, h, () => {
+    const now = performance.now();
+    tapRun = tapRun.id === id && now - tapRun.t < TAP_GAP ? { id, n: tapRun.n + 1, t: now } : { id, n: 1, t: now };
+    if (tapRun.n >= TAP_N) { tapRun = { id: '', n: 0, t: 0 }; fn(); }
+  });
+}
+function cheatFx(x, y, text, color = '#ffe46b') {
+  if (G) { burst(x, y, 16, color, 170, 5, 'star'); addText(x, y - 18, text, color, 20); }
+  else secretFx.push({ x, y, text, color, t: 0 });
+  SFX.star();
+}
+let secretFx = [];
+function drawSecretFx() {
+  for (const f of secretFx) { f.t += 1 / 60; ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2); txt(f.text, f.x, f.y - f.t * 40, 22, f.color, 'center', 5); }
+  ctx.globalAlpha = 1;
+  secretFx = secretFx.filter(f => f.t < 1.2);
+}
+function battleSecrets() {
+  const g = G;
+  if (g.over || g.paused) return;
+  secret('clock', 14, 10, 56, 52, () => { g.unlockAll = true; cheatFx(42, 90, '密技：夥伴全部解鎖！'); });
+  secret('gold', 180, 10, 150, 52, () => { g.gold += 300; cheatFx(230, 90, '密技：+300 糖晶！'); SFX.coin(); });
+  secret('mana', 340, 10, 162, 52, () => { g.mp = g.mpMax; for (const k in g.cd) g.cd[k] = 0; cheatFx(420, 90, '密技：魔力全滿！', '#7ad7ff'); });
+  secret('vivi', VIVI.x - 30, VIVI.y - 80, 64, 86, () => { const had = g.ult; g.ult = true; if (castSpell('ult')) lastSpellColor = ULT.color; g.ult = had; cheatFx(VIVI.x, VIVI.y - 100, '密技：星辰隕落！'); });
+  secret('foe', 783, 15, 44, 44, () => { g.ai.gold = 0; cheatFx(900, 90, '密技：' + NAMES[CH.foe] + '的金幣沒了！', '#d9b8ff'); });
+}
 function drawHUD() {
   const g = G;
   panel(10, 8, 500, 56);
@@ -3118,6 +3154,7 @@ function drawHUD() {
     roundBtn(668, 36, 21, 'help', () => { showHelp = true; aim = null; SFX.click(); });
     roundBtn(724, 36, 21, 'sound', toggleSound);
   }
+  battleSecrets();
 }
 
 // ============================================================
@@ -3127,7 +3164,7 @@ const SPELL_BTNS = [{ id: 'frost', x: 722 }, { id: 'shield', x: 814 }, { id: 'he
 function cardAt(i) { const n = TEAM().length, step = Math.min(130, 666 / Math.max(5, n)); return { x: 10 + i * step, y: BAR_Y + 8, w: step - 8, h: 104 }; }
 function drawCard(type, i) {
   const D = UNIT[type], c = cardAt(i), { x, w, h } = c, fl = cardFlash[type] || 0, y = c.y + (fl > 0 ? 3 : 0);
-  const locked = G.min < D.unlock, afford = G.gold >= D.cost, hv = hovered(c.x, c.y, w, h);
+  const locked = unitLocked(type), afford = G.gold >= D.cost, hv = hovered(c.x, c.y, w, h);
   rrect(x, y, w, h, 14); fillStroke(locked ? '#9a90b0' : '#fff6e8', 3.5);
   ctx.save(); rrect(x + 5, y + 5, w - 10, 62, 10); ctx.clip();
   ctx.fillStyle = locked ? '#7a7090' : '#ffe6f2'; ctx.fillRect(x, y, w, 70);
@@ -3152,7 +3189,7 @@ function drawCard(type, i) {
   hit(c.x, c.y, w, h, () => {
     if (G.paused || G.over) return;
     if (send(type)) hold = { type, t: 0.42 };
-    else if (G.min < D.unlock) { SFX.fizzle(); say('owl', D.name + '要到 ' + fmtClock(D.unlock) + ' 才會來幫忙咕！', 2.5); }
+    else if (unitLocked(type)) { SFX.fizzle(); say('owl', D.name + '要到 ' + fmtClock(D.unlock) + ' 才會來幫忙咕！', 2.5); }
     else SFX.fizzle();
   });
 }
@@ -3714,6 +3751,11 @@ function drawLevels() {
   const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
+  secret('moon', 1100, 64, 96, 96, () => {
+    if (save.unlocked >= LEVELS.length) { cheatFx(1150, 180, '所有關卡都已經開放了！'); return; }
+    save.unlocked = LEVELS.length; writeSave(); cheatFx(1150, 180, '密技：所有關卡開放！');
+  });
+  drawSecretFx();
   if (savePanel) drawSavePanel();
 }
 
@@ -3769,6 +3811,7 @@ function drawShop() {
   txt('咕咕的星星小舖', 60, 64, 42, '#ffe46b', 'left', 9);
   txt('過關拿到「新」星星就有星幣：簡單 10、普通 15、困難 20（每顆），每次過關再 +3。', 60, 108, 15, '#ffffff', 'left', 4);
   coinPill(1080, 36, 160, 48);
+  secret('coins', 1080, 36, 160, 48, () => { save.coins += 100; writeSave(); cheatFx(1120, 112, '密技：+100 星幣！'); SFX.coin(); });
   [['units', '夥伴'], ['perks', '強化與服裝']].forEach(([id, label], k) => {
     const x = 640 + k * 196, y = 38, w = 184, h = 46, on = shopTab === id, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
@@ -3839,6 +3882,7 @@ function drawShop() {
   shopFooter();
 }
 function shopFooter() {
+  drawSecretFx();
   bigButton(40, 634, 170, 50, '回選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 18);
   if (shopTab !== 'units') txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
   roundBtn(1236, 680, 22, 'sound', toggleSound);
