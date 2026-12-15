@@ -3672,7 +3672,17 @@ function pickSaveFile() {
   }
   saveInput.click();
 }
+// 在 claude.ai 的作品頁裡，要透過平台的「下載」功能存檔；其他地方（GitHub Pages、本機）用一般的下載連結
+let DL = null;
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { DL = d; }, () => {});
 function downloadSave() {
+  if (DL) {
+    const name = saveFileName();
+    DL.save({ filename: name, data: saveFileText() }).then(
+      () => { savePanel = { msg: '已經下載「' + name + '」，換裝置時用「讀取存檔檔案」打開它。' }; SFX.star(); },
+      e => { savePanel = e && e.code === 'declined' ? { msg: '沒有下載。' } : { msg: '', err: '這裡不能下載檔案，請改用瀏覽器打開遊戲網址' }; });
+    return;
+  }
   try {
     const blob = new Blob([saveFileText()], { type: 'application/json' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = saveFileName();
