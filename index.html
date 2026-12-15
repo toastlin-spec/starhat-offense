@@ -319,6 +319,98 @@ function drawBandit(e) {
   circ(0, 0, 5.5); fillStroke('#ffd5ad', 3);
   ctx.restore();
 }
+// 原作《守護糖霜城》的敵人，這次成為維維的夥伴（原作朝左邊走）
+function drawShieldman(e) {
+  const push = swingOf(e) * 9;
+  ell(0, -25, 21, 18); fillStroke('#8d93ad', 3.5);
+  head(0, -52, 21);
+  ctx.beginPath(); ctx.moveTo(-4, -74); ctx.quadraticCurveTo(10, -96, 28, -84); ctx.quadraticCurveTo(16, -80, 9, -72); ctx.closePath();
+  fillStroke('#ff5a6a', 3);
+  ctx.beginPath(); ctx.arc(0, -54, 23, Math.PI, 0); ctx.lineTo(23, -49); ctx.lineTo(-23, -49); ctx.closePath();
+  fillStroke('#c4cbe0', 3.5);
+  ctx.fillStyle = OUT; circ(-13, -42, 3); ctx.fill(); circ(-2, -42, 3); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-18, -48); ctx.lineTo(-9, -46); ctx.moveTo(-6, -46); ctx.lineTo(2, -48); ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.save(); ctx.translate(-22 - push, -30);
+  circ(0, 0, 26); fillStroke('#d18d47', 4);
+  ctx.strokeStyle = '#a8692e'; ctx.lineWidth = 2;
+  for (const x of [-10, 0, 10]) { const hh = Math.sqrt(576 - x * x); ctx.beginPath(); ctx.moveTo(x, -hh); ctx.lineTo(x, hh); ctx.stroke(); }
+  circ(0, 0, 22); ctx.lineWidth = 5; ctx.strokeStyle = '#9aa3bc'; ctx.stroke();
+  circ(0, 0, 7); fillStroke('#c4cbe0', 3);
+  ctx.restore();
+}
+function drawWolf(e) {
+  const run = e.walk * 0.16;
+  for (const [lx, ph] of [[-20, 0], [-6, Math.PI], [14, Math.PI / 2], [26, Math.PI * 1.5]]) {
+    ctx.save(); ctx.translate(lx, -18); ctx.rotate(Math.sin(run + ph) * 0.55);
+    rrect(-4, 0, 8, 17, 4); fillStroke('#8d8fa6', 3); ctx.restore();
+  }
+  ctx.beginPath(); ctx.moveTo(30, -30); ctx.quadraticCurveTo(50, -40 + Math.sin(run) * 4, 46, -54); ctx.quadraticCurveTo(40, -36, 28, -24); ctx.closePath();
+  fillStroke('#a3a6bd', 3);
+  ell(4, -28, 30, 15); fillStroke('#a3a6bd', 3.5);
+  ctx.beginPath(); ctx.moveTo(-36, -46); ctx.lineTo(-34, -60); ctx.lineTo(-26, -48); ctx.closePath(); fillStroke('#a3a6bd', 3);
+  circ(-28, -38, 15); fillStroke('#a3a6bd', 3.5);
+  ell(-42, -32, 10, 7); fillStroke('#e3e5ef', 3);
+  ctx.fillStyle = OUT; circ(-50, -34, 3); ctx.fill(); circ(-30, -41, 2.6); ctx.fill();
+  ctx.save(); ctx.translate(8, -40); ctx.scale(0.72, 0.72);
+  ell(0, -14, 14, 13); fillStroke('#b4713f', 4);
+  head(0, -38, 16);
+  ctx.beginPath(); ctx.arc(0, -38, 16, Math.PI, 0); ctx.lineTo(16, -41); ctx.quadraticCurveTo(0, -36, -16, -41); ctx.closePath(); fillStroke('#e8484f', 4);
+  rrect(-16, -38, 22, 8, 4); ctx.fillStyle = '#2b2238'; ctx.fill();
+  ctx.fillStyle = '#fff'; circ(-10, -34, 2.6); ctx.fill(); circ(-2, -34, 2.6); ctx.fill();
+  ctx.restore();
+}
+function drawBat(e) {
+  const f = Math.sin(e.age * 18 + e.id);
+  for (const s of [-1, 1]) {
+    ctx.save(); ctx.scale(s, 1);
+    ctx.beginPath(); ctx.moveTo(6, -30); ctx.quadraticCurveTo(22, -48 - f * 12, 36, -40 - f * 14);
+    ctx.quadraticCurveTo(30, -32 - f * 5, 34, -24 - f * 3); ctx.quadraticCurveTo(24, -26, 20, -20); ctx.quadraticCurveTo(14, -24, 6, -22); ctx.closePath();
+    fillStroke('#7a5aa8', 3); ctx.restore();
+  }
+  ctx.beginPath(); ctx.moveTo(-10, -36); ctx.lineTo(-8, -48); ctx.lineTo(-2, -40); ctx.moveTo(10, -36); ctx.lineTo(8, -48); ctx.lineTo(2, -40); fillStroke('#8e6cc0', 3);
+  circ(0, -28, 14); fillStroke('#8e6cc0', 3.5);
+  ctx.fillStyle = '#fff'; ell(-5, -30, 3.5, 4); ctx.fill(); ell(5, -30, 3.5, 4); ctx.fill();
+  ctx.fillStyle = OUT; circ(-6, -30, 1.8); ctx.fill(); circ(4, -30, 1.8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-4, -21); ctx.lineTo(-2, -16); ctx.lineTo(0, -21); ctx.moveTo(1, -21); ctx.lineTo(3, -16); ctx.lineTo(5, -21); ctx.fill();
+}
+function drawRam(e) {
+  const rot = e.walk * 0.07;
+  rrect(-74, -46, 74, 18, 9); fillStroke('#c98b50', 3.5);
+  circ(-74, -37, 13); fillStroke('#9aa3bc', 3.5);
+  ctx.beginPath(); ctx.arc(-70, -48, 8, Math.PI * 0.9, Math.PI * 1.9); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.fillStyle = OUT; circ(-79, -39, 2.5); ctx.fill();
+  rrect(-40, -54, 86, 36, 6); fillStroke('#b5733f', 3.5);
+  ctx.strokeStyle = '#8a5530'; ctx.lineWidth = 2;
+  for (const x of [-18, 4, 26]) { ctx.beginPath(); ctx.moveTo(x, -52); ctx.lineTo(x, -20); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-46, -54); ctx.lineTo(3, -84); ctx.lineTo(52, -54); ctx.closePath(); fillStroke('#e8484f', 3.5);
+  for (const wx of [-24, 28]) {
+    circ(wx, -14, 14); fillStroke('#8a5a3c', 3.5);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+    for (let k = 0; k < 3; k++) { const a = rot + k * Math.PI / 3; ctx.beginPath(); ctx.moveTo(wx - Math.cos(a) * 11, -14 - Math.sin(a) * 11); ctx.lineTo(wx + Math.cos(a) * 11, -14 + Math.sin(a) * 11); ctx.stroke(); }
+    circ(wx, -14, 4); fillStroke('#c4cbe0', 2);
+  }
+}
+function drawGhost(e) {
+  const w = Math.sin(e.age * 5) * 3;
+  ctx.save(); ctx.globalAlpha = e.phased ? 0.28 : 0.92;
+  drawGlow(0, -34, 44, '#ffc2e8', 0.5);
+  ctx.beginPath(); ctx.moveTo(-22, -34); ctx.arc(0, -36, 22, Math.PI, 0);
+  ctx.lineTo(22, -8 + w); ctx.lineTo(13, -16 - w); ctx.lineTo(5, -4 + w); ctx.lineTo(-4, -16 - w); ctx.lineTo(-13, -4 + w); ctx.lineTo(-22, -14 - w); ctx.closePath();
+  fillStroke('#ffd9f0', 3.5, '#b05aa8');
+  ctx.fillStyle = OUT; ell(-11, -40, 3.5, 5); ctx.fill(); ell(2, -40, 3.5, 5); ctx.fill();
+  ctx.beginPath(); ctx.arc(-5, -28, 4, 0, Math.PI); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -66); ctx.lineTo(5, -56); ctx.lineTo(0, -50); ctx.lineTo(-5, -56); ctx.closePath(); fillStroke('#ff9fd8', 2, '#b05aa8');
+  ctx.restore();
+}
+function drawFairy(x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  drawGlow(0, -2, 22, '#9ff0c8', 0.6);
+  const f = Math.sin(t * 30) * 0.4;
+  for (const sd of [-1, 1]) { ctx.save(); ctx.scale(sd, 1); ctx.rotate(-0.4 + f); ell(8, -6, 8, 4); fillStroke('rgba(220,255,240,.9)', 2); ctx.restore(); }
+  circ(0, 0, 7); fillStroke('#d9fff0', 2.5);
+  ctx.fillStyle = OUT; circ(-2.5, -1, 1.3); ctx.fill(); circ(2.5, -1, 1.3); ctx.fill();
+  ctx.restore();
+}
 function drawSlime(e, s = 1) {
   const wob = Math.sin(e.age * 6 + e.id) * 0.08;
   ctx.save(); ctx.scale(s * (1 + wob), s * (1 - wob));
@@ -544,9 +636,26 @@ const UNIT = {
              desc: '血超厚，經過塔旁邊時會一拳把塔打到停擺。' },
   balloon: { name: '熱氣球',     from: '鉤鉤船長借的', cost: 160, hp: 600, speed: 40, eco: 1,   breach: 10, gap: 0.6, unlock: 90, r: 22, h: 60, air: true, big: true, drop: 3,
              desc: () => `飛在天上，只有${tname('bolt')}打得到；被打下來會掉出 3 個強盜。` },
+  // ---- 在星星小舖買得到的夥伴（原作的敵人，改過自新來幫忙）----
+  wolf:    { name: '狼騎兵',     from: '巴頓的斥候',   cost: 40,  hp: 150, speed: 100, eco: 1.3, breach: 2, gap: 0.14, unlock: 10, r: 16, h: 40, swift: true, shop: 40,
+             desc: () => `跑得超快，${tname('sand')}的減速對牠只剩一半。`, th: { swarm: 1.2 } },
+  shield:  { name: '盾牌兵',     from: '城門的守衛',   cost: 60,  hp: 360, speed: 42, eco: 1.8, breach: 2,  gap: 0.2, unlock: 20, r: 17, h: 46, guard: true, shop: 60,
+             desc: '舉著大盾牌：身邊的夥伴受到的傷害少 30%。', th: { armor: 0.7, swarm: 0.5 } },
+  fairy:   { name: '治療小精靈', from: '森林的朋友',   cost: 70,  hp: 150, speed: 46, eco: 1.5, breach: 1,  gap: 0.2, unlock: 40, r: 12, h: 26, air: true, heal: 14, shop: 80,
+             desc: () => `飛在天上，幫身邊的夥伴每秒回 14 點血；只有${tname('bolt')}打得到。`, th: { air: 0.6 } },
+  bats:    { name: '蝙蝠群',     from: '火山洞窟來的', cost: 60,  hp: 70,  speed: 82, eco: 1.6, breach: 1,  gap: 0.3, unlock: 45, r: 12, h: 26, air: true, group: 3, kid: 'bat', shop: 80,
+             desc: () => `一次派出 3 隻會飛的蝙蝠，只有${tname('bolt')}打得到。`, th: { air: 1 } },
+  ghost:   { name: '糖晶幽靈',   from: '聖殿的幽靈',   cost: 75,  hp: 230, speed: 52, eco: 2,   breach: 3,  gap: 0.24, unlock: 50, r: 15, h: 40, phase: true, shop: 100,
+             desc: '每 4.5 秒會變透明 1.8 秒，這時候塔打不到它。', th: { swarm: 1.2 } },
+  ram:     { name: '攻城槌',     from: '強盜團的寶貝', cost: 120, hp: 1000, speed: 28, eco: 2.2, breach: 16, gap: 0.5, unlock: 75, r: 26, h: 40, armor: true, big: true, shop: 120,
+             desc: () => `硬殼又耐打，撞到核心一次 -16！${tname('gear')}和${tname('pendulum')}只打得出一半傷害。`, th: { armor: 1, big: 0.6 } },
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
+  bat:     { name: '蝙蝠', hp: 70, speed: 82, breach: 1, r: 12, h: 26, air: true, child: true },
 };
-const SEND = ['bandit', 'slime', 'crab', 'giant', 'balloon'];
+const BASE_UNITS = ['bandit', 'slime', 'crab', 'giant', 'balloon'];
+const ALL_UNITS = [...BASE_UNITS, 'wolf', 'shield', 'fairy', 'bats', 'ghost', 'ram'], TEAM_MAX = 6;
+// 出戰隊伍（最多 6 隻，依序對應鍵盤 1～6）
+function TEAM() { return save.team; }
 function udesc(type) { const d = UNIT[type].desc; return typeof d === 'function' ? d() : d; }
 // 平衡參數集中在這裡（模擬測試時可以直接改）
 const BAL = {
@@ -815,7 +924,7 @@ const WIZ_BASE = Object.assign({}, WIZ_PAL);
 const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
-           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true };
+           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice() };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -835,6 +944,11 @@ function normalizeSave(s) {
   for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
   if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id) && !d.outfits.includes(id)) d.outfits.push(id);
   if (!d.outfits.includes(d.outfit)) d.outfit = 'star';
+  d.units = BASE_UNITS.slice();
+  if (Array.isArray(s.units)) for (const id of s.units) if (ALL_UNITS.includes(id) && !d.units.includes(id)) d.units.push(id);
+  d.team = [];
+  if (Array.isArray(s.team)) for (const id of s.team) if (d.units.includes(id) && !d.team.includes(id) && d.team.length < TEAM_MAX) d.team.push(id);
+  if (!d.team.length) d.team = BASE_UNITS.slice();
   if (!DIFF[d.diff]) d.diff = 'normal';
   d.coins = Math.max(0, Math.floor(+d.coins || 0));
   if (!d.coinsInit) { d.coins += starCoinsOf(d.best); d.coinsInit = true; }   // 商店出現以前拿到的星星，補發星幣
@@ -871,6 +985,23 @@ function buyShop(id) {
   const it = SHOP.find(i => i.id === id), n = save.shop[id] | 0;
   if (!it || n >= it.max || save.coins < it.cost[n]) return false;
   save.coins -= it.cost[n]; save.shop[id] = n + 1; writeSave();
+  return true;
+}
+function buyUnit(id) {
+  const D = UNIT[id];
+  if (!D || !D.shop || save.units.includes(id) || save.coins < D.shop) return false;
+  save.coins -= D.shop; save.units.push(id);
+  if (save.team.length < TEAM_MAX) save.team.push(id);              // 有空位就直接上場
+  writeSave();
+  return true;
+}
+// 點一下：在隊伍裡就休息，不在就上場（隊伍至少留 1 隻）
+function toggleTeam(id) {
+  if (!save.units.includes(id)) return false;
+  const i = save.team.indexOf(id);
+  if (i >= 0) { if (save.team.length <= 1) return false; save.team.splice(i, 1); }
+  else { if (save.team.length >= TEAM_MAX) return false; save.team.push(id); }
+  writeSave();
   return true;
 }
 function applyOutfit() { const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal); }
@@ -937,7 +1068,7 @@ function makeUnit(type, d, route = 0) {
   const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1) * (1 + BAL.pHp * perk('hp')));
   const lane = (Math.random() - 0.5) * (D.big ? 10 : 26);   // 在路面上左右散開，一群才不會疊成一根柱子
   const u = { id: G.uid++, type, d, route, lane, x: p.x - p.dy * lane, y: p.y + p.dx * lane * 0.7, hp, max: hp, age: 0, walk: 0, face: 1, swing: 0, hit: 0,
-              shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false };
+              shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false, phaseT: 1 + Math.random() * 2, phased: false };
   G.units.push(u);
   return u;
 }
@@ -963,6 +1094,7 @@ function send(type) {
   else if (type === 'crab') th.armor += 1;
   else if (type === 'giant') th.big += 1;
   else if (type === 'balloon') { th.air += 1; th.big += 0.4; }
+  else if (D.th) for (const k in D.th) th[k] += D.th[k];
   cardFlash[type] = 0.25;
   SFX.send();
   return true;
@@ -1030,8 +1162,9 @@ function jamTower(t, dur, kind) {
 
 // ---------- 傷害 ----------
 function hurt(u, dmg, pierce) {
-  if (u.dead) return;
+  if (u.dead || u.phased) return;                      // 透明的幽靈：打不到
   const D = UNIT[u.type];
+  if (G.guards && u.type !== 'shield') for (const s of G.guards) if (dist2(s, u) <= 75 * 75) { dmg *= 0.7; break; }   // 盾牌兵擋在旁邊
   if (D.armor && !pierce) {
     dmg *= 0.5;
     if (Math.random() < 0.18) addText(u.x + 10, u.y - 44, '鏘！', '#ffe0b0', 13);
@@ -1100,8 +1233,9 @@ function update(dt) {
   g.cast = Math.max(0, g.cast - dt);
   g.spawnT -= dt;
   if (g.queue.length && g.spawnT <= 0) {
-    const type = g.queue.shift();
-    makeUnit(type, 0, g.route);
+    const type = g.queue.shift(), QD = UNIT[type];
+    if (QD.group) for (let k = 0; k < QD.group; k++) { const b = makeUnit(QD.kid, k * 10, g.route); b.lane = (k - 1) * 16; }
+    else makeUnit(type, 0, g.route);
     g.ai.routeUse[g.route] += UNIT[type].cost / 30;
     g.spawnT = UNIT[type].gap * BAL.spawnIv;
     ring(PORTAL.x, PORTAL.y, 34, '#ff9fd8', 0.35, 0.3);
@@ -1127,6 +1261,8 @@ function update(dt) {
 }
 function updateUnits(dt) {
   const g = G;
+  g.guards = g.units.filter(u => u.type === 'shield' && !u.dead);
+  if (!g.guards.length) g.guards = null;
   for (const u of g.units) {
     if (u.dead) continue;
     const D = UNIT[u.type];
@@ -1138,7 +1274,18 @@ function updateUnits(dt) {
       const st = tstat(t);
       if (dist2(t, u) <= st.range * st.range) slow = Math.max(slow, st.slow);
     }
-    u.slow = slow;
+    u.slow = D.swift ? slow * 0.5 : slow;
+    slow = u.slow;
+    if (D.phase) {                                          // 幽靈：每 4.5 秒透明 1.8 秒
+      u.phaseT -= dt;
+      if (u.phaseT <= 0) { u.phased = !u.phased; u.phaseT = u.phased ? 1.8 : 2.7; }
+    }
+    if (D.heal) {                                           // 治療小精靈
+      let healed = false;
+      for (const o of g.units) if (!o.dead && o !== u && o.hp < o.max && dist2(o, u) <= 90 * 90) { o.hp = Math.min(o.max, o.hp + D.heal * dt); healed = true; }
+      u.healing = healed;
+      if (healed && Math.random() < dt * 4) burst(u.x + (Math.random() - 0.5) * 60, u.y - 20 - Math.random() * 30, 1, '#9ff0c8', 40, 3, 'star');
+    }
     if (u.back > 0) {
       const s = Math.min(u.back, 240 * dt);
       u.d = Math.max(0, u.d - s); u.back -= s;
@@ -1176,7 +1323,7 @@ function pickTarget(t, st) {
   const canAir = !!TOWER[t.type].air, r2 = st.range * st.range;
   let best = null, bestD = -1, pri = -1;
   for (const u of G.units) {
-    if (u.dead) continue;
+    if (u.dead || u.phased) continue;
     const D = UNIT[u.type];
     if (D.air && !canAir) continue;
     if (dist2(t, u) > r2) continue;
@@ -1211,7 +1358,7 @@ function updateTowers(dt) {
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'rewinder') {
       const r2 = st.range * st.range;
-      const hits = G.units.filter(u => !u.dead && u.back <= 0 && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
+      const hits = G.units.filter(u => !u.dead && !u.phased && u.back <= 0 && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
       if (hits.length) {
         for (const u of hits) { u.back = st.push; burst(u.x, u.y - 20, 3, '#c9a0ff', 70, 3); }
         t.swing = 0.6; t.cd = st.rate;
@@ -1222,7 +1369,7 @@ function updateTowers(dt) {
     }
     if (t.type === 'pendulum') {
       const r2 = st.range * st.range;
-      const hits = G.units.filter(u => !u.dead && !UNIT[u.type].air && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
+      const hits = G.units.filter(u => !u.dead && !u.phased && !UNIT[u.type].air && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
       if (hits.length) {
         for (const u of hits) hurt(u, st.dmg * amb, false);
         if (t.hidden) G.ambushed = 1;
@@ -1261,7 +1408,7 @@ function updateShots(dt) {
         s.done = true;
         const r2 = s.r * s.r;
         const c = { x: s.x1, y: s.y1 };
-        const hits = G.units.filter(u => !u.dead && !UNIT[u.type].air && dist2(u, c) <= r2).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
+        const hits = G.units.filter(u => !u.dead && !u.phased && !UNIT[u.type].air && dist2(u, c) <= r2).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
         for (const u of hits) hurt(u, s.dmg, true);
         burst(s.x1, s.y1 - 10, 16, '#ffb03d', 170, 5);
         ring(s.x1, s.y1, s.r, '#ffb03d', 0.35, 0.3);
@@ -1389,7 +1536,7 @@ function aiNeeds() {
   let airOn = 0, bigOn = 0, armorOn = 0, swarmOn = 0;
   for (const u of G.units) {
     const D = UNIT[u.type];
-    if (D.air) airOn++; else if (u.type === 'giant') bigOn++; else if (D.armor) armorOn++; else swarmOn++;
+    if (D.air) airOn++; else if (D.big) { bigOn++; if (D.armor) armorOn++; } else if (D.armor) armorOn++; else swarmOn++;
   }
   const air = th.air + airOn * 0.8, big = th.big + bigOn * 0.6, armor = th.armor + armorOn * 0.3, swarm = th.swarm + swarmOn * 0.2;
   const need = {
@@ -1632,11 +1779,17 @@ function tipsUpdate() {
   if (g.owl && g.owl.lv === 1 && g.min >= 25 && g.gold >= owlUpCost()) tip('owlup', 'owl', '糖晶夠了的話，按「升級」讓我變強！二級會把照到的塔嚇得停擺一下咕。');
   if (g.towers.some(t => t.type === 'winder' && t.build <= 0)) tip('winder', 'moen', '上鍊塔旁邊的塔會變快。冰霜新星要連上鍊塔一起凍住。');
   if (g.t > 14 && g.stats.sent < 4) tip('eco', 'owl', '上面的「+收入／6秒」越高，之後錢來得越快。多派幾隻咕！');
-  if (g.min >= 30) tip('crab', 'owl', '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！');
   if (g.stats.lost >= 14) tip('bounty', 'owl', '被打倒的夥伴會變成夢魘的金幣！點一下塔，看清楚它打得到什麼咕。');
   if (g.mp >= 98 && g.t > 30) tip('mp', 'vivi', '魔力滿了！選冰霜新星，再點塔最多的地方，把它們凍起來！');
-  if (g.min >= 60) tip('giant', 'owl', '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！');
-  if (g.min >= 90) tip('balloon', 'owl', '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！');
+  for (const type of TEAM()) {                          // 出戰隊伍裡的夥伴解鎖了
+    const D = UNIT[type];
+    if (!D.unlock || g.min < D.unlock) continue;
+    const line = type === 'crab' ? '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！'
+      : type === 'giant' ? '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！'
+      : type === 'balloon' ? '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！'
+      : D.name + '解鎖！' + udesc(type).replace(/。$/, '') + '咕！';
+    tip(type, 'owl', line);
+  }
   if (g.min >= 150) tip('late', 'owl', '只剩 30 分鐘了咕！把糖晶全部派出去！');
   if (g.stats.breach > 0) tip('breach', 'vivi', CH.n === 10 ? '打中霧燈了！大家繼續加油！' : '打中鐘塔了！大家繼續加油！');
 }
@@ -2553,8 +2706,15 @@ function drawUnit(u) {
     else if (u.type === 'mini') drawSlime(u, 0.4);
     else if (u.type === 'crab') { ctx.scale(0.6, 0.6); drawCrab(u); }
     else if (u.type === 'balloon') { ctx.scale(0.66, 0.66); drawBalloon(u); }
+    else if (u.type === 'wolf') { ctx.scale(0.5, 0.5); drawWolf(u); }
+    else if (u.type === 'shield') { ctx.scale(0.5, 0.5); feet(Math.sin(u.walk * 0.24)); drawShieldman(u); }
+    else if (u.type === 'bat') { ctx.scale(0.55, 0.55); drawBat(u); }
+    else if (u.type === 'ghost') { ctx.scale(0.56, 0.56); drawGhost(u); }
+    else if (u.type === 'fairy') drawFairy(0, -14, 1.5, u.age);
+    else if (u.type === 'ram') { ctx.scale(0.42, 0.42); ctx.translate(18, 0); drawRam(u); }
   }
   ctx.restore();
+  if (u.type === 'fairy' && u.healing) { circ(u.x, u.y, 90); ctx.fillStyle = 'rgba(159,240,200,.07)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(159,240,200,.35)'; ctx.stroke(); }
   const cy = u.y - fly - D.h * 0.5;
   if (u.hit > 0) drawGlow(u.x, cy, D.h * 0.7, '#ffffff', u.hit * 6);
   if (u.shield > 0) {
@@ -2877,7 +3037,7 @@ function drawPortrait(who, x, y, r) {
 }
 // 卡片、說明用的夥伴小圖（原點在腳底，面向右）
 function drawUnitIcon(type, x, y, s = 1) {
-  const e = { age: T, id: SEND.indexOf(type) * 3, walk: T * 60, moving: true, swing: 0 };
+  const e = { age: T, id: ALL_UNITS.indexOf(type) * 3, walk: T * 60, moving: true, swing: 0 };
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (type === 'giant') drawGingerbread(0, 0, 0.36, 0, 1);
   else {
@@ -2886,6 +3046,12 @@ function drawUnitIcon(type, x, y, s = 1) {
     else if (type === 'slime') drawSlime(e, 0.85);
     else if (type === 'crab') { ctx.scale(0.75, 0.75); drawCrab(e); }
     else if (type === 'balloon') { ctx.scale(0.5, 0.5); drawBalloon(e); }
+    else if (type === 'wolf') { ctx.scale(0.56, 0.56); drawWolf(e); }
+    else if (type === 'shield') { ctx.scale(0.56, 0.56); feet(Math.sin(T * 8)); drawShieldman(e); }
+    else if (type === 'bats') { for (const [dx, dy, k] of [[-14, -4, 0.42], [12, -12, 0.42], [0, 4, 0.5]]) { ctx.save(); ctx.translate(dx, dy); ctx.scale(k, k); drawBat(Object.assign({}, e, { id: e.id + dx })); ctx.restore(); } }
+    else if (type === 'ghost') { ctx.scale(0.66, 0.66); drawGhost(e); }
+    else if (type === 'fairy') drawFairy(0, -24, 1.9, T);
+    else if (type === 'ram') { ctx.scale(0.4, 0.4); ctx.translate(20, 0); drawRam(e); }
   }
   ctx.restore();
 }
@@ -2958,7 +3124,7 @@ function drawHUD() {
 //  下方：出兵卡與魔法按鈕
 // ============================================================
 const SPELL_BTNS = [{ id: 'frost', x: 722 }, { id: 'shield', x: 814 }, { id: 'heal', x: 906 }, { id: 'ult', x: 1004 }];
-function cardAt(i) { return { x: 10 + i * 130, y: BAR_Y + 8, w: 122, h: 104 }; }
+function cardAt(i) { const n = TEAM().length, step = Math.min(130, 666 / Math.max(5, n)); return { x: 10 + i * step, y: BAR_Y + 8, w: step - 8, h: 104 }; }
 function drawCard(type, i) {
   const D = UNIT[type], c = cardAt(i), { x, w, h } = c, fl = cardFlash[type] || 0, y = c.y + (fl > 0 ? 3 : 0);
   const locked = G.min < D.unlock, afford = G.gold >= D.cost, hv = hovered(c.x, c.y, w, h);
@@ -3018,7 +3184,7 @@ function drawSpellBtn(b) {
 function drawBar() {
   ctx.fillStyle = 'rgba(30,22,58,.97)'; ctx.fillRect(0, BAR_Y, W, H - BAR_Y);
   ctx.fillStyle = 'rgba(255,228,107,.55)'; ctx.fillRect(0, BAR_Y, W, 3);
-  SEND.forEach((type, i) => drawCard(type, i));
+  TEAM().forEach((type, i) => drawCard(type, i));
   for (const b of SPELL_BTNS) drawSpellBtn(b);
   const hx = 1080;
   if (G.owl) { drawOwlPanel(); return; }
@@ -3076,12 +3242,12 @@ function drawOwlPanel() {
 function drawTooltip() {
   if (lastTouch || !pointer.in || pointer.y < BAR_Y) return;
   let title = '', sub = '', body = '', foot = '', x = 0;
-  SEND.forEach((type, i) => {
+  TEAM().forEach((type, i) => {
     const c = cardAt(i);
     if (hovered(c.x, c.y, c.w, c.h)) {
       const D = UNIT[type];
       title = D.name; sub = D.from; body = udesc(type); x = c.x;
-      foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${D.hp}・打到核心 -${D.breach}`;
+      foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${D.hp}${D.group ? ' ×' + D.group : ''}・打到核心 -${D.breach}`;
     }
   });
   for (const b of SPELL_BTNS) {
@@ -3342,19 +3508,19 @@ function drawHelp() {
     : '派夥伴沿著石板路衝進鐘塔，在午夜 12:00 前把核心打壞。派得越多，糖晶收入越高；但被打倒的夥伴會變成夢魘的金幣。', W / 2, 88, 15, '#6a5a7a');
   txt('我方夥伴', 64, 122, 20, '#e8484f', 'left');
   txt('這一' + lvWord(LV_IDX) + '的' + (CH.n === 10 ? '渡鴉的塔' : '發條塔') + '（點戰場上的塔，也能看它的弱點）', 656, 122, 20, '#6a4ab0', 'left');
-  const owl = !!LV.owl, uh = owl ? 76 : 92;
-  SEND.forEach((type, i) => {
+  const owl = !!LV.owl, team = TEAM(), uh = Math.min(owl ? 76 : 92, Math.floor((owl ? 380 : 460) / team.length)), small = uh < 72;
+  team.forEach((type, i) => {
     const D = UNIT[type], y = 140 + i * uh;
     rrect(54, y, 570, uh - 8, 14); ctx.fillStyle = '#ffeef6'; ctx.fill();
-    ctx.save(); ctx.translate(108, y + uh - 16); ctx.scale(owl ? 0.85 : 1, owl ? 0.85 : 1); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+    ctx.save(); ctx.translate(108, y + uh - 16); const ks = small ? 0.72 : owl ? 0.85 : 1; ctx.scale(ks, ks); drawUnitIcon(type, 0, 0, 1); ctx.restore();
     txt(D.name, 168, y + 22, 18, OUT, 'left');
     ctx.font = `900 18px ${FONT}`;
     txt(D.from, 178 + ctx.measureText(D.name).width, y + 23, 12, '#8a6a9a', 'left');
     txt(`${D.cost} 糖晶・收入 +${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)} 解鎖` : ''), 612, y + 22, 12, '#3f9a45', 'right');
-    wrapText(udesc(type), 168, y + (owl ? 46 : 50), 440, 20, 15, '#5a4a6a');
+    wrapText(udesc(type), 168, y + (small ? 42 : owl ? 46 : 50), 440, small ? 16 : 20, small ? 13 : 15, '#5a4a6a');
   });
   if (owl) {
-    const y = 140 + 5 * uh;
+    const y = 140 + team.length * uh;
     rrect(54, y, 570, 600 - y, 14); ctx.fillStyle = '#fff3d6'; ctx.fill();
     drawOwl(108, y + 66, T, 0, 1.1);
     txt('咕咕偵察（G）', 168, y + 22, 18, OUT, 'left');
@@ -3370,7 +3536,7 @@ function drawHelp() {
     txt(D.hits + '・' + D.shell, 1220, y + 20, 12, '#6a4ab0', 'right');
     wrapText(D.desc, 758, y + (rh > 80 ? 50 : 44), 450, 20, 15, '#5a4a6a');
   });
-  txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～5 出兵、Q W E 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
+  txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～6 出兵、Q W E 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
   bigButton(W / 2 - 110, 638, 220, 50, '知道了', () => { showHelp = false; SFX.click(); }, '#ffe46b', 20);
 }
 // 開場時的樓層名稱
@@ -3544,6 +3710,7 @@ function drawLevels() {
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
   coinPill(388, 26);
+  drawTeamStrip(470, 636);
   const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
@@ -3554,7 +3721,7 @@ function drawLevels() {
 //  星幣、商店、存檔檔案
 // ============================================================
 let savePanel = null;            // 存檔視窗：{ msg, pending:{save,savedAt}, err }
-let shopFlash = {};
+let shopFlash = {}, shopTab = 'units';
 function drawCoin(x, y, r) {
   circ(x, y, r); fillStroke('#ffd84d', Math.max(2, r * 0.18));
   circ(x, y, r * 0.72); ctx.lineWidth = Math.max(1, r * 0.1); ctx.strokeStyle = '#e0a820'; ctx.stroke();
@@ -3565,6 +3732,20 @@ function coinPill(x, y, w = 150, h = 44) {
   drawCoin(x + 24, y + h / 2, 15);
   txt(String(save.coins), x + w - 18, y + h / 2 + 1, 20, OUT, 'right');
   txt('星幣', x + 46, y + h / 2 + 1, 13, '#8a6a9a', 'left');
+}
+// 選關畫面下方：目前的出戰隊伍（點一下去夥伴商店編隊）
+function drawTeamStrip(x, y) {
+  const w = 396, h = 56, hv = hovered(x, y, w, h);
+  rrect(x, y, w, h, 18); fillStroke(hv ? '#ffffff' : '#efe6ff', 3);
+  txt('出戰', x + 30, y + h / 2 + 1, 15, '#6a4ab0');
+  for (let i = 0; i < TEAM_MAX; i++) {
+    const type = save.team[i], cx = x + 80 + i * 48;
+    circ(cx, y + h / 2, 21); ctx.fillStyle = type ? '#ffe6f2' : 'rgba(90,70,130,.15)'; ctx.fill();
+    if (type) { ctx.save(); circ(cx, y + h / 2, 21); ctx.clip(); ctx.translate(cx, y + h / 2 + 19); ctx.scale(0.5, 0.5); drawUnitIcon(type, 0, 0, 1); ctx.restore(); }
+  }
+  txt('編隊 ▶', x + w - 12, y + h / 2 + 1, 14, '#d0508a', 'right');
+  hit(x, y, w, h, () => { SFX.click(); shopTab = 'units'; goShop(); });
+  buttons[buttons.length - 1].label = '編隊';
 }
 function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; }
 function shopIcon(id, x, y) {
@@ -3588,6 +3769,14 @@ function drawShop() {
   txt('咕咕的星星小舖', 60, 64, 42, '#ffe46b', 'left', 9);
   txt('過關拿到「新」星星就有星幣：簡單 10、普通 15、困難 20（每顆），每次過關再 +3。', 60, 108, 15, '#ffffff', 'left', 4);
   coinPill(1080, 36, 160, 48);
+  [['units', '夥伴'], ['perks', '強化與服裝']].forEach(([id, label], k) => {
+    const x = 640 + k * 196, y = 38, w = 184, h = 46, on = shopTab === id, hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
+    txt(label, x + w / 2, y + h / 2 + 1, 19, OUT);
+    hit(x, y, w, h, () => { shopTab = id; SFX.click(); });
+    buttons[buttons.length - 1].label = '分頁' + label;
+  });
+  if (shopTab === 'units') { drawShopUnits(); shopFooter(); return; }
   // 永久強化
   SHOP.forEach((it, i) => {
     const x = 60 + (i % 2) * 390, y = 140 + (i >> 1) * 182, w = 372, h = 166, n = save.shop[it.id] | 0, full = n >= it.max, cost = full ? 0 : it.cost[n];
@@ -3647,10 +3836,62 @@ function drawShop() {
     });
     buttons[buttons.length - 1].label = (owned ? '穿上' : '買') + o.name;
   });
+  shopFooter();
+}
+function shopFooter() {
   bigButton(40, 634, 170, 50, '回選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 18);
-  txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
+  if (shopTab !== 'units') txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
   roundBtn(1236, 680, 22, 'sound', toggleSound);
   for (const k in shopFlash) shopFlash[k] -= 1 / 60;
+}
+// 夥伴分頁：買新夥伴、決定出戰隊伍
+function drawShopUnits() {
+  ALL_UNITS.forEach((type, i) => {
+    const D = UNIT[type], col = i % 6, row = Math.floor(i / 6);
+    const x = 60 + col * 196 + (row ? 98 : 0), y = 136 + row * 228, w = 184, h = 216;
+    const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type);
+    const fl = shopFlash[type] > 0, hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 18); fillStroke(fl ? '#fffbe0' : inTeam ? '#fff2b0' : owned ? '#fff6e8' : '#e4dcef', inTeam ? 4.5 : 3);
+    if (hv) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
+    ctx.save(); rrect(x + 8, y + 8, w - 16, 72, 12); ctx.clip();
+    ctx.fillStyle = owned ? '#ffe6f2' : '#cfc6de'; ctx.fillRect(x, y, w, 100);
+    drawGlow(x + w / 2, y + 48, 46, '#ffffff', 0.6);
+    ctx.save(); ctx.translate(x + w / 2, y + 76); ctx.scale(1.0, 1.0); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+    ctx.restore();
+    if (inTeam) { circ(x + 22, y + 22, 13); fillStroke(OUT, 0); txt(String(slot + 1), x + 22, y + 22.5, 15, '#ffe46b'); }
+    txt(D.name, x + w / 2, y + 96, 18, OUT);
+    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, 12, '#3f9a45');
+    wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
+    // 底部按鈕
+    const bx = x + 12, by = y + h - 2, bw = w - 24;
+    let label, color, act;
+    if (!owned) {
+      const can = save.coins >= D.shop;
+      label = '買 ' + D.shop; color = can ? '#ffe46b' : '#ddd4e6';
+      act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
+    } else if (inTeam) { label = '上場中'; color = '#7be38a'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
+    else { label = '休息中'; color = '#fff6e8'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
+    rrect(bx, by - 30 + 4, bw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
+    rrect(bx, by - 30, bw, 34, 14); fillStroke(color, 3);
+    if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
+    else txt(label, bx + bw / 2, by - 12, 16, OUT);
+    hit(x, y, w, h + 6, act);
+    buttons[buttons.length - 1].label = (owned ? '隊伍' : '買') + D.name;
+  });
+  // 出戰隊伍
+  txt('出戰隊伍', 236, 618, 18, '#ffe46b', 'left', 4);
+  txt('最多 6 隻，順序就是鍵盤 1～6。點夥伴卡片：上場／休息', 236, 642, 13, '#c9b8e8', 'left');
+  for (let i = 0; i < TEAM_MAX; i++) {
+    const x = 640 + i * 98, y = 600, type = save.team[i];
+    rrect(x, y, 88, 84, 14); fillStroke(type ? '#fff6e8' : 'rgba(255,255,255,.12)', 3, type ? OUT : 'rgba(255,255,255,.35)');
+    circ(x + 14, y + 14, 10); ctx.fillStyle = OUT; ctx.fill(); txt(String(i + 1), x + 14, y + 14.5, 12, '#ffffff');
+    if (type) {
+      ctx.save(); rrect(x + 4, y + 4, 80, 76, 12); ctx.clip();
+      ctx.save(); ctx.translate(x + 44, y + 64); ctx.scale(0.78, 0.78); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+      ctx.restore();
+      txt(UNIT[type].name, x + 44, y + 76, 11, OUT);
+    } else txt('空位', x + 44, y + 44, 14, 'rgba(255,255,255,.5)');
+  }
 }
 // ---------- 存檔視窗 ----------
 let saveInput = null;
@@ -3811,8 +4052,8 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); if (!G.over && !showHelp) G.paused = !G.paused; return; }
   if (G.paused || G.over || showHelp) return;
   const n = parseInt(e.key, 10);
-  if (e.repeat && !(n >= 1 && n <= 5)) return;
-  if (n >= 1 && n <= 5) { if (!send(SEND[n - 1])) SFX.fizzle(); return; }
+  if (e.repeat && !(n >= 1 && n <= TEAM_MAX)) return;
+  if (n >= 1 && n <= TEAM_MAX) { const ty = TEAM()[n - 1]; if (!ty || !send(ty)) SFX.fizzle(); return; }
   const k = e.key.toLowerCase(), map = { q: 'frost', w: 'shield', e: 'heal' };
   if (map[k]) {
     if (aim === map[k]) aim = null;
@@ -4018,7 +4259,7 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
   setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
-  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
+  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
   get savePanel() { return savePanel; }, setSavePanel: p => { savePanel = p; },
 };
 loadLevel(0);

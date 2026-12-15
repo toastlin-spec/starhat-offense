@@ -167,7 +167,7 @@ function drawPortrait(who, x, y, r) {
 }
 // 卡片、說明用的夥伴小圖（原點在腳底，面向右）
 function drawUnitIcon(type, x, y, s = 1) {
-  const e = { age: T, id: SEND.indexOf(type) * 3, walk: T * 60, moving: true, swing: 0 };
+  const e = { age: T, id: ALL_UNITS.indexOf(type) * 3, walk: T * 60, moving: true, swing: 0 };
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (type === 'giant') drawGingerbread(0, 0, 0.36, 0, 1);
   else {
@@ -176,6 +176,12 @@ function drawUnitIcon(type, x, y, s = 1) {
     else if (type === 'slime') drawSlime(e, 0.85);
     else if (type === 'crab') { ctx.scale(0.75, 0.75); drawCrab(e); }
     else if (type === 'balloon') { ctx.scale(0.5, 0.5); drawBalloon(e); }
+    else if (type === 'wolf') { ctx.scale(0.56, 0.56); drawWolf(e); }
+    else if (type === 'shield') { ctx.scale(0.56, 0.56); feet(Math.sin(T * 8)); drawShieldman(e); }
+    else if (type === 'bats') { for (const [dx, dy, k] of [[-14, -4, 0.42], [12, -12, 0.42], [0, 4, 0.5]]) { ctx.save(); ctx.translate(dx, dy); ctx.scale(k, k); drawBat(Object.assign({}, e, { id: e.id + dx })); ctx.restore(); } }
+    else if (type === 'ghost') { ctx.scale(0.66, 0.66); drawGhost(e); }
+    else if (type === 'fairy') drawFairy(0, -24, 1.9, T);
+    else if (type === 'ram') { ctx.scale(0.4, 0.4); ctx.translate(20, 0); drawRam(e); }
   }
   ctx.restore();
 }
@@ -248,7 +254,7 @@ function drawHUD() {
 //  下方：出兵卡與魔法按鈕
 // ============================================================
 const SPELL_BTNS = [{ id: 'frost', x: 722 }, { id: 'shield', x: 814 }, { id: 'heal', x: 906 }, { id: 'ult', x: 1004 }];
-function cardAt(i) { return { x: 10 + i * 130, y: BAR_Y + 8, w: 122, h: 104 }; }
+function cardAt(i) { const n = TEAM().length, step = Math.min(130, 666 / Math.max(5, n)); return { x: 10 + i * step, y: BAR_Y + 8, w: step - 8, h: 104 }; }
 function drawCard(type, i) {
   const D = UNIT[type], c = cardAt(i), { x, w, h } = c, fl = cardFlash[type] || 0, y = c.y + (fl > 0 ? 3 : 0);
   const locked = G.min < D.unlock, afford = G.gold >= D.cost, hv = hovered(c.x, c.y, w, h);
@@ -308,7 +314,7 @@ function drawSpellBtn(b) {
 function drawBar() {
   ctx.fillStyle = 'rgba(30,22,58,.97)'; ctx.fillRect(0, BAR_Y, W, H - BAR_Y);
   ctx.fillStyle = 'rgba(255,228,107,.55)'; ctx.fillRect(0, BAR_Y, W, 3);
-  SEND.forEach((type, i) => drawCard(type, i));
+  TEAM().forEach((type, i) => drawCard(type, i));
   for (const b of SPELL_BTNS) drawSpellBtn(b);
   const hx = 1080;
   if (G.owl) { drawOwlPanel(); return; }
@@ -366,12 +372,12 @@ function drawOwlPanel() {
 function drawTooltip() {
   if (lastTouch || !pointer.in || pointer.y < BAR_Y) return;
   let title = '', sub = '', body = '', foot = '', x = 0;
-  SEND.forEach((type, i) => {
+  TEAM().forEach((type, i) => {
     const c = cardAt(i);
     if (hovered(c.x, c.y, c.w, c.h)) {
       const D = UNIT[type];
       title = D.name; sub = D.from; body = udesc(type); x = c.x;
-      foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${D.hp}・打到核心 -${D.breach}`;
+      foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${D.hp}${D.group ? ' ×' + D.group : ''}・打到核心 -${D.breach}`;
     }
   });
   for (const b of SPELL_BTNS) {
@@ -632,19 +638,19 @@ function drawHelp() {
     : '派夥伴沿著石板路衝進鐘塔，在午夜 12:00 前把核心打壞。派得越多，糖晶收入越高；但被打倒的夥伴會變成夢魘的金幣。', W / 2, 88, 15, '#6a5a7a');
   txt('我方夥伴', 64, 122, 20, '#e8484f', 'left');
   txt('這一' + lvWord(LV_IDX) + '的' + (CH.n === 10 ? '渡鴉的塔' : '發條塔') + '（點戰場上的塔，也能看它的弱點）', 656, 122, 20, '#6a4ab0', 'left');
-  const owl = !!LV.owl, uh = owl ? 76 : 92;
-  SEND.forEach((type, i) => {
+  const owl = !!LV.owl, team = TEAM(), uh = Math.min(owl ? 76 : 92, Math.floor((owl ? 380 : 460) / team.length)), small = uh < 72;
+  team.forEach((type, i) => {
     const D = UNIT[type], y = 140 + i * uh;
     rrect(54, y, 570, uh - 8, 14); ctx.fillStyle = '#ffeef6'; ctx.fill();
-    ctx.save(); ctx.translate(108, y + uh - 16); ctx.scale(owl ? 0.85 : 1, owl ? 0.85 : 1); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+    ctx.save(); ctx.translate(108, y + uh - 16); const ks = small ? 0.72 : owl ? 0.85 : 1; ctx.scale(ks, ks); drawUnitIcon(type, 0, 0, 1); ctx.restore();
     txt(D.name, 168, y + 22, 18, OUT, 'left');
     ctx.font = `900 18px ${FONT}`;
     txt(D.from, 178 + ctx.measureText(D.name).width, y + 23, 12, '#8a6a9a', 'left');
     txt(`${D.cost} 糖晶・收入 +${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)} 解鎖` : ''), 612, y + 22, 12, '#3f9a45', 'right');
-    wrapText(udesc(type), 168, y + (owl ? 46 : 50), 440, 20, 15, '#5a4a6a');
+    wrapText(udesc(type), 168, y + (small ? 42 : owl ? 46 : 50), 440, small ? 16 : 20, small ? 13 : 15, '#5a4a6a');
   });
   if (owl) {
-    const y = 140 + 5 * uh;
+    const y = 140 + team.length * uh;
     rrect(54, y, 570, 600 - y, 14); ctx.fillStyle = '#fff3d6'; ctx.fill();
     drawOwl(108, y + 66, T, 0, 1.1);
     txt('咕咕偵察（G）', 168, y + 22, 18, OUT, 'left');
@@ -660,7 +666,7 @@ function drawHelp() {
     txt(D.hits + '・' + D.shell, 1220, y + 20, 12, '#6a4ab0', 'right');
     wrapText(D.desc, 758, y + (rh > 80 ? 50 : 44), 450, 20, 15, '#5a4a6a');
   });
-  txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～5 出兵、Q W E 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
+  txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～6 出兵、Q W E 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
   bigButton(W / 2 - 110, 638, 220, 50, '知道了', () => { showHelp = false; SFX.click(); }, '#ffe46b', 20);
 }
 // 開場時的樓層名稱
@@ -834,6 +840,7 @@ function drawLevels() {
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
   coinPill(388, 26);
+  drawTeamStrip(470, 636);
   const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
@@ -844,7 +851,7 @@ function drawLevels() {
 //  星幣、商店、存檔檔案
 // ============================================================
 let savePanel = null;            // 存檔視窗：{ msg, pending:{save,savedAt}, err }
-let shopFlash = {};
+let shopFlash = {}, shopTab = 'units';
 function drawCoin(x, y, r) {
   circ(x, y, r); fillStroke('#ffd84d', Math.max(2, r * 0.18));
   circ(x, y, r * 0.72); ctx.lineWidth = Math.max(1, r * 0.1); ctx.strokeStyle = '#e0a820'; ctx.stroke();
@@ -855,6 +862,20 @@ function coinPill(x, y, w = 150, h = 44) {
   drawCoin(x + 24, y + h / 2, 15);
   txt(String(save.coins), x + w - 18, y + h / 2 + 1, 20, OUT, 'right');
   txt('星幣', x + 46, y + h / 2 + 1, 13, '#8a6a9a', 'left');
+}
+// 選關畫面下方：目前的出戰隊伍（點一下去夥伴商店編隊）
+function drawTeamStrip(x, y) {
+  const w = 396, h = 56, hv = hovered(x, y, w, h);
+  rrect(x, y, w, h, 18); fillStroke(hv ? '#ffffff' : '#efe6ff', 3);
+  txt('出戰', x + 30, y + h / 2 + 1, 15, '#6a4ab0');
+  for (let i = 0; i < TEAM_MAX; i++) {
+    const type = save.team[i], cx = x + 80 + i * 48;
+    circ(cx, y + h / 2, 21); ctx.fillStyle = type ? '#ffe6f2' : 'rgba(90,70,130,.15)'; ctx.fill();
+    if (type) { ctx.save(); circ(cx, y + h / 2, 21); ctx.clip(); ctx.translate(cx, y + h / 2 + 19); ctx.scale(0.5, 0.5); drawUnitIcon(type, 0, 0, 1); ctx.restore(); }
+  }
+  txt('編隊 ▶', x + w - 12, y + h / 2 + 1, 14, '#d0508a', 'right');
+  hit(x, y, w, h, () => { SFX.click(); shopTab = 'units'; goShop(); });
+  buttons[buttons.length - 1].label = '編隊';
 }
 function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; }
 function shopIcon(id, x, y) {
@@ -878,6 +899,14 @@ function drawShop() {
   txt('咕咕的星星小舖', 60, 64, 42, '#ffe46b', 'left', 9);
   txt('過關拿到「新」星星就有星幣：簡單 10、普通 15、困難 20（每顆），每次過關再 +3。', 60, 108, 15, '#ffffff', 'left', 4);
   coinPill(1080, 36, 160, 48);
+  [['units', '夥伴'], ['perks', '強化與服裝']].forEach(([id, label], k) => {
+    const x = 640 + k * 196, y = 38, w = 184, h = 46, on = shopTab === id, hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
+    txt(label, x + w / 2, y + h / 2 + 1, 19, OUT);
+    hit(x, y, w, h, () => { shopTab = id; SFX.click(); });
+    buttons[buttons.length - 1].label = '分頁' + label;
+  });
+  if (shopTab === 'units') { drawShopUnits(); shopFooter(); return; }
   // 永久強化
   SHOP.forEach((it, i) => {
     const x = 60 + (i % 2) * 390, y = 140 + (i >> 1) * 182, w = 372, h = 166, n = save.shop[it.id] | 0, full = n >= it.max, cost = full ? 0 : it.cost[n];
@@ -937,10 +966,62 @@ function drawShop() {
     });
     buttons[buttons.length - 1].label = (owned ? '穿上' : '買') + o.name;
   });
+  shopFooter();
+}
+function shopFooter() {
   bigButton(40, 634, 170, 50, '回選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 18);
-  txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
+  if (shopTab !== 'units') txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
   roundBtn(1236, 680, 22, 'sound', toggleSound);
   for (const k in shopFlash) shopFlash[k] -= 1 / 60;
+}
+// 夥伴分頁：買新夥伴、決定出戰隊伍
+function drawShopUnits() {
+  ALL_UNITS.forEach((type, i) => {
+    const D = UNIT[type], col = i % 6, row = Math.floor(i / 6);
+    const x = 60 + col * 196 + (row ? 98 : 0), y = 136 + row * 228, w = 184, h = 216;
+    const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type);
+    const fl = shopFlash[type] > 0, hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 18); fillStroke(fl ? '#fffbe0' : inTeam ? '#fff2b0' : owned ? '#fff6e8' : '#e4dcef', inTeam ? 4.5 : 3);
+    if (hv) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
+    ctx.save(); rrect(x + 8, y + 8, w - 16, 72, 12); ctx.clip();
+    ctx.fillStyle = owned ? '#ffe6f2' : '#cfc6de'; ctx.fillRect(x, y, w, 100);
+    drawGlow(x + w / 2, y + 48, 46, '#ffffff', 0.6);
+    ctx.save(); ctx.translate(x + w / 2, y + 76); ctx.scale(1.0, 1.0); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+    ctx.restore();
+    if (inTeam) { circ(x + 22, y + 22, 13); fillStroke(OUT, 0); txt(String(slot + 1), x + 22, y + 22.5, 15, '#ffe46b'); }
+    txt(D.name, x + w / 2, y + 96, 18, OUT);
+    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, 12, '#3f9a45');
+    wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
+    // 底部按鈕
+    const bx = x + 12, by = y + h - 2, bw = w - 24;
+    let label, color, act;
+    if (!owned) {
+      const can = save.coins >= D.shop;
+      label = '買 ' + D.shop; color = can ? '#ffe46b' : '#ddd4e6';
+      act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
+    } else if (inTeam) { label = '上場中'; color = '#7be38a'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
+    else { label = '休息中'; color = '#fff6e8'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
+    rrect(bx, by - 30 + 4, bw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
+    rrect(bx, by - 30, bw, 34, 14); fillStroke(color, 3);
+    if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
+    else txt(label, bx + bw / 2, by - 12, 16, OUT);
+    hit(x, y, w, h + 6, act);
+    buttons[buttons.length - 1].label = (owned ? '隊伍' : '買') + D.name;
+  });
+  // 出戰隊伍
+  txt('出戰隊伍', 236, 618, 18, '#ffe46b', 'left', 4);
+  txt('最多 6 隻，順序就是鍵盤 1～6。點夥伴卡片：上場／休息', 236, 642, 13, '#c9b8e8', 'left');
+  for (let i = 0; i < TEAM_MAX; i++) {
+    const x = 640 + i * 98, y = 600, type = save.team[i];
+    rrect(x, y, 88, 84, 14); fillStroke(type ? '#fff6e8' : 'rgba(255,255,255,.12)', 3, type ? OUT : 'rgba(255,255,255,.35)');
+    circ(x + 14, y + 14, 10); ctx.fillStyle = OUT; ctx.fill(); txt(String(i + 1), x + 14, y + 14.5, 12, '#ffffff');
+    if (type) {
+      ctx.save(); rrect(x + 4, y + 4, 80, 76, 12); ctx.clip();
+      ctx.save(); ctx.translate(x + 44, y + 64); ctx.scale(0.78, 0.78); drawUnitIcon(type, 0, 0, 1); ctx.restore();
+      ctx.restore();
+      txt(UNIT[type].name, x + 44, y + 76, 11, OUT);
+    } else txt('空位', x + 44, y + 44, 14, 'rgba(255,255,255,.5)');
+  }
 }
 // ---------- 存檔視窗 ----------
 let saveInput = null;
@@ -1101,8 +1182,8 @@ window.addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); if (!G.over && !showHelp) G.paused = !G.paused; return; }
   if (G.paused || G.over || showHelp) return;
   const n = parseInt(e.key, 10);
-  if (e.repeat && !(n >= 1 && n <= 5)) return;
-  if (n >= 1 && n <= 5) { if (!send(SEND[n - 1])) SFX.fizzle(); return; }
+  if (e.repeat && !(n >= 1 && n <= TEAM_MAX)) return;
+  if (n >= 1 && n <= TEAM_MAX) { const ty = TEAM()[n - 1]; if (!ty || !send(ty)) SFX.fizzle(); return; }
   const k = e.key.toLowerCase(), map = { q: 'frost', w: 'shield', e: 'heal' };
   if (map[k]) {
     if (aim === map[k]) aim = null;
@@ -1308,7 +1389,7 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
   setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
-  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
+  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
   get savePanel() { return savePanel; }, setSavePanel: p => { savePanel = p; },
 };
 loadLevel(0);

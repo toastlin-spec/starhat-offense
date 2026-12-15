@@ -15,9 +15,26 @@ const UNIT = {
              desc: '血超厚，經過塔旁邊時會一拳把塔打到停擺。' },
   balloon: { name: '熱氣球',     from: '鉤鉤船長借的', cost: 160, hp: 600, speed: 40, eco: 1,   breach: 10, gap: 0.6, unlock: 90, r: 22, h: 60, air: true, big: true, drop: 3,
              desc: () => `飛在天上，只有${tname('bolt')}打得到；被打下來會掉出 3 個強盜。` },
+  // ---- 在星星小舖買得到的夥伴（原作的敵人，改過自新來幫忙）----
+  wolf:    { name: '狼騎兵',     from: '巴頓的斥候',   cost: 40,  hp: 150, speed: 100, eco: 1.3, breach: 2, gap: 0.14, unlock: 10, r: 16, h: 40, swift: true, shop: 40,
+             desc: () => `跑得超快，${tname('sand')}的減速對牠只剩一半。`, th: { swarm: 1.2 } },
+  shield:  { name: '盾牌兵',     from: '城門的守衛',   cost: 60,  hp: 360, speed: 42, eco: 1.8, breach: 2,  gap: 0.2, unlock: 20, r: 17, h: 46, guard: true, shop: 60,
+             desc: '舉著大盾牌：身邊的夥伴受到的傷害少 30%。', th: { armor: 0.7, swarm: 0.5 } },
+  fairy:   { name: '治療小精靈', from: '森林的朋友',   cost: 70,  hp: 150, speed: 46, eco: 1.5, breach: 1,  gap: 0.2, unlock: 40, r: 12, h: 26, air: true, heal: 14, shop: 80,
+             desc: () => `飛在天上，幫身邊的夥伴每秒回 14 點血；只有${tname('bolt')}打得到。`, th: { air: 0.6 } },
+  bats:    { name: '蝙蝠群',     from: '火山洞窟來的', cost: 60,  hp: 70,  speed: 82, eco: 1.6, breach: 1,  gap: 0.3, unlock: 45, r: 12, h: 26, air: true, group: 3, kid: 'bat', shop: 80,
+             desc: () => `一次派出 3 隻會飛的蝙蝠，只有${tname('bolt')}打得到。`, th: { air: 1 } },
+  ghost:   { name: '糖晶幽靈',   from: '聖殿的幽靈',   cost: 75,  hp: 230, speed: 52, eco: 2,   breach: 3,  gap: 0.24, unlock: 50, r: 15, h: 40, phase: true, shop: 100,
+             desc: '每 4.5 秒會變透明 1.8 秒，這時候塔打不到它。', th: { swarm: 1.2 } },
+  ram:     { name: '攻城槌',     from: '強盜團的寶貝', cost: 120, hp: 1000, speed: 28, eco: 2.2, breach: 16, gap: 0.5, unlock: 75, r: 26, h: 40, armor: true, big: true, shop: 120,
+             desc: () => `硬殼又耐打，撞到核心一次 -16！${tname('gear')}和${tname('pendulum')}只打得出一半傷害。`, th: { armor: 1, big: 0.6 } },
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
+  bat:     { name: '蝙蝠', hp: 70, speed: 82, breach: 1, r: 12, h: 26, air: true, child: true },
 };
-const SEND = ['bandit', 'slime', 'crab', 'giant', 'balloon'];
+const BASE_UNITS = ['bandit', 'slime', 'crab', 'giant', 'balloon'];
+const ALL_UNITS = [...BASE_UNITS, 'wolf', 'shield', 'fairy', 'bats', 'ghost', 'ram'], TEAM_MAX = 6;
+// 出戰隊伍（最多 6 隻，依序對應鍵盤 1～6）
+function TEAM() { return save.team; }
 function udesc(type) { const d = UNIT[type].desc; return typeof d === 'function' ? d() : d; }
 // 平衡參數集中在這裡（模擬測試時可以直接改）
 const BAL = {
@@ -286,7 +303,7 @@ const WIZ_BASE = Object.assign({}, WIZ_PAL);
 const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
-           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true };
+           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice() };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -306,6 +323,11 @@ function normalizeSave(s) {
   for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
   if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id) && !d.outfits.includes(id)) d.outfits.push(id);
   if (!d.outfits.includes(d.outfit)) d.outfit = 'star';
+  d.units = BASE_UNITS.slice();
+  if (Array.isArray(s.units)) for (const id of s.units) if (ALL_UNITS.includes(id) && !d.units.includes(id)) d.units.push(id);
+  d.team = [];
+  if (Array.isArray(s.team)) for (const id of s.team) if (d.units.includes(id) && !d.team.includes(id) && d.team.length < TEAM_MAX) d.team.push(id);
+  if (!d.team.length) d.team = BASE_UNITS.slice();
   if (!DIFF[d.diff]) d.diff = 'normal';
   d.coins = Math.max(0, Math.floor(+d.coins || 0));
   if (!d.coinsInit) { d.coins += starCoinsOf(d.best); d.coinsInit = true; }   // 商店出現以前拿到的星星，補發星幣
@@ -342,6 +364,23 @@ function buyShop(id) {
   const it = SHOP.find(i => i.id === id), n = save.shop[id] | 0;
   if (!it || n >= it.max || save.coins < it.cost[n]) return false;
   save.coins -= it.cost[n]; save.shop[id] = n + 1; writeSave();
+  return true;
+}
+function buyUnit(id) {
+  const D = UNIT[id];
+  if (!D || !D.shop || save.units.includes(id) || save.coins < D.shop) return false;
+  save.coins -= D.shop; save.units.push(id);
+  if (save.team.length < TEAM_MAX) save.team.push(id);              // 有空位就直接上場
+  writeSave();
+  return true;
+}
+// 點一下：在隊伍裡就休息，不在就上場（隊伍至少留 1 隻）
+function toggleTeam(id) {
+  if (!save.units.includes(id)) return false;
+  const i = save.team.indexOf(id);
+  if (i >= 0) { if (save.team.length <= 1) return false; save.team.splice(i, 1); }
+  else { if (save.team.length >= TEAM_MAX) return false; save.team.push(id); }
+  writeSave();
   return true;
 }
 function applyOutfit() { const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal); }
@@ -408,7 +447,7 @@ function makeUnit(type, d, route = 0) {
   const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1) * (1 + BAL.pHp * perk('hp')));
   const lane = (Math.random() - 0.5) * (D.big ? 10 : 26);   // 在路面上左右散開，一群才不會疊成一根柱子
   const u = { id: G.uid++, type, d, route, lane, x: p.x - p.dy * lane, y: p.y + p.dx * lane * 0.7, hp, max: hp, age: 0, walk: 0, face: 1, swing: 0, hit: 0,
-              shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false };
+              shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false, phaseT: 1 + Math.random() * 2, phased: false };
   G.units.push(u);
   return u;
 }
@@ -434,6 +473,7 @@ function send(type) {
   else if (type === 'crab') th.armor += 1;
   else if (type === 'giant') th.big += 1;
   else if (type === 'balloon') { th.air += 1; th.big += 0.4; }
+  else if (D.th) for (const k in D.th) th[k] += D.th[k];
   cardFlash[type] = 0.25;
   SFX.send();
   return true;
@@ -501,8 +541,9 @@ function jamTower(t, dur, kind) {
 
 // ---------- 傷害 ----------
 function hurt(u, dmg, pierce) {
-  if (u.dead) return;
+  if (u.dead || u.phased) return;                      // 透明的幽靈：打不到
   const D = UNIT[u.type];
+  if (G.guards && u.type !== 'shield') for (const s of G.guards) if (dist2(s, u) <= 75 * 75) { dmg *= 0.7; break; }   // 盾牌兵擋在旁邊
   if (D.armor && !pierce) {
     dmg *= 0.5;
     if (Math.random() < 0.18) addText(u.x + 10, u.y - 44, '鏘！', '#ffe0b0', 13);
@@ -571,8 +612,9 @@ function update(dt) {
   g.cast = Math.max(0, g.cast - dt);
   g.spawnT -= dt;
   if (g.queue.length && g.spawnT <= 0) {
-    const type = g.queue.shift();
-    makeUnit(type, 0, g.route);
+    const type = g.queue.shift(), QD = UNIT[type];
+    if (QD.group) for (let k = 0; k < QD.group; k++) { const b = makeUnit(QD.kid, k * 10, g.route); b.lane = (k - 1) * 16; }
+    else makeUnit(type, 0, g.route);
     g.ai.routeUse[g.route] += UNIT[type].cost / 30;
     g.spawnT = UNIT[type].gap * BAL.spawnIv;
     ring(PORTAL.x, PORTAL.y, 34, '#ff9fd8', 0.35, 0.3);
@@ -598,6 +640,8 @@ function update(dt) {
 }
 function updateUnits(dt) {
   const g = G;
+  g.guards = g.units.filter(u => u.type === 'shield' && !u.dead);
+  if (!g.guards.length) g.guards = null;
   for (const u of g.units) {
     if (u.dead) continue;
     const D = UNIT[u.type];
@@ -609,7 +653,18 @@ function updateUnits(dt) {
       const st = tstat(t);
       if (dist2(t, u) <= st.range * st.range) slow = Math.max(slow, st.slow);
     }
-    u.slow = slow;
+    u.slow = D.swift ? slow * 0.5 : slow;
+    slow = u.slow;
+    if (D.phase) {                                          // 幽靈：每 4.5 秒透明 1.8 秒
+      u.phaseT -= dt;
+      if (u.phaseT <= 0) { u.phased = !u.phased; u.phaseT = u.phased ? 1.8 : 2.7; }
+    }
+    if (D.heal) {                                           // 治療小精靈
+      let healed = false;
+      for (const o of g.units) if (!o.dead && o !== u && o.hp < o.max && dist2(o, u) <= 90 * 90) { o.hp = Math.min(o.max, o.hp + D.heal * dt); healed = true; }
+      u.healing = healed;
+      if (healed && Math.random() < dt * 4) burst(u.x + (Math.random() - 0.5) * 60, u.y - 20 - Math.random() * 30, 1, '#9ff0c8', 40, 3, 'star');
+    }
     if (u.back > 0) {
       const s = Math.min(u.back, 240 * dt);
       u.d = Math.max(0, u.d - s); u.back -= s;
@@ -647,7 +702,7 @@ function pickTarget(t, st) {
   const canAir = !!TOWER[t.type].air, r2 = st.range * st.range;
   let best = null, bestD = -1, pri = -1;
   for (const u of G.units) {
-    if (u.dead) continue;
+    if (u.dead || u.phased) continue;
     const D = UNIT[u.type];
     if (D.air && !canAir) continue;
     if (dist2(t, u) > r2) continue;
@@ -682,7 +737,7 @@ function updateTowers(dt) {
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'rewinder') {
       const r2 = st.range * st.range;
-      const hits = G.units.filter(u => !u.dead && u.back <= 0 && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
+      const hits = G.units.filter(u => !u.dead && !u.phased && u.back <= 0 && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
       if (hits.length) {
         for (const u of hits) { u.back = st.push; burst(u.x, u.y - 20, 3, '#c9a0ff', 70, 3); }
         t.swing = 0.6; t.cd = st.rate;
@@ -693,7 +748,7 @@ function updateTowers(dt) {
     }
     if (t.type === 'pendulum') {
       const r2 = st.range * st.range;
-      const hits = G.units.filter(u => !u.dead && !UNIT[u.type].air && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
+      const hits = G.units.filter(u => !u.dead && !u.phased && !UNIT[u.type].air && dist2(t, u) <= r2).sort((a, b) => b.d - a.d).slice(0, st.hit);
       if (hits.length) {
         for (const u of hits) hurt(u, st.dmg * amb, false);
         if (t.hidden) G.ambushed = 1;
@@ -732,7 +787,7 @@ function updateShots(dt) {
         s.done = true;
         const r2 = s.r * s.r;
         const c = { x: s.x1, y: s.y1 };
-        const hits = G.units.filter(u => !u.dead && !UNIT[u.type].air && dist2(u, c) <= r2).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
+        const hits = G.units.filter(u => !u.dead && !u.phased && !UNIT[u.type].air && dist2(u, c) <= r2).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
         for (const u of hits) hurt(u, s.dmg, true);
         burst(s.x1, s.y1 - 10, 16, '#ffb03d', 170, 5);
         ring(s.x1, s.y1, s.r, '#ffb03d', 0.35, 0.3);
@@ -860,7 +915,7 @@ function aiNeeds() {
   let airOn = 0, bigOn = 0, armorOn = 0, swarmOn = 0;
   for (const u of G.units) {
     const D = UNIT[u.type];
-    if (D.air) airOn++; else if (u.type === 'giant') bigOn++; else if (D.armor) armorOn++; else swarmOn++;
+    if (D.air) airOn++; else if (D.big) { bigOn++; if (D.armor) armorOn++; } else if (D.armor) armorOn++; else swarmOn++;
   }
   const air = th.air + airOn * 0.8, big = th.big + bigOn * 0.6, armor = th.armor + armorOn * 0.3, swarm = th.swarm + swarmOn * 0.2;
   const need = {
@@ -1103,11 +1158,17 @@ function tipsUpdate() {
   if (g.owl && g.owl.lv === 1 && g.min >= 25 && g.gold >= owlUpCost()) tip('owlup', 'owl', '糖晶夠了的話，按「升級」讓我變強！二級會把照到的塔嚇得停擺一下咕。');
   if (g.towers.some(t => t.type === 'winder' && t.build <= 0)) tip('winder', 'moen', '上鍊塔旁邊的塔會變快。冰霜新星要連上鍊塔一起凍住。');
   if (g.t > 14 && g.stats.sent < 4) tip('eco', 'owl', '上面的「+收入／6秒」越高，之後錢來得越快。多派幾隻咕！');
-  if (g.min >= 30) tip('crab', 'owl', '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！');
   if (g.stats.lost >= 14) tip('bounty', 'owl', '被打倒的夥伴會變成夢魘的金幣！點一下塔，看清楚它打得到什麼咕。');
   if (g.mp >= 98 && g.t > 30) tip('mp', 'vivi', '魔力滿了！選冰霜新星，再點塔最多的地方，把它們凍起來！');
-  if (g.min >= 60) tip('giant', 'owl', '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！');
-  if (g.min >= 90) tip('balloon', 'owl', '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！');
+  for (const type of TEAM()) {                          // 出戰隊伍裡的夥伴解鎖了
+    const D = UNIT[type];
+    if (!D.unlock || g.min < D.unlock) continue;
+    const line = type === 'crab' ? '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！'
+      : type === 'giant' ? '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！'
+      : type === 'balloon' ? '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！'
+      : D.name + '解鎖！' + udesc(type).replace(/。$/, '') + '咕！';
+    tip(type, 'owl', line);
+  }
   if (g.min >= 150) tip('late', 'owl', '只剩 30 分鐘了咕！把糖晶全部派出去！');
   if (g.stats.breach > 0) tip('breach', 'vivi', CH.n === 10 ? '打中霧燈了！大家繼續加油！' : '打中鐘塔了！大家繼續加油！');
 }

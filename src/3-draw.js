@@ -891,8 +891,15 @@ function drawUnit(u) {
     else if (u.type === 'mini') drawSlime(u, 0.4);
     else if (u.type === 'crab') { ctx.scale(0.6, 0.6); drawCrab(u); }
     else if (u.type === 'balloon') { ctx.scale(0.66, 0.66); drawBalloon(u); }
+    else if (u.type === 'wolf') { ctx.scale(0.5, 0.5); drawWolf(u); }
+    else if (u.type === 'shield') { ctx.scale(0.5, 0.5); feet(Math.sin(u.walk * 0.24)); drawShieldman(u); }
+    else if (u.type === 'bat') { ctx.scale(0.55, 0.55); drawBat(u); }
+    else if (u.type === 'ghost') { ctx.scale(0.56, 0.56); drawGhost(u); }
+    else if (u.type === 'fairy') drawFairy(0, -14, 1.5, u.age);
+    else if (u.type === 'ram') { ctx.scale(0.42, 0.42); ctx.translate(18, 0); drawRam(u); }
   }
   ctx.restore();
+  if (u.type === 'fairy' && u.healing) { circ(u.x, u.y, 90); ctx.fillStyle = 'rgba(159,240,200,.07)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(159,240,200,.35)'; ctx.stroke(); }
   const cy = u.y - fly - D.h * 0.5;
   if (u.hit > 0) drawGlow(u.x, cy, D.h * 0.7, '#ffffff', u.hit * 6);
   if (u.shield > 0) {
