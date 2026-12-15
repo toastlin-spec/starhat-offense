@@ -28,6 +28,7 @@ const BAL = {
   aiBase: 15,      // 夢魘每 6 秒的收入：(aiBase + aiGrow × 第幾次) × 難度
   aiGrow: 0.6,
   aiGold: 100,     // 夢魘開場金幣
+  pHp: 0.04, pGold: 15, pMana: 0.06, pOwlCd: 0.5, pOwlUp: 0.15,   // 商店強化每一級的效果
   ambush: 1.3, scoutThreat: 0.4,     // 霧裡沒被照到的塔：傷害倍率（偷襲）
 };
 
@@ -263,30 +264,110 @@ function litAt(p, pad = 0) { const L = G && G.owl && G.owl.light; return !!L && 
 const FLY = 46;                   // 空中單位的飛行高度
 
 // ============================================================
-//  存檔（只存最佳成績與聲音設定）
+//  存檔（成績、星幣、商店、服裝與聲音設定）
 // ============================================================
+// ---------- 星幣商店：過關拿到新星星就得到星幣，可以買永久強化和維維的服裝 ----------
+const SHOP = [
+  { id: 'hp',   name: '夥伴體力', max: 3, cost: [60, 120, 200], desc: n => `所有夥伴的血量 +${Math.round(n * BAL.pHp * 100)}%` },
+  { id: 'gold', name: '起始糖晶', max: 3, cost: [50, 100, 160], desc: n => `每場開場多 ${n * BAL.pGold} 糖晶` },
+  { id: 'mana', name: '魔力充能', max: 3, cost: [60, 120, 200], desc: n => `魔力回復速度 +${Math.round(n * BAL.pMana * 100)}%` },
+  { id: 'owl',  name: '咕咕的點心', max: 2, cost: [80, 160], desc: n => `偵察 −${n * BAL.pOwlCd} 秒、升級 −${Math.round(n * BAL.pOwlUp * 100)}%` },
+];
+const OUTFITS = [
+  { id: 'star',  name: '星帽法袍', cost: 0,   desc: '見習法師的制服。', pal: {} },
+  { id: 'berry', name: '草莓帽',   cost: 80,  desc: '粉紅色的甜甜帽子。', pal: { hat: '#ff7fb0', brim: '#e8609a', robe: '#ff9fc8', trim: '#fff6e8', orb: '#ff4f7a' } },
+  { id: 'night', name: '星夜斗篷', cost: 120, desc: '夢之彼岸的夜空顏色。', pal: { hat: '#2b3f8f', brim: '#1f2f70', robe: '#3a4fa8', trim: '#bfe8ff', orb: '#9fd8ff' } },
+  { id: 'gold',  name: '黃金星帽', cost: 200, desc: '師父年輕時戴的帽子！', pal: { hat: '#ffd84d', brim: '#e8b830', robe: '#fff2b0', trim: '#ff9f3d', orb: '#ffe46b', staff: '#ffe9a0' } },
+];
+const STAR_COIN = { easy: 10, normal: 15, hard: 20 }, REPLAY_COIN = 3;   // 每顆「新」星星換的星幣；每次過關另外 +3
+const WIZ_BASE = Object.assign({}, WIZ_PAL);
+
 // best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
-const SAVE_KEY = 'starhat_offense_v2';
-let save = { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal' };
+const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
+function defaultSave() {
+  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, diff: 'normal',
+           coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true };
+}
+function starCoinsOf(best) {
+  let c = 0;
+  for (const id in best) for (const d in best[id]) if (STAR_COIN[d]) c += Math.max(0, Math.min(3, best[id][d] | 0)) * STAR_COIN[d];
+  return c;
+}
+// 把任何來源（瀏覽器、存檔檔案）的存檔整理成正確的格式
+function normalizeSave(s) {
+  const d = defaultSave();
+  if (!s || typeof s !== 'object') return d;
+  Object.assign(d, s, { best: {}, seen: Object.assign({}, s.seen), shop: {}, outfits: ['star'] });
+  for (const L of LEVELS) if (s.best && s.best[L.id] && typeof s.best[L.id] === 'object') {
+    const b = {};
+    for (const k in DIFF) if (s.best[L.id][k]) b[k] = Math.max(0, Math.min(3, s.best[L.id][k] | 0));
+    d.best[L.id] = b;
+  }
+  for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
+  if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id) && !d.outfits.includes(id)) d.outfits.push(id);
+  if (!d.outfits.includes(d.outfit)) d.outfit = 'star';
+  if (!DIFF[d.diff]) d.diff = 'normal';
+  d.coins = Math.max(0, Math.floor(+d.coins || 0));
+  if (!d.coinsInit) { d.coins += starCoinsOf(d.best); d.coinsInit = true; }   // 商店出現以前拿到的星星，補發星幣
+  d.useShop = d.useShop !== false;
+  if (Object.values(d.best['9-5'] || {}).some(v => v > 0)) d.unlocked = Math.max(d.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
+  d.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
+  d.sel = Math.max(0, Math.min(d.unlocked - 1, d.sel | 0));
+  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10']) d[k] = !!d[k];
+  return d;
+}
+let save = defaultSave();
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-  if (s && typeof s === 'object') save = Object.assign(save, s, { best: Object.assign({}, s.best), seen: Object.assign({}, s.seen) });
+  if (s && typeof s === 'object') save = normalizeSave(s);
   else {                                                   // 從第一版原型的存檔接過來
     const o = JSON.parse(localStorage.getItem('starhat_offense_proto_v1'));
+    const t = defaultSave();
     if (o && typeof o === 'object') {
-      save.best['9-1'] = Object.assign({}, o.best);
-      save.seenIntro = !!o.seenStory; save.muted = !!o.muted; save.musicOff = !!o.musicOff;
-      if (o.diff) save.diff = o.diff;
-      if (Object.values(o.best || {}).some(v => v > 0)) save.unlocked = 2;
+      t.best['9-1'] = Object.assign({}, o.best);
+      t.seenIntro = !!o.seenStory; t.muted = !!o.muted; t.musicOff = !!o.musicOff;
+      if (o.diff) t.diff = o.diff;
+      if (Object.values(o.best || {}).some(v => v > 0)) t.unlocked = 2;
     }
+    save = normalizeSave(t);
   }
-} catch (e) {}
-if (!DIFF[save.diff]) save.diff = 'normal';
-if (Object.values(save.best['9-5'] || {}).some(v => v > 0)) save.unlocked = Math.max(save.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
-save.unlocked = Math.max(1, Math.min(LEVELS.length, save.unlocked | 0));
-save.sel = Math.max(0, Math.min(save.unlocked - 1, save.sel | 0));
+} catch (e) { save = normalizeSave(null); }
 function bestOf(id, diff) { return (save.best[id] && save.best[id][diff]) || 0; }
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+function totalStars() { let n = 0; for (const id in save.best) for (const d in save.best[id]) n += save.best[id][d] | 0; return n; }
+// 商店
+function perk(id) { return save.useShop === false ? 0 : (save.shop[id] | 0); }
+function shopCost(id) { const it = SHOP.find(i => i.id === id), n = save.shop[id] | 0; return n < it.max ? it.cost[n] : 0; }
+function buyShop(id) {
+  const it = SHOP.find(i => i.id === id), n = save.shop[id] | 0;
+  if (!it || n >= it.max || save.coins < it.cost[n]) return false;
+  save.coins -= it.cost[n]; save.shop[id] = n + 1; writeSave();
+  return true;
+}
+function applyOutfit() { const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal); }
+function buyOutfit(id) {
+  const o = OUTFITS.find(o => o.id === id);
+  if (!o) return false;
+  if (!save.outfits.includes(id)) { if (save.coins < o.cost) return false; save.coins -= o.cost; save.outfits.push(id); }
+  save.outfit = id; applyOutfit(); writeSave();
+  return true;
+}
+applyOutfit();
+// 存檔檔案：下載成 .json、或從檔案讀回來
+function saveFileText() { return JSON.stringify({ game: SAVE_FILE_ID, version: 1, savedAt: Date.now(), save }, null, 2); }
+function saveFileName() {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  return `starhat-offense-save_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+}
+// 讀存檔檔案：格式不對就丟出錯誤；成功回傳整理好的存檔（還沒套用）
+function parseSaveFile(text) {
+  let o;
+  try { o = JSON.parse(text); } catch (e) { throw new Error('這不是存檔檔案（讀不懂內容）'); }
+  if (!o || typeof o !== 'object' || !o.save || typeof o.save !== 'object') throw new Error('這不是存檔檔案');
+  if (o.game !== SAVE_FILE_ID) throw new Error(o.game === 'starhat-wizard' ? '這是《守護糖霜城》的存檔，不能用在這裡' : '這不是《午夜前的反攻》的存檔');
+  return { save: normalizeSave(Object.assign({}, o.save, { coinsInit: o.save.coinsInit !== false })), savedAt: +o.savedAt || 0 };
+}
+function useSave(s) { save = normalizeSave(s); applyOutfit(); writeSave(); }
 
 // ============================================================
 //  對戰狀態
@@ -298,14 +379,14 @@ function newGame(level, diff) {
   const D = DIFF[diff], core = Math.round(D.core * LV.coreMul);
   G = {
     level, diff, t: 0, min: 0, speed: 1, paused: false, over: null, endT: 0, stars: 0, banner: 3,
-    gold: 100, eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true,
+    gold: 100 + BAL.pGold * perk('gold'), eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true,
     core: { hp: core, max: core, flash: 0, shake: 0 },
     units: [], towers: [], shots: [], parts: [], rings: [], beams: [], texts: [],
     ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0 },
           routeUse: ROUTES.map(() => 1), built: LV.start.length, lastSay: -99, said: {} },
     cd: { frost: 0, shield: 0, heal: 0 },
     queue: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
-    stats: { sent: 0, maxEco: 0, lost: 0, spells: 0, breach: 0, bounty: 0, earn: 100, aiEarn: BAL.aiGold, by: {}, scouts: 0, stolen: 0, owlGold: 0 },
+    stats: { sent: 0, maxEco: 0, lost: 0, spells: 0, breach: 0, bounty: 0, earn: 100 + BAL.pGold * perk('gold'), aiEarn: BAL.aiGold, by: {}, scouts: 0, stolen: 0, owlGold: 0 },
     rewind: { list: [80, 140], warned: false, wave: 0 },
     belt: BELTS.length ? { dir: 1, t: 16, warned: false, flip: 0 } : null,
     boss: LV.boss === 'clock' ? { kind: 'clock', windT: 26, warned: false, wind: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
@@ -324,7 +405,7 @@ function addTower(slot, type, instant) {
   return t;
 }
 function makeUnit(type, d, route = 0) {
-  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1));
+  const p = pathAt(d, route), D = UNIT[type], hp = Math.round(D.hp * (BAL.hpMul || 1) * (1 + BAL.pHp * perk('hp')));
   const lane = (Math.random() - 0.5) * (D.big ? 10 : 26);   // 在路面上左右散開，一群才不會疊成一根柱子
   const u = { id: G.uid++, type, d, route, lane, x: p.x - p.dy * lane, y: p.y + p.dx * lane * 0.7, hp, max: hp, age: 0, walk: 0, face: 1, swing: 0, hit: 0,
               shield: 0, shieldT: 0, slow: 0, back: 0, punchCd: 1, moving: true, dead: false };
@@ -485,7 +566,7 @@ function update(dt) {
     SFX.coin();
   }
   g.incomePulse = Math.max(0, g.incomePulse - dt);
-  g.mp = Math.min(g.mpMax, g.mp + BAL.mpRegen * dt);
+  g.mp = Math.min(g.mpMax, g.mp + BAL.mpRegen * (1 + BAL.pMana * perk('mana')) * dt);
   for (const k in g.cd) g.cd[k] = Math.max(0, g.cd[k] - dt);
   g.cast = Math.max(0, g.cast - dt);
   g.spawnT -= dt;
@@ -920,16 +1001,17 @@ function owlScout(x, y) {
   if (!owlReady() || y < HUD_H || y > BAR_Y) return false;
   const O = G.owl, L = OWL_LV[O.lv];
   if (O.light) O.fade = { x: O.light.x, y: O.light.y, r: O.light.r, t: 0.5 };
-  O.light = null; O.state = 'fly'; O.tx = x; O.ty = y; O.cd = L.cd;
+  O.light = null; O.state = 'fly'; O.tx = x; O.ty = y; O.cd = L.cd - BAL.pOwlCd * perk('owl');
   G.stats.scouts++;
   SFX.hoot();
   return true;
 }
-function owlUpCost() { return G && G.owl && G.owl.lv < 3 ? OWL_UP[G.owl.lv] : 0; }
+function owlUpCost() { return G && G.owl && G.owl.lv < 3 ? Math.round(OWL_UP[G.owl.lv] * (1 - BAL.pOwlUp * perk('owl'))) : 0; }
 function owlUpgrade() {
   const O = G && G.owl;
-  if (!O || G.over || O.lv >= 3 || G.gold < OWL_UP[O.lv]) return false;
-  G.gold -= OWL_UP[O.lv]; G.stats.owlGold += OWL_UP[O.lv];
+  const cost = owlUpCost();
+  if (!O || G.over || O.lv >= 3 || G.gold < cost) return false;
+  G.gold -= cost; G.stats.owlGold += cost;
   O.lv++;
   if (O.light) O.light.r = OWL_LV[O.lv].r;
   burst(O.x, O.y - 20, 18, '#fff0a8', 160, 5, 'star');
@@ -1018,7 +1100,7 @@ function tipsUpdate() {
   if (g.towers.some(t => t.type === 'rewinder' && t.build <= 0 && !t.hidden)) tip('rewinder', 'vivi', tname('rewinder') + '蓋好了！先用冰霜新星把它凍住，夥伴就不會被推回去！');
   if (g.towers.some(t => t.type === 'horn' && t.build <= 0 && !t.hidden)) tip('horn', 'moen', '那是霧笛，它會把旁邊的塔藏進霧裡。讓咕咕照過去，就看得見了。');
   if (g.ambushed && g.owl) tip('ambush', 'vivi', '看不見的塔在偷襲我們！霧裡的塔傷害比較高，咕咕，照亮那邊！');
-  if (g.owl && g.owl.lv === 1 && g.min >= 25 && g.gold >= OWL_UP[1]) tip('owlup', 'owl', '糖晶夠了的話，按「升級」讓我變強！二級會把照到的塔嚇得停擺一下咕。');
+  if (g.owl && g.owl.lv === 1 && g.min >= 25 && g.gold >= owlUpCost()) tip('owlup', 'owl', '糖晶夠了的話，按「升級」讓我變強！二級會把照到的塔嚇得停擺一下咕。');
   if (g.towers.some(t => t.type === 'winder' && t.build <= 0)) tip('winder', 'moen', '上鍊塔旁邊的塔會變快。冰霜新星要連上鍊塔一起凍住。');
   if (g.t > 14 && g.stats.sent < 4) tip('eco', 'owl', '上面的「+收入／6秒」越高，之後錢來得越快。多派幾隻咕！');
   if (g.min >= 30) tip('crab', 'owl', '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！');
@@ -1035,8 +1117,11 @@ function endGame(win) {
   G.over = win ? 'win' : 'lose'; G.endT = 0;
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
   if (win) {
-    const b = save.best[LV.id] = save.best[LV.id] || {};
-    b[G.diff] = Math.max(b[G.diff] || 0, G.stars);
+    const b = save.best[LV.id] = save.best[LV.id] || {}, prev = b[G.diff] || 0;
+    b[G.diff] = Math.max(prev, G.stars);
+    G.coinGain = Math.max(0, G.stars - prev) * STAR_COIN[G.diff] + REPLAY_COIN;   // 新星星換星幣，再加過關獎勵
+    G.newStars = Math.max(0, G.stars - prev);
+    save.coins += G.coinGain;
     save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, G.level + 2));
     writeSave();
     for (const t of G.towers) { t.jam = 99; t.jamMax = 99; t.jamKind = 'star'; }

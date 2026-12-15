@@ -393,7 +393,7 @@ function drawTooltip() {
       const n = G.owl.lv, nx = OWL_LV[n + 1];
       title = '升級咕咕'; sub = n < 3 ? '按 U' : '已經滿級'; x = W - 350;
       body = n === 1 ? '二級：照得更大更久，照到的塔會嚇一跳、停擺 1.5 秒。' : n === 2 ? '三級：月光羽毛，照亮的地方夥伴少受 25% 傷害；驚嚇變成 2.5 秒。' : '咕咕已經是最強的貓頭鷹了！';
-      foot = nx ? `花 ${OWL_UP[n]} 糖晶（不會增加收入）` : '';
+      foot = nx ? `花 ${owlUpCost()} 糖晶（不會增加收入）` : '';
     }
   }
   if (!title) return;
@@ -540,7 +540,7 @@ function goTitle() {
   setMusic('title');
 }
 function goLevels() {
-  state = 'levels'; aim = null; info = null; hold = null; showHelp = false; G = null;
+  state = 'levels'; aim = null; info = null; hold = null; showHelp = false; G = null; savePanel = null;
   setMusic('title');
 }
 function drawPause() {
@@ -569,6 +569,14 @@ function drawResult() {
     const got = i < G.stars, pop = got ? Math.min(1, Math.max(0, (G.endT - 1.6 - i * 0.25) * 4)) : 1;
     const s = got ? 0.6 + pop * 0.4 + Math.sin(Math.min(1, pop) * Math.PI) * 0.2 : 1;
     drawStar(W / 2 + (i - 1) * 86, y + 128, 32 * s, got ? '#ffe46b' : '#ddd4e6', OUT, 4);
+  }
+  if (win && G.coinGain) {
+    const cx = x + w - 92, cy = y + 128, pop = Math.min(1, Math.max(0, (G.endT - 2.4) * 3));
+    ctx.save(); ctx.globalAlpha *= pop;
+    rrect(cx - 62, cy - 24, 124, 48, 24); fillStroke('#fff2b0', 3);
+    drawCoin(cx - 36, cy, 14); txt('+' + G.coinGain, cx + 18, cy + 1, 20, OUT);
+    txt(G.newStars ? '新星星 ×' + G.newStars : '過關獎勵', cx, cy + 38, 12, '#8a6a9a');
+    ctx.restore();
   }
   txt(fmtClock(120) + ' 前攻破 ★★★・' + fmtClock(150) + ' 前 ★★・' + CH.end + '前 ★', W / 2, y + 178, 13, '#8a6a9a');
   const rows = [
@@ -822,10 +830,179 @@ function drawLevels() {
   bigButton(px + pw - 104, py + ph - 88, 80, 66, '劇情', () => {
     SFX.click(); loadLevel(save.sel); playStory(STORIES[L.id], goLevels);
   }, '#fff6e8', 18);
-  bigButton(40, 34 + 600, 160, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
+  bigButton(40, 34 + 600, 150, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
+  bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
+  bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
+  coinPill(388, 26);
   const msg = ten ? (save.seenEnd10 ? '第十章完成！第十一章「夢魘之心」製作中' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
-  if (msg) txt(msg, W / 2, 650, 14, '#ffc2e8', 'center', 4);
+  if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
+  if (savePanel) drawSavePanel();
+}
+
+// ============================================================
+//  星幣、商店、存檔檔案
+// ============================================================
+let savePanel = null;            // 存檔視窗：{ msg, pending:{save,savedAt}, err }
+let shopFlash = {};
+function drawCoin(x, y, r) {
+  circ(x, y, r); fillStroke('#ffd84d', Math.max(2, r * 0.18));
+  circ(x, y, r * 0.72); ctx.lineWidth = Math.max(1, r * 0.1); ctx.strokeStyle = '#e0a820'; ctx.stroke();
+  drawStar(x, y + r * 0.04, r * 0.48, '#fff6c0', '#c98a10', Math.max(1, r * 0.1));
+}
+function coinPill(x, y, w = 150, h = 44) {
+  rrect(x, y, w, h, h / 2); fillStroke('#fff6e8', 3);
+  drawCoin(x + 24, y + h / 2, 15);
+  txt(String(save.coins), x + w - 18, y + h / 2 + 1, 20, OUT, 'right');
+  txt('星幣', x + 46, y + h / 2 + 1, 13, '#8a6a9a', 'left');
+}
+function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; }
+function shopIcon(id, x, y) {
+  if (id === 'hp') drawSpellIcon('heal', x, y, 1.3);
+  else if (id === 'gold') drawCrystal(x, y, 1.8);
+  else if (id === 'mana') drawSpellIcon('starfall', x, y, 1.2);
+  else if (id === 'owl') drawOwl(x, y + 22, T, 0, 0.85);
+}
+function hatSwatch(pal, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ell(0, 8, 26, 8); fillStroke(pal.brim, 3);
+  ctx.beginPath(); ctx.moveTo(-17, 6); ctx.quadraticCurveTo(-6, -14, 4, -28); ctx.quadraticCurveTo(10, -14, 17, 6); ctx.closePath(); fillStroke(pal.hat, 3);
+  drawStar(-1, -6, 5, pal.trim, OUT, 1.5);
+  ctx.restore();
+}
+function drawShop() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#1c1240'); sky.addColorStop(1, '#3a2458');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`; circ(rnd(i + 7) * W, rnd(i + 70) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('咕咕的星星小舖', 60, 64, 42, '#ffe46b', 'left', 9);
+  txt('過關拿到「新」星星就有星幣：簡單 10、普通 15、困難 20（每顆），每次過關再 +3。', 60, 108, 15, '#ffffff', 'left', 4);
+  coinPill(1080, 36, 160, 48);
+  // 永久強化
+  SHOP.forEach((it, i) => {
+    const x = 60 + (i % 2) * 390, y = 140 + (i >> 1) * 182, w = 372, h = 166, n = save.shop[it.id] | 0, full = n >= it.max, cost = full ? 0 : it.cost[n];
+    const fl = shopFlash[it.id] > 0 ? shopFlash[it.id] : 0;
+    rrect(x, y, w, h, 20); fillStroke(fl ? '#fffbe0' : '#fff6e8', 4);
+    circ(x + 52, y + 58, 36); fillStroke('#efe6ff', 3);
+    shopIcon(it.id, x + 52, y + 58);
+    txt(it.name, x + 104, y + 34, 22, OUT, 'left');
+    for (let k = 0; k < it.max; k++) drawStar(x + 112 + k * 24, y + 64, 9, k < n ? '#ffe46b' : '#ddd4e6', OUT, 2);
+    txt(n ? '現在：' + it.desc(n) : '還沒買', x + 104, y + 92, 14, n ? '#5a3f7a' : '#8a6a9a', 'left');
+    txt(full ? '已經滿級了！' : '下一級：' + it.desc(n + 1), x + 24, y + 128, 14, full ? '#d0508a' : '#8a6a9a', 'left');
+    if (!full) {
+      const can = save.coins >= cost, bx = x + w - 128, by = y + 108, hv = hovered(bx, by, 112, 44);
+      rrect(bx, by + 4, 112, 44, 18); ctx.fillStyle = OUT; ctx.fill();
+      rrect(bx, by + (hv && can ? 2 : 0), 112, 44, 18); fillStroke(can ? '#ffe46b' : '#ddd4e6', 3);
+      drawCoin(bx + 24, by + 22, 11);
+      txt(String(cost), bx + 74, by + 23, 18, can ? OUT : '#8a7a9a');
+      hit(bx, by, 112, 44, () => {
+        if (buyShop(it.id)) { SFX.star(); shopFlash[it.id] = 0.4; }
+        else SFX.fizzle();
+      });
+      buttons[buttons.length - 1].label = '買' + it.name;
+    }
+  });
+  // 強化開關
+  {
+    const x = 60, y = 512, w = 762, h = 56, on = save.useShop !== false, hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 22); fillStroke(hv ? '#ffffff' : '#efe6ff', 3);
+    rrect(x + 18, y + 13, 64, 30, 15); fillStroke(on ? '#7be38a' : '#c9c0d8', 3);
+    circ(x + (on ? 66 : 34), y + 28, 11); fillStroke('#ffffff', 3);
+    txt(on ? '強化：開啟' : '強化：關閉（挑戰原本的難度）', x + 100, y + 29, 18, OUT, 'left');
+    txt('關掉也不會退星幣，隨時可以再打開', x + w - 20, y + 29, 13, '#8a6a9a', 'right');
+    hit(x, y, w, h, () => { save.useShop = !on; writeSave(); SFX.click(); });
+    buttons[buttons.length - 1].label = '強化開關';
+  }
+  // 服裝
+  const px = 856, py = 110, pw = 384, ph = 520;
+  panel(px, py, pw, ph, 22);
+  txt('維維的服裝', px + 214, py + 56, 20, '#ffe46b', 'left', 5);
+  ell(px + 110, py + 192, 66, 13); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+  drawWizard(px + 110, py + 192, 0.95, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
+  const cur = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0];
+  txt('穿著：' + cur.name, px + 214, py + 110, 18, '#ffffff', 'left');
+  wrapText(cur.desc, px + 214, py + 140, 150, 20, 14, '#c9b8e8');
+  OUTFITS.forEach((o, i) => {
+    const x = px + 18, y = py + 214 + i * 74, w = pw - 36, h = 64, owned = save.outfits.includes(o.id), wearing = save.outfit === o.id, can = owned || save.coins >= o.cost;
+    const hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 16); fillStroke(wearing ? '#fff2b0' : hv ? '#ffffff' : '#fff6e8', wearing ? 4 : 3);
+    hatSwatch(Object.assign({}, WIZ_BASE, o.pal), x + 40, y + 40, 0.95);
+    txt(o.name, x + 82, y + h / 2 + 1, 19, OUT, 'left');
+    if (wearing) txt('穿著中', x + w - 20, y + h / 2 + 1, 16, '#d0508a', 'right');
+    else if (owned) txt('點一下穿上', x + w - 20, y + h / 2 + 1, 14, '#8a6a9a', 'right');
+    else { drawCoin(x + w - 78, y + h / 2, 11); txt(String(o.cost), x + w - 20, y + h / 2 + 1, 18, can ? OUT : '#a89ab8', 'right'); }
+    hit(x, y, w, h, () => {
+      if (wearing) return;
+      if (buyOutfit(o.id)) owned ? SFX.click() : SFX.star(); else SFX.fizzle();
+    });
+    buttons[buttons.length - 1].label = (owned ? '穿上' : '買') + o.name;
+  });
+  bigButton(40, 634, 170, 50, '回選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 18);
+  txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
+  roundBtn(1236, 680, 22, 'sound', toggleSound);
+  for (const k in shopFlash) shopFlash[k] -= 1 / 60;
+}
+// ---------- 存檔視窗 ----------
+let saveInput = null;
+function pickSaveFile() {
+  if (!saveInput) {
+    saveInput = document.createElement('input');
+    saveInput.type = 'file'; saveInput.accept = '.json,application/json'; saveInput.style.display = 'none';
+    document.body.appendChild(saveInput);
+    saveInput.addEventListener('change', () => {
+      const f = saveInput.files && saveInput.files[0];
+      saveInput.value = '';
+      if (!f || !savePanel) return;
+      if (f.size > 2e6) { savePanel = { msg: '', err: '檔案太大了，這不是存檔檔案' }; SFX.fizzle(); return; }
+      f.text().then(t => {
+        try { savePanel = { msg: '', pending: parseSaveFile(t) }; SFX.click(); }
+        catch (e) { savePanel = { msg: '', err: e.message }; SFX.fizzle(); }
+      }, () => { savePanel = { msg: '', err: '讀不到這個檔案' }; });
+    });
+  }
+  saveInput.click();
+}
+function downloadSave() {
+  try {
+    const blob = new Blob([saveFileText()], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = saveFileName();
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    savePanel = { msg: '已經下載「' + a.download + '」，換裝置時用「讀取存檔檔案」打開它。' };
+    SFX.star();
+  } catch (e) { savePanel = { msg: '', err: '這個瀏覽器不能下載檔案' }; SFX.fizzle(); }
+}
+function saveSummary(sv) {
+  let n = 0; for (const id in sv.best) for (const d in sv.best[id]) n += sv.best[id][d] | 0;
+  return `星星 ${n} 顆・星幣 ${sv.coins}・開放到 ${lvTitle(sv.unlocked - 1)}`;
+}
+function drawSavePanel() {
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.7)'; ctx.fillRect(0, 0, W, H);
+  const x = 340, w = 600, h = 446; let y = 127;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  txt('存檔', W / 2, y + 50, 36, OUT);
+  txt('遊戲會自動存在這台裝置的瀏覽器裡。', W / 2, y + 84, 14, '#8a6a9a');
+  txt('要換電腦、換瀏覽器，或怕資料被清掉，就下載存檔檔案。', W / 2, y + 104, 14, '#8a6a9a');
+  y += 6;
+  rrect(x + 40, y + 116, w - 80, 56, 16); ctx.fillStyle = '#efe6ff'; ctx.fill();
+  txt('目前進度：' + saveSummary(save), W / 2, y + 145, 16, OUT);
+  const P = savePanel;
+  if (P.pending) {
+    const d = P.pending.savedAt ? new Date(P.pending.savedAt) : null;
+    rrect(x + 40, y + 190, w - 80, 120, 16); ctx.fillStyle = '#fff0d8'; ctx.fill();
+    txt('讀到的存檔' + (d ? '（' + d.toLocaleString() + '）' : ''), W / 2, y + 218, 15, '#8a6a9a');
+    txt(saveSummary(P.pending.save), W / 2, y + 248, 17, OUT);
+    txt('要用它覆蓋目前的進度嗎？目前的進度會不見。', W / 2, y + 284, 15, '#d0508a');
+    bigButton(x + 60, y + h - 96, 230, 60, '覆蓋目前進度', () => { useSave(P.pending.save); savePanel = { msg: '讀取完成！歡迎回來。' }; SFX.win(); }, '#ffe46b', 20);
+    bigButton(x + w - 290, y + h - 96, 230, 60, '取消', () => { savePanel = { msg: '' }; SFX.click(); }, '#fff6e8', 20);
+    return;
+  }
+  bigButton(x + 60, y + 200, 230, 64, '下載存檔檔案', downloadSave, '#ffe46b', 20);
+  bigButton(x + w - 290, y + 200, 230, 64, '讀取存檔檔案', () => { SFX.click(); pickSaveFile(); }, '#bfe8ff', 20);
+  if (P.err) txt(P.err, W / 2, y + 304, 16, '#d0508a');
+  else if (P.msg) wrapText(P.msg, W / 2, y + 296, w - 100, 22, 15, '#3f8a4f', 'center');
+  bigButton(W / 2 - 100, y + h - 86, 200, 56, '關閉', () => { savePanel = null; SFX.click(); }, '#fff6e8', 20);
 }
 function playStory(lines, done) { story = { lines, idx: 0, done }; state = 'story'; }
 function finishStory() { const d = story.done; story = null; d(); }
@@ -1079,6 +1256,7 @@ function render() {
   ctx.clearRect(0, 0, W, H);
   if (state === 'title') drawTitle();
   else if (state === 'levels') drawLevels();
+  else if (state === 'shop') drawShop();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {
     drawField();
@@ -1120,7 +1298,8 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
   setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
-  get save() { return save; },
+  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
+  get savePanel() { return savePanel; }, setSavePanel: p => { savePanel = p; },
 };
 loadLevel(0);
 resize();
