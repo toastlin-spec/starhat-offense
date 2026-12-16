@@ -11,7 +11,7 @@ const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2
 const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master', 'night'];
 const LOSE_TIPS = [
   '鉗子蟹不怕齒輪砲塔，可是很怕鬧鐘炸彈。先點塔看看它打得穿硬殼嗎？',
-  '熱氣球只有發條弩炮打得到。弩炮少的時候，就是派熱氣球的好時機！',
+  '飛龍只有發條弩炮打得到，還會噴火讓塔停擺。弩炮少的時候，就是派飛龍的好時機！',
   '薑餅巨人走在前面，會一路把塔打到停擺，讓後面的小兵溜過去。',
   '冰霜新星放在塔最多的地方，再趁機派一大波夥伴衝過去。',
   '開場多派強盜小弟衝收入，後面才有錢派大隻的夥伴。',
@@ -21,7 +21,7 @@ const LOSE_TIPS = [
 const LOSE_TIPS10 = [
   '霧裡的塔看不見，而且會偷襲（傷害比較高）。派大隊之前，先讓咕咕去照亮。',
   '咕咕升到二級，照到的塔會嚇得停擺；三級的月光，能讓夥伴少受傷害。',
-  '熱氣球最怕魚叉砲。魚叉砲常常躲在霧裡，先偵察再派熱氣球！',
+  '飛龍最怕魚叉砲。魚叉砲常常躲在霧裡，先偵察再派飛龍！',
   '霧笛會把旁邊的塔藏起來。照亮霧笛附近，就能看穿它藏的塔。',
   '烏鴉只偷存很多的糖晶。聽到「嘎」的時候，把糖晶全派出去！',
   '黑羽風暴的 7 秒裡，所有的塔都會偷襲。等風暴過去再衝，或讓咕咕先照亮。',
@@ -236,7 +236,7 @@ function drawUnitIcon(type, x, y, s = 1) {
     if (type === 'bandit') { ctx.scale(0.62, 0.62); feet(Math.sin(T * 8)); drawBandit(e); }
     else if (type === 'slime') drawSlime(e, 0.85);
     else if (type === 'crab') { ctx.scale(0.75, 0.75); drawCrab(e); }
-    else if (type === 'balloon') { ctx.scale(0.5, 0.5); drawBalloon(e); }
+    else if (type === 'dragon') { ctx.scale(0.3, 0.3); ctx.translate(-16, 10); drawDragon(e); }
     else if (type === 'wolf') { ctx.scale(0.56, 0.56); drawWolf(e); }
     else if (type === 'shield') { ctx.scale(0.56, 0.56); feet(Math.sin(T * 8)); drawShieldman(e); }
     else if (type === 'bats') { for (const [dx, dy, k] of [[-14, -4, 0.42], [12, -12, 0.42], [0, 4, 0.5]]) { ctx.save(); ctx.translate(dx, dy); ctx.scale(k, k); drawBat(Object.assign({}, e, { id: e.id + dx })); ctx.restore(); } }
@@ -302,6 +302,9 @@ function battleSecrets() {
   secret('gold', 180, 10, 150, 52, () => { g.gold += 300; cheatFx(230, 90, '密技：+300 糖晶！'); SFX.coin(); });
   secret('mana', 340, 10, 162, 52, () => { g.mp = g.mpMax; for (const k in g.cd) g.cd[k] = 0; cheatFx(420, 90, '密技：魔力全滿！', '#7ad7ff'); });
   secret('vivi', VIVI.x - 30, VIVI.y - 80, 64, 86, () => { const had = g.ult; g.ult = true; if (castSpell('ult')) lastSpellColor = ULT.color; g.ult = had; cheatFx(VIVI.x, VIVI.y - 100, '密技：星辰隕落！'); });
+  secret('moen', 148, VIVI.y - 100, 60, 104, () => {      // 營地的黃色旗子：莫恩的召喚秘技
+    if (!moenSummon()) cheatFx(178, VIVI.y - 120, '莫恩還在休息（' + Math.ceil(g.moenCd) + ' 秒）', '#c9e8ff');
+  });
   secret('foe', 783, 15, 44, 44, () => { g.ai.gold = 0; cheatFx(900, 90, '密技：' + NAMES[CH.foe] + '的金幣沒了！', '#d9b8ff'); });
 }
 function drawHUD() {

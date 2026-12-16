@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>星帽小法師：午夜前的反攻</title>
-<meta name="claude:search" content="一款攻塔策略小遊戲：派出強盜小弟、軟糖史萊姆、鉗子蟹、薑餅巨人和熱氣球，沿著彎曲的道路進攻發條鐘塔。對手會看你派什麼兵來蓋塔反制，你要用冰霜新星、魔法護盾、治癒之光輔助，在午夜鐘響前打破鐘塔核心。Q版手繪風格的 3/4 俯視戰場，玩法像是反過來玩的塔防對戰（tower offense）。">
+<meta name="claude:search" content="一款攻塔策略小遊戲：派出強盜小弟、軟糖史萊姆、鉗子蟹、薑餅巨人和飛龍，沿著彎曲的道路進攻發條鐘塔。對手會看你派什麼兵來蓋塔反制，你要用冰霜新星、魔法護盾、治癒之光輔助，在午夜鐘響前打破鐘塔核心。Q版手繪風格的 3/4 俯視戰場，玩法像是反過來玩的塔防對戰（tower offense）。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -620,6 +620,35 @@ function drawNightmare(x, y, s, t, opt = {}) {
     ctx.beginPath(); ctx.moveTo(hx - 9, -212); ctx.lineTo(hx, -212 - hh); ctx.lineTo(hx + 9, -212); ctx.closePath(); fillStroke('#4a2a7a', 3);
     drawStar(hx, -214 - hh, 5, '#ffe46b', OUT, 1.5);
   }
+  ctx.restore();
+}
+// 飛龍（沿用原作《星帽小法師》被救回來的飛龍，脖子上戴著金星）：面向左，原點在腳下
+function drawDragon(e) {
+  const f = Math.sin(e.age * 5), sw = e.swing > 0 ? e.swing / 0.5 : 0;
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(30, -80); ctx.quadraticCurveTo(70, -150 - f * 30, 130, -150 - f * 34); ctx.quadraticCurveTo(110, -120, 120, -96); ctx.quadraticCurveTo(90, -100, 50, -60); ctx.closePath();
+  fillStroke('#5a4680', 4);
+  ctx.beginPath(); ctx.moveTo(40, -44); ctx.quadraticCurveTo(100, -36, 120, -66 + f * 6); ctx.lineTo(136, -74 + f * 6); ctx.lineTo(124, -54 + f * 6); ctx.quadraticCurveTo(100, -22, 36, -26); ctx.closePath();
+  fillStroke('#4a3a6a', 4);
+  ell(10, -48, 52, 32); fillStroke('#4a3a6a', 4);
+  ell(2, -36, 34, 16); ctx.fillStyle = '#c9a8e8'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-10, -8); ctx.lineTo(-6, 6); ctx.moveTo(24, -8); ctx.lineTo(28, 6); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke();
+  ell(-44, -82, 30, 25); fillStroke('#4a3a6a', 4);
+  ell(-70, -72, 20, 13); fillStroke('#4a3a6a', 4);
+  ctx.fillStyle = OUT; circ(-82, -76, 2.5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-40, -102); ctx.lineTo(-30, -126); ctx.lineTo(-26, -100); ctx.closePath(); fillStroke('#f2e6c8', 3);
+  ctx.beginPath(); ctx.moveTo(-24, -98); ctx.lineTo(-8, -118); ctx.lineTo(-12, -94); ctx.closePath(); fillStroke('#f2e6c8', 3);
+  circ(-50, -86, 8); fillStroke('#fff', 3);
+  ctx.fillStyle = '#c98a00'; circ(-53, -86, 4); ctx.fill();
+  drawStar(-22, -62, 10, '#ffd84d', OUT, 2.5);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-78, -62); ctx.lineTo(-74, -54); ctx.lineTo(-70, -62); ctx.moveTo(-66, -61); ctx.lineTo(-62, -53); ctx.lineTo(-58, -61); ctx.fill();
+  if (sw > 0) {                                           // 噴火
+    drawGlow(-96, -66, 46, '#ff7a3d', sw);
+    for (let i = 0; i < 4; i++) { const k = (e.age * 6 + i / 4) % 1; ctx.globalAlpha = sw * (1 - k); circ(-92 - k * 60, -66 + Math.sin(i * 2.3) * k * 16, 8 + k * 10); ctx.fillStyle = i % 2 ? '#ffd84d' : '#ff7a3d'; ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.beginPath(); ctx.moveTo(0, -70); ctx.quadraticCurveTo(-20, -160 + f * 30, 50, -170 + f * 34); ctx.quadraticCurveTo(40, -130, 60, -110); ctx.quadraticCurveTo(30, -110, 20, -70); ctx.closePath();
+  fillStroke('#7a5aa8', 4);
   ctx.restore();
 }
 function drawMaster(x, y, s, t) {

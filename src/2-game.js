@@ -13,8 +13,8 @@ const UNIT = {
              desc: () => `硬殼：${tname('gear')}和${tname('pendulum')}只打得出一半傷害。` },
   giant:   { name: '薑餅巨人',   from: '維維召喚的',   cost: 130, hp: 1500, speed: 26, eco: 2.5, breach: 8,  gap: 0.5, unlock: 60, r: 24, h: 66, big: true, punch: true,
              desc: '血超厚，經過塔旁邊時會一拳把塔打到停擺。' },
-  balloon: { name: '熱氣球',     from: '鉤鉤船長借的', cost: 160, hp: 600, speed: 40, eco: 1,   breach: 10, gap: 0.6, unlock: 90, r: 22, h: 60, air: true, big: true, drop: 3,
-             desc: () => `飛在天上，只有${tname('bolt')}打得到；被打下來會掉出 3 個強盜。` },
+  dragon:  { name: '飛龍',       from: '維維救回來的', cost: 160, hp: 600, speed: 44, eco: 1,   breach: 10, gap: 0.6, unlock: 90, r: 22, h: 60, air: true, big: true, breath: true,
+             desc: () => `飛在天上，只有${tname('bolt')}打得到；飛過塔的時候會噴火，讓塔停擺 1.6 秒。` },
   // ---- 在星星小舖買得到的夥伴（原作的敵人，改過自新來幫忙）----
   wolf:    { name: '狼騎兵',     from: '巴頓的斥候',   cost: 40,  hp: 150, speed: 100, eco: 1.3, breach: 2, gap: 0.14, unlock: 10, r: 16, h: 40, swift: true, shop: 40,
              desc: () => `跑得超快，${tname('sand')}的減速對牠只剩一半。`, th: { swarm: 1.2 } },
@@ -31,7 +31,7 @@ const UNIT = {
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
   bat:     { name: '蝙蝠', hp: 70, speed: 82, breach: 1, r: 12, h: 26, air: true, child: true },
 };
-const BASE_UNITS = ['bandit', 'slime', 'crab', 'giant', 'balloon'];
+const BASE_UNITS = ['bandit', 'slime', 'crab', 'giant', 'dragon'];
 const ALL_UNITS = [...BASE_UNITS, 'wolf', 'shield', 'fairy', 'bats', 'ghost', 'ram'], TEAM_MAX = 6;
 // 出戰隊伍（最多 6 隻，依序對應鍵盤 1～6）
 function TEAM() { return save.team; }
@@ -43,7 +43,7 @@ const STAR_SKILL = {
   slime:   { name: '大分裂',   desc: '倒下時分裂成 3 隻小史萊姆。' },
   crab:    { name: '鐵甲殼',   desc: () => `${tname('bomb')}和${tname('bolt')}打牠也少 25% 傷害。` },
   giant:   { name: '超級重拳', desc: '一拳讓塔停擺 3.5 秒，出拳也更快。' },
-  balloon: { name: '大吊籃',   desc: '被打下來時掉出 5 個強盜。' },
+  dragon:  { name: '烈焰',     desc: '一次噴到 2 座塔，停擺 2.4 秒。' },
   wolf:    { name: '疾風',     desc: '完全不會被減速。' },
   shield:  { name: '大盾陣',   desc: '身邊的夥伴少受 40% 傷害，保護範圍更大。' },
   fairy:   { name: '森林之歌', desc: '每秒幫身邊的夥伴回 22 點血。' },
@@ -377,9 +377,13 @@ function starCoinsOf(best) {
   return c;
 }
 // 把任何來源（瀏覽器、存檔檔案）的存檔整理成正確的格式
+const OLD_ID = { balloon: 'dragon' };            // 舊存檔的熱氣球換成飛龍
 function normalizeSave(s) {
   const d = defaultSave();
   if (!s || typeof s !== 'object') return d;
+  const mig = a => Array.isArray(a) ? a.map(id => OLD_ID[id] || id) : a;
+  s = Object.assign({}, s, { units: mig(s.units), team: mig(s.team) });
+  if (s.ulv && s.ulv.balloon) s.ulv = Object.assign({ dragon: s.ulv.balloon }, s.ulv);
   Object.assign(d, s, { best: {}, seen: Object.assign({}, s.seen), shop: {}, outfits: ['star'] });
   for (const L of LEVELS) if (s.best && s.best[L.id] && typeof s.best[L.id] === 'object') {
     const b = {};
@@ -502,7 +506,7 @@ function newGame(level, diff) {
     sleepy: LV.sleep ? { t: LV.sleep - 4, iv: LV.sleep, list: [] } : null, seal: 0,
     owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
     thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
-    tips: {}, toast: null, toastQ: [], late: false,
+    tips: {}, toast: null, toastQ: [], late: false, moen: null, moenCd: 0,
   };
   for (const [slot, type] of LV.start) addTower(slot, type, true);
 }
@@ -543,7 +547,7 @@ function send(type) {
   else if (type === 'slime') th.swarm += 1.5;
   else if (type === 'crab') th.armor += 1;
   else if (type === 'giant') th.big += 1;
-  else if (type === 'balloon') { th.air += 1; th.big += 0.4; }
+  else if (type === 'dragon') { th.air += 1; th.big += 0.4; }
   else if (D.th) for (const k in D.th) th[k] += D.th[k];
   cardFlash[type] = 0.25;
   SFX.send();
@@ -608,7 +612,7 @@ function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
   if (G.ai && !G.over && kind !== 'owl') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
-  if (kind !== 'star') addText(t.x, t.y - 74, kind === 'ice' ? '凍結！' : kind === 'owl' ? '嚇一跳！' : '停擺！', kind === 'ice' ? '#bff0ff' : '#ffe46b', 16);
+  if (kind !== 'star') addText(t.x, t.y - 74, kind === 'ice' ? '凍結！' : kind === 'owl' ? '嚇一跳！' : kind === 'fire' ? '著火了！' : '停擺！', kind === 'ice' ? '#bff0ff' : kind === 'fire' ? '#ffb070' : '#ffe46b', 16);
 }
 
 // ---------- 傷害 ----------
@@ -632,7 +636,7 @@ function hurt(u, dmg, pierce) {
 function killUnit(u) {
   u.dead = true;
   const D = UNIT[u.type];
-  let bounty = D.child ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
+  let bounty = D.child || u.summoned ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
   if (u.type === 'bandit' && starOn('bandit')) bounty = Math.ceil(bounty / 2);   // 溜得快
   G.ai.gold += bounty; G.stats.lost++; G.stats.bounty += bounty;
   const ay = u.y - (D.air ? FLY : 0);
@@ -707,6 +711,7 @@ function update(dt) {
   owlUpdate(dt);
   thiefUpdate(dt);
   sleepUpdate(dt);
+  moenUpdate(dt);
   G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
   updateFx(dt);
@@ -780,6 +785,23 @@ function updateUnits(dt) {
           u.swing = 0.4; u.punchCd = sp ? 2.8 : 3.5; u.face = best.x > u.x ? 1 : -1;
           burst((u.x + best.x) / 2, (u.y + best.y) / 2 - 40, 10, '#ffe46b', 160, 4, 'star');
           SFX.punch();
+        }
+      }
+    }
+    if (D.breath) {                                         // 飛龍噴火：燒停附近的塔（Lv3 烈焰：一次 2 座、停更久）
+      u.punchCd -= dt;
+      if (u.punchCd <= 0) {
+        const star = starOn(u.type), n = star ? 2 : 1;
+        const near = g.towers.filter(t => !(t.build > 0 && !t.upgrading) && t.jam <= 0.6 && !t.hidden && dist2(t, u) <= 120 * 120)
+          .sort((a, b) => dist2(a, u) - dist2(b, u)).slice(0, n);
+        if (near.length) {
+          for (const t of near) {
+            jamTower(t, star ? 2.4 : 1.6, 'fire');
+            G.beams.push({ x0: u.x - u.face * 26, y0: u.y - FLY - 20, x1: t.x, y1: t.y - 40, t: 0, dur: 0.4, color: '#ff8a3d' });
+            burst(t.x, t.y - 46, 10, '#ffb03d', 120, 4);
+          }
+          u.swing = 0.5; u.punchCd = 4; u.face = near[0].x > u.x ? 1 : -1;
+          SFX.boom();
         }
       }
     }
@@ -937,7 +959,7 @@ function updateFx(dt) {
 //  鐘錶匠（夢魘的 AI）：看你派什麼兵，就蓋什麼塔反制
 // ============================================================
 const AI_LINES = { clock: {
-  bolt: ['天上飛的？發條弩炮，瞄準！', '熱氣球？讓弩炮把你射下來！'],
+  bolt: ['天上飛的？發條弩炮，瞄準！', '飛龍？讓弩炮把你射下來！'],
   bomb: ['硬殼？鬧鐘炸彈專治硬殼！', '叮鈴鈴——炸彈鬧鐘響囉！'],
   sand: ['這麼大一隻……讓沙漏把你拖慢！'],
   pendulum: ['一大群小兵？鐘擺刀掃乾淨！'],
@@ -945,7 +967,7 @@ const AI_LINES = { clock: {
   bank: ['叮噹叮噹……你在存錢對吧？我全都聽到了！'],
   up: ['升級！齒輪轉得更快啦！', '再上緊一點發條……'],
 }, raven: {
-  bolt: ['天上飛的？魚叉砲，瞄準！', '嘎嘎，熱氣球？叉下來當晚餐！'],
+  bolt: ['天上飛的？魚叉砲，瞄準！', '嘎嘎，飛龍？叉下來當晚餐！'],
   bomb: ['硬殼？海膽炸彈專治硬殼！', '刺刺的海膽，送你們一顆！'],
   sand: ['這麼大一隻……讓瞌睡燈籠哄你睡覺。'],
   pendulum: ['一大群小兵？海草鞭甩乾淨！'],
@@ -1052,7 +1074,7 @@ function aiNeeds() {
   // 夢魘聽得到金幣聲：大型兵快解鎖時，你存了很多錢，他就先準備弩炮
   const bank = G.gold;
   let hoard = 0;
-  if (G.min >= UNIT.balloon.unlock - 8) hoard = bank / UNIT.balloon.cost * 1.5;
+  if (G.min >= UNIT.dragon.unlock - 8) hoard = bank / UNIT.dragon.cost * 1.5;
   else if (G.min >= UNIT.giant.unlock - 5) hoard = bank / UNIT.giant.cost * 0.8;
   if (hoard > 1.5) {
     need.bolt = Math.max(need.bolt, Math.min(9, hoard));
@@ -1306,6 +1328,33 @@ function thiefUpdate(dt) {
   }
 }
 
+// ---------- 莫恩的召喚秘技：莫恩出現在營地，打開星之門，免費召喚一隻飛龍和三隻狼騎兵 ----------
+const MOEN_AT = { x: 228, y: 452 }, MOEN_CD = 30;
+function moenSummon() {
+  if (!G || G.over || G.moen || G.moenCd > 0) return false;
+  G.moen = { t: 0, sent: false }; G.moenCd = MOEN_CD;
+  say('moen', '星之門，打開吧！飛龍、狼騎兵，來幫維維！', 3.2);
+  SFX.star();
+  return true;
+}
+function moenUpdate(dt) {
+  G.moenCd = Math.max(0, G.moenCd - dt);
+  const M = G.moen;
+  if (!M) return;
+  M.t += dt;
+  if (!M.sent && M.t >= 1.2) {                         // 星之門打開：夥伴從門裡跑出來
+    M.sent = true;
+    const d0 = 150;
+    const dr = makeUnit('dragon', d0, G.route); dr.summoned = true;
+    for (let k = 0; k < 3; k++) { const w = makeUnit('wolf', d0 - 20 - k * 16, G.route); w.summoned = true; w.lane = (k - 1) * 16; }
+    const p = pathAt(d0, G.route);
+    ring(p.x, p.y, 70, '#7af0ff', 0.6, 0.2); burst(p.x, p.y - 40, 30, '#bff8ff', 200, 5, 'star');
+    addText(p.x, p.y - 110, '莫恩的召喚術！', '#7af0ff', 22);
+    SFX.boom();
+  }
+  if (M.t >= 3.2) G.moen = null;
+}
+
 // ---------- 對話與提示 ----------
 function say(who, text, dur = 4.5) {
   if (!G) return;
@@ -1345,7 +1394,7 @@ function tipsUpdate() {
     if (!D.unlock || unitLocked(type)) continue;
     const line = type === 'crab' ? '鉗子蟹解鎖！它的硬殼讓' + tname('gear') + '和' + tname('pendulum') + '只剩一半傷害咕！'
       : type === 'giant' ? '薑餅巨人解鎖！它走過塔旁邊時，會一拳把塔打到停擺咕！'
-      : type === 'balloon' ? '熱氣球解鎖！天上的東西，只有' + tname('bolt') + '打得到咕！'
+      : type === 'dragon' ? '飛龍來了！牠飛過塔的時候會噴火，天上的東西只有' + tname('bolt') + '打得到咕！'
       : D.name + '解鎖！' + udesc(type).replace(/。$/, '') + '咕！';
     tip(type, 'owl', line);
   }

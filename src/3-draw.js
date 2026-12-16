@@ -381,6 +381,26 @@ function drawCamp() {
   ctx.restore();
   if (!(G && state === 'play' && G.owl && G.owl.state !== 'home')) drawOwl(OWL.x, OWL.y, T, G && G.cast > 0 ? 1 : 0, 0.8);
   drawWizard(VIVI.x, VIVI.y, VIVI_S, T, G && G.cast > 0 ? 1 : 0, G && G.cast > 0 ? lastSpellColor : '#ffd84d');
+  const M = G && state === 'play' ? G.moen : null;
+  if (M) {                                               // 莫恩的召喚秘技
+    const a = Math.min(1, M.t * 3, (3.2 - M.t) * 3), p = pathAt(150, G.route), open = Math.min(1, Math.max(0, (M.t - 0.4) * 2)) * Math.min(1, (3.2 - M.t) * 2);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    ctx.save(); ctx.translate(MOEN_AT.x, MOEN_AT.y + 2); ctx.scale(1, 0.4); ctx.rotate(T * 2);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#7af0ff'; circ(0, 0, 46); ctx.stroke(); ctx.setLineDash([8, 6]); circ(0, 0, 36); ctx.stroke(); ctx.setLineDash([]);
+    for (let i = 0; i < 6; i++) { const r = i * Math.PI / 3; drawStar(Math.cos(r) * 41, Math.sin(r) * 41, 5, '#bff8ff', OUT, 0); }
+    ctx.restore();
+    drawMoen(MOEN_AT.x, MOEN_AT.y, 0.55, T);
+    ctx.beginPath(); ctx.moveTo(MOEN_AT.x - 4, MOEN_AT.y - 100); ctx.lineTo(p.x, p.y - 60); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(122,240,255,${0.6 * open})`; ctx.stroke();
+    // 星之門
+    if (open > 0) {
+      ctx.save(); ctx.translate(p.x, p.y - 50); ctx.scale(open, open);
+      drawGlow(0, 0, 80, '#7af0ff', 0.6);
+      ell(0, 0, 34, 52); ctx.fillStyle = 'rgba(20,40,90,.85)'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#bff8ff'; ctx.stroke();
+      for (let i = 0; i < 5; i++) { const r = T * 3 + i * 1.26; drawStar(Math.cos(r) * 18, Math.sin(r) * 30, 4, '#fff6c0', OUT, 0); }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 }
 function drawCore() {
   const c = G && state === 'play' ? G.core : null, ratio = c ? c.hp / c.max : 1;
@@ -988,6 +1008,13 @@ function drawTower(t, info) {
       ctx.globalAlpha = 0.6; rrect(-28, -84, 56, 82, 12); ctx.fillStyle = '#bfefff'; ctx.fill();
       ctx.globalAlpha = 1; ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-14, -70); ctx.lineTo(-4, -50); ctx.moveTo(10, -76); ctx.lineTo(16, -62); ctx.stroke();
+    } else if (t.jamKind === 'fire') {
+      for (let i = 0; i < 4; i++) {
+        const k = (T * 2 + i / 4) % 1, x = -16 + i * 11;
+        ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.moveTo(x - 6, -40 - k * 30); ctx.quadraticCurveTo(x, -62 - k * 40, x + 6, -40 - k * 30); ctx.quadraticCurveTo(x, -34 - k * 30, x - 6, -40 - k * 30);
+        ctx.fillStyle = i % 2 ? '#ffd84d' : '#ff7a3d'; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     } else {
       for (let i = 0; i < 3; i++) { const a = T * 5 + i * 2.1; drawStar(Math.cos(a) * 18, -86 + Math.sin(a) * 5, 5, '#ffe46b', OUT, 1.5); }
     }
@@ -1110,7 +1137,7 @@ function drawUnit(u) {
     else if (u.type === 'slime') drawSlime(u, 0.62);
     else if (u.type === 'mini') drawSlime(u, 0.4);
     else if (u.type === 'crab') { ctx.scale(0.6, 0.6); drawCrab(u); }
-    else if (u.type === 'balloon') { ctx.scale(0.66, 0.66); drawBalloon(u); }
+    else if (u.type === 'dragon') { ctx.scale(0.36, 0.36); ctx.translate(-14, 30); drawDragon(u); }
     else if (u.type === 'wolf') { ctx.scale(0.5, 0.5); drawWolf(u); }
     else if (u.type === 'shield') { ctx.scale(0.5, 0.5); feet(Math.sin(u.walk * 0.24)); drawShieldman(u); }
     else if (u.type === 'bat') { ctx.scale(0.55, 0.55); drawBat(u); }
