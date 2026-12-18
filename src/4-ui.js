@@ -243,6 +243,7 @@ function drawUnitIcon(type, x, y, s = 1) {
     else if (type === 'ghost') { ctx.scale(0.66, 0.66); drawGhost(e); }
     else if (type === 'fairy') drawFairy(0, -24, 1.9, T);
     else if (type === 'ram') { ctx.scale(0.4, 0.4); ctx.translate(20, 0); drawRam(e); }
+    else { e.type = type; drawNewUnit(e, true); }
   }
   ctx.restore();
 }
@@ -325,7 +326,7 @@ function drawHUD() {
   txt(Math.floor(g.mp) + ' / ' + g.mpMax, 496, 24, 13, '#bfe8ff', 'right');
   rrect(346, 34, 150, 16, 8); ctx.fillStyle = '#16102a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
   rrect(348, 36, 146 * g.mp / g.mpMax, 12, 6); ctx.fillStyle = '#7ad7ff'; ctx.fill();
-  for (const s of SPELLS) { const x = 348 + 146 * s.cost / g.mpMax; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x - 1, 36, 2, 12); }
+  for (const s of LOADOUT().map(id => SPELL[id])) { const x = 348 + 146 * s.cost / g.mpMax; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x - 1, 36, 2, 12); }
   panel(770, 8, 500, 56);
   drawPortrait(CH.foe, 804, 36, 21);
   const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0 || (B.kind === 'night' && g.seal > 0));
@@ -354,7 +355,13 @@ function drawHUD() {
 // ============================================================
 //  下方：出兵卡與魔法按鈕
 // ============================================================
-const SPELL_BTNS = [{ id: 'frost', x: 722 }, { id: 'shield', x: 814 }, { id: 'heal', x: 906 }, { id: 'ult', x: 1004 }];
+// 下方的魔法按鈕：帶上場的魔法（最多 4 種，鍵盤 Q W E A）＋星辰隕落（R）
+function spellBtns() {
+  const L = LOADOUT(), n = L.length, four = n >= 4, step = four ? 80 : 92, x0 = four ? 710 : 722, r = four ? 36 : 38;
+  const out = L.map((id, i) => ({ id, x: x0 + i * step, r, key: SLOT_KEYS[i] }));
+  out.push({ id: 'ult', x: x0 + n * step + (four ? 4 : 8), r: four ? 39 : 42, key: 'R' });
+  return out;
+}
 function cardAt(i) { const n = TEAM().length, step = Math.min(130, 666 / Math.max(5, n)); return { x: 10 + i * step, y: BAR_Y + 8, w: step - 8, h: 104 }; }
 function drawCard(type, i) {
   const D = UNIT[type], c = cardAt(i), { x, w, h } = c, fl = cardFlash[type] || 0, y = c.y + (fl > 0 ? 3 : 0);
@@ -390,7 +397,7 @@ function drawCard(type, i) {
   });
 }
 function drawSpellBtn(b) {
-  const isUlt = b.id === 'ult', S = isUlt ? ULT : SPELL[b.id], r = isUlt ? 42 : 38, y = BAR_Y + 56;
+  const isUlt = b.id === 'ult', S = isUlt ? ULT : SPELL[b.id], r = b.r, y = BAR_Y + 56;
   const ready = spellReady(b.id), aiming = aim === b.id, hv = hovered(b.x - r, y - r, r * 2, r * 2);
   if (aiming) drawGlow(b.x, y, r + 34, S.color, 0.9 + Math.sin(T * 8) * 0.1);
   circ(b.x, y, r); fillStroke(isUlt ? '#fff2b0' : '#fff6e8', aiming ? 5 : 3.5);
@@ -412,7 +419,7 @@ function drawSpellBtn(b) {
   rrect(b.x - 30, y + r - 16, 60, 20, 10); ctx.fillStyle = isUlt ? '#ffd84d' : (G.mp >= S.cost ? '#7ad7ff' : '#9a90b0'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
   txt(label, b.x, y + r - 5.5, 12, OUT);
   circ(b.x - r + 6, y - r + 8, 10); ctx.fillStyle = OUT; ctx.fill();
-  txt(S.key, b.x - r + 6, y - r + 8.5, 12, '#ffffff');
+  txt(b.key, b.x - r + 6, y - r + 8.5, 12, '#ffffff');
   hit(b.x - r, y - r, r * 2, r * 2, () => {
     if (G.paused || G.over) return;
     if (isUlt) { if (castSpell('ult')) { lastSpellColor = ULT.color; aim = null; } else SFX.fizzle(); return; }
@@ -425,7 +432,7 @@ function drawBar() {
   ctx.fillStyle = 'rgba(30,22,58,.97)'; ctx.fillRect(0, BAR_Y, W, H - BAR_Y);
   ctx.fillStyle = 'rgba(255,228,107,.55)'; ctx.fillRect(0, BAR_Y, W, 3);
   TEAM().forEach((type, i) => drawCard(type, i));
-  for (const b of SPELL_BTNS) drawSpellBtn(b);
+  for (const b of spellBtns()) drawSpellBtn(b);
   const hx = 1080;
   if (G.owl) { drawOwlPanel(); return; }
   if (ROUTES.length > 1) {
@@ -493,11 +500,11 @@ function drawTooltip() {
       foot = `費用 ${D.cost}・收入 +${D.eco}・血量 ${Math.round(kid.hp * ULV_HP[lv - 1])}${n ? ' ×' + n : ''}・打到核心 -${D.breach + (type === 'ram' && starOn('ram') ? 6 : 0)}`;
     }
   });
-  for (const b of SPELL_BTNS) {
-    const r = b.id === 'ult' ? 42 : 38;
+  for (const b of spellBtns()) {
+    const r = b.r;
     if (hovered(b.x - r, BAR_Y + 56 - r, r * 2, r * 2)) {
       const S = b.id === 'ult' ? ULT : SPELL[b.id];
-      title = S.name; sub = '按 ' + S.key; body = S.desc; x = b.x - 160;
+      title = S.name; sub = '按 ' + b.key; body = S.desc; x = b.x - 160;
       foot = b.id === 'ult' ? '不用魔力，每場只能用一次' : `消耗 ${S.cost} 魔力・冷卻 ${S.cd} 秒・選好後點地圖施放`;
     }
   }
@@ -540,8 +547,12 @@ function drawAimPreview() {
     const { x, y } = pointer;
     circ(x, y, S.r); ctx.fillStyle = S.color + '22'; ctx.fill();
     ctx.setLineDash([12, 8]); ctx.lineDashOffset = -T * 30; ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); ctx.setLineDash([]);
-    if (aim === 'frost') {
-      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#bff0ff'; ctx.stroke(); }
+    if (aim === 'thunder') {
+      let best = null, bd = (S.r + 30) * (S.r + 30);
+      for (const t of G.towers) { const d = dist2(t, { x, y }); if (!t.hidden && d < bd) { bd = d; best = t; } }
+      if (best) { ell(best.x, best.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
+    } else if (TOWER_SPELLS.includes(aim)) {
+      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else {
       for (const u of G.units) {
         const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
@@ -722,7 +733,20 @@ function drawResult() {
     txt(v, cx + 250, cy, 18, OUT, 'right');
   });
   rrect(x + 40, y + 318, w - 80, 92, 16); ctx.fillStyle = win ? '#ffeef6' : '#efeaff'; ctx.fill();
-  if (win) {
+  const rw = win && G.rewards && G.rewards[0];
+  if (rw) {                                              // 過關獎勵：新夥伴、新魔法
+    const pop = Math.min(1, Math.max(0, (G.endT - 2.6) * 3)), cx = x + 92, cy = y + 364;
+    drawGlow(cx, cy, 60 + Math.sin(T * 4) * 6, rw.unit ? '#ffb0d0' : '#9fe6ff', 0.8 * pop);
+    circ(cx, cy, 38 * (0.6 + 0.4 * pop)); fillStroke('#ffffff', 3.5);
+    ctx.save(); circ(cx, cy, 36); ctx.clip();
+    if (rw.unit) { ctx.translate(cx, cy + 32); ctx.scale(0.7, 0.7); drawUnitIcon(rw.unit, 0, 0, 1); } else drawSpellIcon(SPELL[rw.spell].icon, cx, cy, 1.3);
+    ctx.restore();
+    const name = rw.unit ? UNIT[rw.unit].name : SPELL[rw.spell].name;
+    txt(rw.unit ? '新夥伴加入：' + name + '！' : '學會新魔法：' + name + '！', x + 148, y + 340, 21, '#d0508a', 'left');
+    wrapText(rw.unit ? udesc(rw.unit) : SPELL[rw.spell].desc, x + 148, y + 366, w - 210, 18, 14, OUT);
+    const inUse = rw.unit ? save.team.includes(rw.unit) : save.spells.includes(rw.spell);
+    txt(inUse ? '已經自動' + (rw.unit ? '放進出戰隊伍' : '帶上場') + '了！' : '到星星小舖的「' + (rw.unit ? '冒險夥伴' : '魔法書') + '」換上牠吧！', x + 148, y + 398, 13, '#8a6a9a', 'left');
+  } else if (win) {
     const [who, line] = WIN_LINES[LV.id];
     drawPortrait(who, x + 84, y + 364, 30);
     wrapText('「' + line + '」', x + 128, y + 350, w - 190, 22, 17, OUT);
@@ -792,7 +816,7 @@ function drawHelp() {
     if (rh < 60) wrapText(D.desc, 758, y + 38, 460, 15, 13, '#5a4a6a');
     else wrapText(D.desc, 758, y + (rh > 80 ? 50 : 44), 450, 20, 15, '#5a4a6a');
   });
-  txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～6 出兵、Q W E 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
+  txt('操作：點卡片出兵（按住連續派）・點魔法再點地圖施放・點塔看它打得到什麼　鍵盤：1～6 出兵、Q W E A 魔法、R 終極、' + (LV.owl ? 'G 偵察、U 升級咕咕、' : '') + 'T 換路、空白鍵暫停、F 兩倍速', W / 2, 618, 13, '#6a5a7a');
   bigButton(W / 2 - 110, 638, 220, 50, '知道了', () => { showHelp = false; SFX.click(); }, '#ffe46b', 20);
 }
 // 開場時的樓層名稱
@@ -1053,14 +1077,16 @@ function drawShop() {
   txt('過關拿到「新」星星就有星幣：簡單 10、普通 15、困難 20（每顆），每次過關再 +3。', 60, 108, 15, '#ffffff', 'left', 4);
   coinPill(1080, 36, 160, 48);
   secret('coins', 1080, 36, 160, 48, () => { save.coins += 100; writeSave(); cheatFx(1120, 112, '密技：+100 星幣！'); SFX.coin(); });
-  [['units', '夥伴'], ['perks', '強化與服裝']].forEach(([id, label], k) => {
-    const x = 640 + k * 196, y = 38, w = 184, h = 46, on = shopTab === id, hv = hovered(x, y, w, h);
+  [['units', '夥伴'], ['adv', '冒險夥伴'], ['spells', '魔法書'], ['perks', '強化與服裝']].forEach(([id, label], k) => {
+    const x = 470 + k * 152, y = 38, w = 142, h = 46, on = shopTab === id, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
-    txt(label, x + w / 2, y + h / 2 + 1, 19, OUT);
+    txt(label, x + w / 2, y + h / 2 + 1, 18, OUT);
+    if (newBadge(id)) { circ(x + w - 8, y + 6, 9); fillStroke('#ff5a8a', 2.5); txt('!', x + w - 8, y + 6.5, 12, '#ffffff'); }
     hit(x, y, w, h, () => { shopTab = id; SFX.click(); });
     buttons[buttons.length - 1].label = '分頁' + label;
   });
-  if (shopTab === 'units') { drawShopUnits(); shopFooter(); if (upPanel) drawUpPanel(); return; }
+  if (shopTab === 'units' || shopTab === 'adv') { drawShopUnits(shopTab === 'adv' ? REWARD_UNITS : [...BASE_UNITS, ...SHOP_UNITS]); shopFooter(); if (upPanel) drawUpPanel(); return; }
+  if (shopTab === 'spells') { drawSpellBook(); shopFooter(); return; }
   // 永久強化
   SHOP.forEach((it, i) => {
     const x = 60 + (i % 2) * 390, y = 140 + (i >> 1) * 182, w = 372, h = 166, n = save.shop[it.id] | 0, full = n >= it.max, cost = full ? 0 : it.cost[n];
@@ -1125,16 +1151,17 @@ function drawShop() {
 function shopFooter() {
   drawSecretFx();
   bigButton(40, 634, 170, 50, '回選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 18);
-  if (shopTab !== 'units') txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
+  if (shopTab === 'perks') txt('星星總數 ' + totalStars() + '／' + LEVELS.length * 9, 230, 660, 15, '#c9b8e8', 'left');
   roundBtn(1236, 680, 22, 'sound', toggleSound);
   for (const k in shopFlash) shopFlash[k] -= 1 / 60;
 }
 // 夥伴分頁：買新夥伴、決定出戰隊伍
-function drawShopUnits() {
-  ALL_UNITS.forEach((type, i) => {
+function drawShopUnits(list) {
+  if (list === REWARD_UNITS) drawRoadmap(60, 366);
+  list.forEach((type, i) => {
     const D = UNIT[type], col = i % 6, row = Math.floor(i / 6);
     const x = 60 + col * 196 + (row ? 98 : 0), y = 136 + row * 228, w = 184, h = 216;
-    const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type);
+    const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type), rw = rewardOf('unit', type);
     const fl = shopFlash[type] > 0, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(fl ? '#fffbe0' : inTeam ? '#fff2b0' : owned ? '#fff6e8' : '#e4dcef', inTeam ? 4.5 : 3);
     if (hv) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
@@ -1151,7 +1178,8 @@ function drawShopUnits() {
     // 底部按鈕
     const bx = x + 12, by = y + h - 2, bw = w - 24;
     let label, color, act;
-    if (!owned) {
+    if (!owned && rw) { label = '過 ' + rw.at + ' 就會加入'; color = '#ddd4e6'; act = () => SFX.fizzle(); }
+    else if (!owned) {
       const can = save.coins >= D.shop;
       label = '買 ' + D.shop; color = can ? '#ffe46b' : '#ddd4e6';
       act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
@@ -1160,10 +1188,12 @@ function drawShopUnits() {
     const tw = owned ? 78 : bw;                            // 有了以後：左邊上場／休息，右邊升級
     rrect(bx, by - 30 + 4, tw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
     rrect(bx, by - 30, tw, 34, 14); fillStroke(color, 3);
-    if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
+    if (!owned && rw) txt(label, bx + tw / 2, by - 12, 14, '#6a5a80');
+    else if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
     else txt(label, bx + tw / 2, by - 12, 15, OUT);
+    if (!owned && rw) { drawLock(x + w - 26, y + 26, 0.8); }
     hit(x, y, w, h + 6, act);
-    buttons[buttons.length - 1].label = (owned ? '隊伍' : '買') + D.name;
+    buttons[buttons.length - 1].label = (owned ? '隊伍' : rw ? '鎖' : '買') + D.name;
     if (owned) {
       const ux = bx + tw + 8, uw = bw - tw - 8, lv = Math.max(1, save.ulv[type] | 0), full = lv >= 3, uh = hovered(ux, by - 30, uw, 34);
       rrect(ux, by - 30 + 4, uw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
@@ -1186,6 +1216,72 @@ function drawShopUnits() {
       ctx.restore();
       txt(UNIT[type].name, x + 44, y + 76, 11, OUT);
     } else txt('空位', x + 44, y + 44, 14, 'rgba(255,255,255,.5)');
+  }
+}
+// 冒險獎勵：每一關過了會拿到什麼
+function newBadge(tab) {
+  if (tab === 'adv') return REWARD_UNITS.some(u => save.units.includes(u) && !save.seenNew.includes(u));
+  if (tab === 'spells') return SPELLS.some(S => !BASE_SPELLS.includes(S.id) && spellOwned(S.id) && !save.seenNew.includes(S.id));
+  return false;
+}
+function markSeen(list) { let ch = false; for (const id of list) if (!save.seenNew.includes(id)) { save.seenNew.push(id); ch = true; } if (ch) writeSave(); }
+function drawRoadmap(x, y) {
+  markSeen(REWARD_UNITS.filter(u => save.units.includes(u)));
+  const w = 1160, h = 210;
+  panel(x, y, w, h, 22);
+  txt('冒險獎勵：每過一關，就有新的夥伴加入，或學會新的魔法！', x + 24, y + 30, 17, '#ffe46b', 'left', 4);
+  REWARDS.forEach((r, i) => {
+    const cx = x + 56 + i * 95, cy = y + 104, got = clearedLevel(r.at);
+    if (i) { ctx.fillStyle = got ? '#ffe46b' : 'rgba(255,255,255,.2)'; ctx.fillRect(cx - 95 + 34, cy - 2, 95 - 68, 4); }
+    circ(cx, cy, 34); fillStroke(got ? '#fff6e8' : '#5a4a7a', 3, got ? '#ffe46b' : OUT);
+    ctx.save(); circ(cx, cy, 32); ctx.clip();
+    if (!got) ctx.globalAlpha = 0.35;
+    if (r.unit) { ctx.translate(cx, cy + 28); ctx.scale(0.62, 0.62); drawUnitIcon(r.unit, 0, 0, 1); }
+    else drawSpellIcon(SPELL[r.spell].icon, cx, cy, 1.15);
+    ctx.restore();
+    if (!got) drawLock(cx + 22, cy - 22, 0.55);
+    txt(r.at, cx, cy + 50, 14, got ? '#ffe46b' : '#a89ab8');
+    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + 70, 12, got ? '#ffffff' : '#a89ab8');
+    txt(r.unit ? '夥伴' : '魔法', cx, cy - 46, 11, r.unit ? '#ffb0d0' : '#9fe6ff');
+  });
+}
+// 魔法書：選最多 4 種魔法帶上場（鍵盤 Q W E A）
+function toggleSpell(id) {
+  if (!spellOwned(id)) return false;
+  const i = save.spells.indexOf(id);
+  if (i >= 0) { if (save.spells.length <= 1) return false; save.spells.splice(i, 1); }
+  else { if (save.spells.length >= SPELL_MAX) return false; save.spells.push(id); }
+  writeSave();
+  return true;
+}
+function drawSpellBook() {
+  markSeen(SPELLS.filter(S => spellOwned(S.id)).map(S => S.id));
+  SPELLS.forEach((S, i) => {
+    const col = i % 5, row = Math.floor(i / 5), x = 60 + col * 236 + (row ? 118 : 0), y = 128 + row * 226, w = 222, h = 212;
+    const own = spellOwned(S.id), slot = save.spells.indexOf(S.id), on = slot >= 0, rw = rewardOf('spell', S.id), hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 18); fillStroke(on ? '#fff2b0' : own ? '#fff6e8' : '#e4dcef', on ? 4.5 : 3);
+    if (hv && own) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
+    circ(x + w / 2, y + 52, 38); fillStroke(own ? '#efe6ff' : '#cfc6de', 3);
+    ctx.save(); if (!own) ctx.globalAlpha = 0.35; drawSpellIcon(S.icon, x + w / 2, y + 52, 1.35); ctx.restore();
+    if (on) { circ(x + 24, y + 24, 14); ctx.fillStyle = OUT; ctx.fill(); txt(SLOT_KEYS[slot], x + 24, y + 24.5, 15, '#ffe46b'); }
+    if (!own) drawLock(x + w - 28, y + 28, 0.8);
+    txt(S.name, x + w / 2, y + 108, 19, OUT);
+    txt(S.cost + ' 魔力・冷卻 ' + S.cd + ' 秒', x + w / 2, y + 130, 12, '#3f7ab0');
+    wrapText(S.desc, x + 14, y + 150, w - 28, 15, 12, '#5a4a6a');
+    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡';
+    rrect(x + 14, y + h - 36, w - 28, 28, 12); fillStroke(!own ? '#ddd4e6' : on ? '#7be38a' : '#ffffff', 2.5);
+    txt(label, x + w / 2, y + h - 21, 14, own ? OUT : '#6a5a80');
+    hit(x, y, w, h, () => { if (toggleSpell(S.id)) SFX.click(); else SFX.fizzle(); });
+    buttons[buttons.length - 1].label = (own ? '魔法' : '鎖') + S.name;
+  });
+  txt('帶上場的魔法', 236, 618, 18, '#ffe46b', 'left', 4);
+  txt('最多 4 種，順序就是鍵盤 Q W E A。點魔法卡片：帶上場／放回書裡', 236, 642, 13, '#c9b8e8', 'left');
+  for (let i = 0; i < SPELL_MAX; i++) {
+    const x = 836 + i * 98, y = 600, id = save.spells[i];
+    rrect(x, y, 88, 84, 14); fillStroke(id ? '#fff6e8' : 'rgba(255,255,255,.12)', 3, id ? OUT : 'rgba(255,255,255,.35)');
+    circ(x + 14, y + 14, 10); ctx.fillStyle = OUT; ctx.fill(); txt(SLOT_KEYS[i], x + 14, y + 14.5, 12, '#ffffff');
+    if (id) { drawSpellIcon(SPELL[id].icon, x + 44, y + 38, 1); txt(SPELL[id].name, x + 44, y + 72, 11, OUT); }
+    else txt('空位', x + 44, y + 44, 14, 'rgba(255,255,255,.5)');
   }
 }
 // 升級視窗：看清楚每一級多了什麼，再決定要不要花星幣
@@ -1389,7 +1485,8 @@ window.addEventListener('keydown', e => {
   const n = parseInt(e.key, 10);
   if (e.repeat && !(n >= 1 && n <= TEAM_MAX)) return;
   if (n >= 1 && n <= TEAM_MAX) { const ty = TEAM()[n - 1]; if (!ty || !send(ty)) SFX.fizzle(); return; }
-  const k = e.key.toLowerCase(), map = { q: 'frost', w: 'shield', e: 'heal' };
+  const k = e.key.toLowerCase(), map = {};
+  LOADOUT().forEach((id, i) => { map[SLOT_KEYS[i].toLowerCase()] = id; });
   if (map[k]) {
     if (aim === map[k]) aim = null;
     else if (spellReady(map[k])) { aim = map[k]; info = null; SFX.click(); }
@@ -1599,7 +1696,7 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
   setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
-  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
+  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, toggleSpell, grantRewards, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
   get savePanel() { return savePanel; }, setSavePanel: p => { savePanel = p; },
   ev: code => eval(code),                                  // 測試腳本讀寫內部狀態用
 };

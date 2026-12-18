@@ -859,6 +859,7 @@ function drawTower(t, info) {
   const active = !building && t.jam <= 0;
   const skin = t.skin || (LV && LV.skin), dream = skin === 'dream', night = skin === 'night', baseA = newBuild ? 0.45 : 1;
   ctx.save(); ctx.translate(t.x, t.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (t.quakeT > 0) ctx.rotate(Math.sin(T * 26 + t.id) * 0.06);          // 大地震：搖搖晃晃
   if (newBuild) ctx.globalAlpha = 0.45;
   rrect(-27, -18, 54, 18, 6); fillStroke(dream ? '#3f5f8a' : night ? '#4a2a64' : '#7a6aa8', 3.5);
   ell(0, -18, 27, 9); fillStroke(dream ? '#6a90c0' : night ? '#8a4aa8' : '#9a8ac8', 3.5);
@@ -1015,6 +1016,16 @@ function drawTower(t, info) {
         ctx.fillStyle = i % 2 ? '#ffd84d' : '#ff7a3d'; ctx.fill();
       }
       ctx.globalAlpha = 1;
+    } else if (t.jamKind === 'bolt') {                  // 落雷：冒電火花
+      ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 3;
+      for (let i = 0; i < 3; i++) {
+        const a = T * 9 + i * 2.1, x = Math.cos(a) * 20, y = -56 + Math.sin(a * 1.3) * 18;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y + 7); ctx.lineTo(x, y + 9); ctx.lineTo(x + 7, y + 17); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.5; ctx.fillStyle = '#3a3550'; ell(0, -86, 18, 8); ctx.fill(); ell(-10, -82, 10, 6); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (t.jamKind === 'bomb') {                  // 炸到了：冒黑煙
+      for (let i = 0; i < 3; i++) { const k = (T * 1.4 + i / 3) % 1; ctx.globalAlpha = (1 - k) * 0.7; ctx.fillStyle = '#5a5070'; circ(-10 + i * 10, -70 - k * 34, 7 + k * 8); ctx.fill(); }
+      ctx.globalAlpha = 1;
     } else {
       for (let i = 0; i < 3; i++) { const a = T * 5 + i * 2.1; drawStar(Math.cos(a) * 18, -86 + Math.sin(a) * 5, 5, '#ffe46b', OUT, 1.5); }
     }
@@ -1124,10 +1135,30 @@ function drawDreamTower(t, active, spin, baseA) {
 // ============================================================
 //  夥伴
 // ============================================================
+// 過關加入的夥伴（原點在腳底、面向左；呼叫前已經翻好方向）
+function drawNewUnit(u, icon) {
+  const f = icon ? 1.2 : 1;
+  if (u.type === 'windup') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawWindup(u); }
+  else if (u.type === 'imp') { ctx.scale(0.62 * f, 0.62 * f); drawImp(u); }
+  else if (u.type === 'bomber') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawBomber(u); }
+  else if (u.type === 'golem') { ctx.scale((icon ? 0.42 : 0.5), (icon ? 0.42 : 0.5)); drawGolem(u); }
+  else if (u.type === 'treant') { ctx.scale((icon ? 0.36 : 0.46), (icon ? 0.36 : 0.46)); drawTreant(u); }
+  else if (u.type === 'knight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawKnight(u); }
+}
 function drawUnit(u) {
   const D = UNIT[u.type], fly = D.air ? FLY + Math.sin(u.age * 2 + u.id) * 4 : 0;
   ctx.save(); ctx.translate(u.x, u.y - fly); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (u.back > 0) drawGlow(0, -D.h * 0.5, D.h, '#b38bff', 0.7);
+  if (u.hasteT > 0) {                                   // 加速術：腳下的風
+    ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 2.5;
+    for (let i = 0; i < 3; i++) { const k = (T * 3 + i / 3) % 1, x = (u.face > 0 ? -1 : 1) * (14 + k * 26); ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.moveTo(x, -8 - i * 10); ctx.lineTo(x + (u.face > 0 ? -1 : 1) * 14, -8 - i * 10); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+  if (u.rallyT > 0) drawGlow(0, -D.h * 0.5, D.h * 0.9, '#ff8fb8', 0.45 + Math.sin(T * 8) * 0.15);
+  if (u.dash > 0) drawGlow(0, -D.h * 0.5, D.h, '#ff9fd8', 0.6);
+  if (u.mistT > 0) { drawGlow(0, -D.h * 0.5, D.h, '#bfe8ff', 0.8); ctx.globalAlpha = 0.35; }
+  else if (u.phased && UNIT[u.type].phase !== true) ctx.globalAlpha = 0.35;
+  if (u.rew > 0) { ctx.save(); ctx.translate(0, -D.h - 8); ctx.rotate(T * 10); drawGear(0, 0, 9, 6, 0, '#ffd84d', 2); ctx.restore(); }
   if (u.type === 'giant') {
     if (u.face < 0) ctx.scale(-1, 1);
     drawGingerbread(0, 0, 0.42, u.swing > 0 ? Math.sin((1 - u.swing / 0.4) * Math.PI) : 0, u.hp / u.max);
@@ -1144,6 +1175,7 @@ function drawUnit(u) {
     else if (u.type === 'ghost') { ctx.scale(0.56, 0.56); drawGhost(u); }
     else if (u.type === 'fairy') drawFairy(0, -14, 1.5, u.age);
     else if (u.type === 'ram') { ctx.scale(0.42, 0.42); ctx.translate(18, 0); drawRam(u); }
+    else drawNewUnit(u);
   }
   ctx.restore();
   if (u.type === 'fairy' && u.healing) { circ(u.x, u.y, 90); ctx.fillStyle = 'rgba(159,240,200,.07)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(159,240,200,.35)'; ctx.stroke(); }
@@ -1322,5 +1354,20 @@ function drawField() {
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -120); ctx.moveTo(0, 0); ctx.lineTo(80, 0); ctx.lineWidth = 10; ctx.stroke();
     ctx.restore();
   }
+  drawBolts();
   if (G.flashAll > 0) { ctx.fillStyle = `rgba(255,240,180,${G.flashAll * 0.5})`; ctx.fillRect(0, 0, W, H); }
+}
+// 落雷：從天上劈下來的閃電
+function drawBolts() {
+  for (const b of G.bolts) {
+    const k = b.t / 0.5;
+    ctx.save(); ctx.globalAlpha = 1 - k; ctx.lineJoin = 'round';
+    let x = b.x + 10, y = HUD_H;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let i = 1; i <= 7; i++) { y = HUD_H + (b.y - 50 - HUD_H) * i / 7; x = b.x + (i < 7 ? (rnd(i + b.x) - 0.5) * 40 : 0); ctx.lineTo(x, y); }
+    ctx.lineWidth = 10; ctx.strokeStyle = '#fff36b'; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    drawGlow(b.x, b.y - 50, 70, '#fff8a0', 1 - k);
+    ctx.restore();
+  }
 }
