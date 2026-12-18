@@ -777,6 +777,46 @@ function drawDragon(e) {
   fillStroke('#7a5aa8', 4);
   ctx.restore();
 }
+// 虛空魔王諾克斯（沿用原作）：星空斗篷、兩隻漂浮的手、青色的眼睛和水晶王冠
+function drawNox(x, y, s, t, opt = {}) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+  const sad = !!opt.sad;
+  drawGlow(0, -110, 160, '#7a3cff', sad ? 0.15 : 0.4 + Math.sin(t * 2) * 0.1);
+  ctx.beginPath(); ctx.moveTo(-70, -10);
+  for (let i = 0; i <= 10; i++) ctx.lineTo(-70 + i * 14, i % 2 ? 4 + Math.sin(t * 4 + i) * 4 : -14);
+  ctx.lineTo(50, -128); ctx.lineTo(-50, -128); ctx.closePath();
+  fillStroke('#1e1438', 4);
+  ctx.fillStyle = 'rgba(122,240,255,.8)';
+  for (let i = 0; i < 9; i++) { circ(-40 + (i * 37) % 80, -30 - (i * 23) % 90, 1.5 + (i % 3)); ctx.fill(); }
+  const reach = opt.reach || 0;
+  for (const [sd, ph] of [[-1, 0], [1, Math.PI]]) {
+    const hx = (92 + reach * 30) * sd, hy = -96 + Math.sin(t * 2 + ph) * 10 - reach * 20;
+    drawGlow(hx, hy, 26 + reach * 14, '#7af0ff', sad ? 0.2 : 0.5 + reach * 0.3);
+    circ(hx, hy, 14 + reach * 4); fillStroke('#2a1d50', 3);
+    if (reach > 0) for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(hx + k * 7, hy - 10); ctx.lineTo(hx + k * 9, hy - 24 - reach * 4); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#2a1d50'; ctx.stroke(); }
+  }
+  circ(0, -156, 36); fillStroke('#14102a', 4);
+  if (sad) {
+    ctx.strokeStyle = '#d9fbff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (const ex of [-13, 13]) { ctx.beginPath(); ctx.arc(ex, -160, 6, 0.2, Math.PI - 0.2); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(122,240,255,.8)'; ell(-15, -146, 2.5, 4); ctx.fill();
+  } else {
+    drawGlow(-13, -158, 14, '#7af0ff', 0.9); drawGlow(13, -158, 14, '#7af0ff', 0.9);
+    ctx.fillStyle = '#d9fbff'; ell(-13, -158, 7, 4); ctx.fill(); ell(13, -158, 7, 4); ctx.fill();
+  }
+  for (const [cx, hgt, col] of [[-26, 26, '#8a5ae0'], [-12, 38, '#7af0ff'], [0, 48, '#c9a0ff'], [12, 38, '#7af0ff'], [26, 26, '#8a5ae0']]) {
+    ctx.beginPath(); ctx.moveTo(cx - 6, -186); ctx.lineTo(cx, -186 - hgt * (sad ? 0.6 : 1)); ctx.lineTo(cx + 6, -186); ctx.closePath(); fillStroke(sad ? '#6a6488' : col, 2.5);
+  }
+  if (opt.shield > 0) {
+    ctx.globalAlpha = Math.min(1, opt.shield) * (0.25 + Math.sin(t * 12) * 0.08);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + t * 0.6; ctx.lineTo(Math.cos(a) * 140, -110 + Math.sin(a) * 140); }
+    ctx.closePath(); ctx.fillStyle = '#7af0ff'; ctx.fill();
+    ctx.globalAlpha = Math.min(1, opt.shield); ctx.lineWidth = 4; ctx.strokeStyle = '#d9fbff'; ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
 function drawMaster(x, y, s, t) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const br = Math.sin(t * 2) * 1.2;

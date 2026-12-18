@@ -164,6 +164,7 @@ const CHAPTERS = {
   9:  { n: 9,  name: '發條鐘塔', sub: '一層一層往上打，救出師父！', hour: 9, end: '午夜', foe: 'clock', core: '鐘塔核心', music: 'clock' },
   10: { n: 10, name: '夢之彼岸', sub: '在天亮之前，把師父從夢裡叫醒！', hour: 3, end: '天亮', foe: 'raven', core: '霧燈', music: 'dream' },
   11: { n: 11, name: '夢魘之心', sub: '在永夜降臨之前，叫醒整個世界！', hour: 18, end: '永夜', foe: 'night', core: '惡夢水晶', music: 'night' },
+  12: { n: 12, name: '虛空裂縫', sub: '在星光被吞噬之前，關上虛空的大門！', hour: 21, end: '星光熄滅', foe: 'nox', core: '虛空之門', music: 'night' },
 };
 let CH = CHAPTERS[9];
 const TOWER_TYPES = Object.keys(TOWER);
@@ -338,6 +339,35 @@ const LEVELS = [
     core: [690, 420],
     slots: [[500, 505], [400, 465], [590, 515], [460, 325], [310, 455], [1010, 315], [990, 405], [500, 245], [530, 375], [920, 235], [220, 555], [830, 495]],
     start: [[0, 'gear'], [5, 'gear']] },
+  // ---------- 第十二章「虛空裂縫」：諾克斯一開始就蓋好反制塔（避雷針、破魔鏡、重力錨） ----------
+  { id: '12-1', ch: 12, name: '星屑廢墟', theme: 'rift', skin: 'void', towers: [...BASE_T, 'net', 'eye', ...COUNTER_T], ai: 1, coreMul: 1,
+    special: '諾克斯一開始就蓋好了避雷針！落雷會被引走，先用冰霜新星凍住它。',
+    ways: [[[40, 500], [210, 500], [300, 450], [330, 340], [290, 240], [380, 165], [520, 180], [580, 280], [560, 400], [630, 500], [760, 540], [860, 470],
+            [870, 360], [820, 260], [880, 180], [1010, 170], [1080, 250], [1100, 350], [1164, 380]]],
+    core: [1204, 410],
+    slots: [[950, 295], [420, 235], [780, 455], [250, 385], [510, 245], [660, 435], [1000, 225], [380, 315], [620, 355], [800, 365], [250, 295], [500, 335]],
+    start: [[1, 'gear'], [2, 'gear'], [8, 'rod']] },
+  { id: '12-2', ch: 12, name: '倒影深淵', theme: 'abyss', skin: 'void', towers: [...BASE_T, 'net', 'eye', 'rewinder', ...COUNTER_T], ai: 1.3, coreMul: 1.4,
+    special: '路分成上下兩條；岔路口的破魔鏡會照掉加速術和星霧，走遠一點再施法！',
+    ways: [[[40, 500], [210, 500], [300, 450], [380, 330], [500, 230], [650, 180], [800, 200], [900, 270], [1000, 340], [1080, 360], [1164, 360]],
+           [[40, 500], [210, 500], [300, 520], [420, 570], [580, 560], [680, 480], [790, 520], [900, 500], [1000, 400], [1080, 365], [1164, 360]]],
+    core: [1200, 388], sign: [262, 432],
+    slots: [[240, 425], [360, 465], [1050, 435], [950, 375], [1030, 295], [880, 425], [1120, 295], [660, 565], [540, 515], [800, 465], [600, 285], [730, 275]],
+    start: [[3, 'gear'], [4, 'gear'], [0, 'mirror']] },
+  { id: '12-3', ch: 12, name: '吸魔漩渦', theme: 'vortex', skin: 'void', drain: 25, towers: [...BASE_T, 'net', 'eye', 'winder', ...COUNTER_T], ai: 0.95, coreMul: 0.9,
+    special: '諾克斯會定時「虛空吸魔」，把維維的魔力吸走一大半。聽到警告就趕快把魔力用掉！',
+    ways: [[[40, 500], [210, 500], [330, 540], [470, 550], [580, 500], [620, 400], [560, 300], [450, 250], [420, 170], [540, 140], [700, 150], [800, 220],
+            [790, 330], [860, 430], [980, 480], [1060, 420], [1060, 320], [1110, 250], [1166, 300]]],
+    core: [1204, 330],
+    slots: [[550, 195], [680, 275], [930, 395], [530, 445], [640, 195], [520, 355], [720, 355], [850, 325], [1000, 345], [420, 495], [200, 555], [310, 475]],
+    start: [[0, 'gear'], [3, 'gear'], [6, 'anchor']] },
+  { id: '12-4', ch: 12, name: '虛空之門', theme: 'gate', skin: 'void', boss: 'nox', drain: 40, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'winder', ...COUNTER_T], ai: 0.78, coreMul: 0.58,
+    special: '諾克斯親自上陣：「虛空之手」會把跑最前面的夥伴抓回起點，血少時張開虛空護盾。',
+    ways: [[[40, 500], [210, 500], [330, 560], [500, 580], [700, 580], [880, 560], [1020, 500], [1090, 380], [1060, 250], [940, 165], [740, 140], [540, 160],
+            [410, 230], [370, 330], [420, 420], [530, 455], [630, 442]]],
+    core: [680, 410],
+    slots: [[400, 495], [490, 505], [580, 515], [440, 325], [300, 475], [1020, 315], [480, 245], [490, 395], [980, 455], [940, 225], [200, 555], [570, 215]],
+    start: [[0, 'gear'], [5, 'gear'], [7, 'anchor']] },
 ];
 // 螺旋路線：從營地走進鐘面，繞一圈半到中央的鐘錶匠
 for (const L of LEVELS) if (L.spiral) {
@@ -446,7 +476,7 @@ const WIZ_BASE = Object.assign({}, WIZ_PAL);
 // best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
 const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
-  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, diff: 'normal',
+  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
            spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {} };
 }
@@ -494,7 +524,7 @@ function normalizeSave(s) {
   if (Object.values(d.best['9-5'] || {}).some(v => v > 0)) d.unlocked = Math.max(d.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
   d.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
   d.sel = Math.max(0, Math.min(d.unlocked - 1, d.sel | 0));
-  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11']) d[k] = !!d[k];
+  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11', 'seenIntro12', 'seenEnd12']) d[k] = !!d[k];
   grantRewards(d);
   return d;
 }
@@ -603,7 +633,9 @@ function newGame(level, diff) {
     belt: BELTS.length ? { dir: 1, t: 16, warned: false, flip: 0 } : null,
     boss: LV.boss === 'clock' ? { kind: 'clock', windT: 26, warned: false, wind: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
         : LV.boss === 'raven' ? { kind: 'raven', stormT: 24, warned: false, storm: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
-        : LV.boss === 'night' ? { kind: 'night', sealT: 30, warned: false, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+        : LV.boss === 'night' ? { kind: 'night', sealT: 30, warned: false, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
+        : LV.boss === 'nox' ? { kind: 'nox', handT: 30, warned: false, hand: null, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+    drain: LV.drain ? { t: LV.drain - 6, iv: LV.drain, warned: false, fx: 0, took: 0 } : null,
     sleepy: LV.sleep ? { t: LV.sleep - 4, iv: LV.sleep, list: [] } : null, seal: 0,
     owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
     thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
@@ -845,6 +877,7 @@ function breach(u) {
     G.ai.gold += bonus; G.stats.aiEarn += bonus;
     if (B.kind === 'clock') say('clock', B.phases.length ? '齒輪護盾，展開！我還沒輸呢！' : '最後的護盾……全部的發條，轉起來！', 3.6);
     else if (B.kind === 'raven') say('raven', B.phases.length ? '夜帆，升起來！嘎——我還沒輸！' : '最後的夜帆……風啊，把他們吹回去！', 3.6);
+    else if (B.kind === 'nox') say('nox', B.phases.length ? '虛空護盾……星光，照不進虛空！' : '不可能……虛空之門，全部打開吧！', 3.6);
     else say('night', B.phases.length ? '惡夢護盾……你們的光，照不進來！' : '不……我不會消失！最深的惡夢，全部醒來吧！', 3.6);
     SFX.warn();
   }
@@ -886,6 +919,7 @@ function update(dt) {
   owlUpdate(dt);
   thiefUpdate(dt);
   sleepUpdate(dt);
+  drainUpdate(dt);
   moenUpdate(dt);
   G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
@@ -1210,6 +1244,21 @@ const AI_LINES = { clock: {
   rod: ['閃電……也只是另一場惡夢。避雷針，吃掉它。'],
   mirror: ['在鏡子前面，所有的魔法都會醒來……然後消失。'],
   anchor: ['星之門？在夢裡，沒有捷徑。'],
+}, nox: {
+  bolt: ['飛得再高，也逃不出虛空的引力。', '大傢伙？流星會把你砸碎。'],
+  net: ['星屑之網，張開。天上的小光點，全部吞掉。'],
+  eye: ['虛空之眼……躲在影子裡的，我都看得見。'],
+  bomb: ['硬殼？虛空會把它壓碎。'],
+  sand: ['在虛空裡，連時間都會變慢。'],
+  pendulum: ['一大群？剛好讓虛空吃個飽。'],
+  rewinder: ['回去吧。回到什麼都沒有的地方。'],
+  winder: ['轉吧……讓虛空轉得更快。'],
+  swap: ['沒用的東西，就讓它消失在虛空裡。'],
+  bank: ['呵……我聽見糖晶的聲音。存得再多，也會被虛空吞掉。'],
+  up: ['虛空，變得更深了。', '再暗一點……把星光全部吞掉。'],
+  rod: ['雷電？虛空的避雷針，會把它全部吃掉。', '又是落雷。真是學不乖的小星星。'],
+  mirror: ['魔法的光，在虛空之鏡前什麼都不是。'],
+  anchor: ['想跳過我的路？虛空的重力，會把你拉回來。'],
 } };
 function aiSay(key, force) {
   const A = G.ai;
@@ -1297,9 +1346,10 @@ function aiNeeds() {
   if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
   // 反制塔：看到維維一直用新魔法，就蓋專門對付的塔（第一關不會）
   if (G.level >= 1) {
-    need.rod = th.zap > 1.5 ? Math.min(3, 0.8 + th.zap * 0.5) : 0;
-    need.mirror = th.buff > 1.5 ? Math.min(3, 0.8 + th.buff * 0.5) : 0;
-    need.anchor = th.port > 1.5 ? Math.min(3, 0.8 + th.port * 0.5) : 0;
+    const k = LV.ch === 12 ? 0.8 : 1.5;                  // 第十二章：諾克斯一看到新魔法就反制
+    need.rod = th.zap > k ? Math.min(3, 0.8 + th.zap * 0.5) : 0;
+    need.mirror = th.buff > k ? Math.min(3, 0.8 + th.buff * 0.5) : 0;
+    need.anchor = th.port > k ? Math.min(3, 0.8 + th.port * 0.5) : 0;
   }
   // 咕咕一直來照：渡鴉就蓋霧笛，把塔重新藏起來
   if (LV.towers.includes('horn')) need.horn = th.scout > 1.2 ? Math.min(5, 1 + th.scout * 0.5) : 0;
@@ -1373,7 +1423,7 @@ function rewindUpdate() {
   const r = G.rewind;
   if (!r.list.length) return;
   const at = r.list[0];
-  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
+  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : CH.n === 12 ? '虛空的潮水，把他們捲回去！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
   if (G.min >= at) {
     r.list.shift(); r.warned = false; r.wave = 1.2;
     for (const u of G.units) { u.back = 100; burst(u.x, u.y - 20, 4, '#c9a0ff', 80, 4); }
@@ -1404,6 +1454,7 @@ function bossUpdate(dt) {
   B.shield = Math.max(0, B.shield - dt);
   if (B.kind === 'raven') return ravenUpdate(B, dt);
   if (B.kind === 'night') return nightUpdate(B, dt);
+  if (B.kind === 'nox') return noxUpdate(B, dt);
   if (B.wind > 0) { B.wind -= dt; return; }
   B.windT -= dt;
   if (!B.warned && B.windT <= 2.5) { B.warned = true; say('clock', '上緊發條！全部的塔，加速！', 2.6); SFX.warn(); }
@@ -1430,6 +1481,74 @@ function nightUpdate(B, dt) {
     B.sealT = 32; B.warned = false; G.seal = 6;
     if (typeof aim !== 'undefined' && aim && aim !== 'owl') aim = null;
     addText(VIVI.x + 30, VIVI.y - 130, '魔法被封印了！', '#e0b8ff', 20);
+    SFX.storm();
+  }
+}
+
+// ---------- 虛空之門：虛空之手，把跑最前面的 3 隻夥伴抓回起點 ----------
+const HAND_WARN = 3;
+function handTargets() {
+  return G.units.filter(u => !u.dead && !u.phased && !(u.rew > 0) && u.d > 160)
+    .sort((a, b) => b.d / routeLen(b.route) - a.d / routeLen(a.route)).slice(0, G.diff === 'easy' ? 2 : 3);
+}
+function noxUpdate(B, dt) {
+  if (B.hand) {
+    const H = B.hand;
+    H.t -= dt;
+    if (H.t <= 0) {
+      let n = 0;
+      for (const id of H.ids) {
+        const u = G.units.find(o => o.id === id);
+        if (!u || u.dead) continue;
+        u.grab = 0;
+        if (u.phased || u.mistT > 0) { addText(u.x, u.y - 50, '抓不到！', '#bfe8ff', 13); continue; }
+        if (u.shield > 0) { u.shield = 0; addText(u.x, u.y - 50, '護盾擋住了！', '#c9a8ff', 13); continue; }
+        burst(u.x, u.y - 24, 12, '#7a5cff', 170, 4, 'star');
+        u.d = 30 + Math.random() * 30; u.back = 0;
+        const p = pathAt(u.d, u.route); u.x = p.x - p.dy * u.lane; u.y = p.y + p.dx * u.lane * 0.7;
+        burst(u.x, u.y - 24, 10, '#bfa8ff', 140, 4, 'star');
+        n++;
+      }
+      if (n) { addText(CORE.x - 40, CORE.y - 150, '虛空之手抓回了 ' + n + ' 隻！', '#c9b0ff', 18); SFX.rewind(); }
+      B.hand = null;
+    }
+    return;
+  }
+  B.handT -= dt;
+  if (B.handT <= HAND_WARN) {
+    const list = handTargets();
+    B.handT = 32;
+    if (!list.length) { B.handT = 6; return; }
+    for (const u of list) u.grab = HAND_WARN;
+    B.hand = { ids: list.map(u => u.id), t: HAND_WARN };
+    say('nox', '虛空之手……回到起點去吧！', 2.6); SFX.warn();
+    if (!G.tips.hand) { G.tips.hand = 1; say('owl', '被紫色的手盯上了！用魔法護盾或星霧罩住他們，就抓不走咕！', 4.5); }
+  }
+}
+
+// ---------- 第十二章：虛空吸魔（警告 3 秒後，吸走維維一大半的魔力） ----------
+const DRAIN_WARN = 3, DRAIN_K = 0.6;
+function drainUpdate(dt) {
+  const D = G.drain;
+  if (!D) return;
+  D.fx = Math.max(0, D.fx - dt);
+  D.t -= dt;
+  if (!D.warned && D.t <= DRAIN_WARN) {
+    D.warned = true; SFX.warn();
+    say('nox', '虛空，吞掉那小小的魔力吧！', 2.6);
+    if (!G.tips.drain) { G.tips.drain = 1; say('owl', '虛空吸魔要來了！三秒內把魔力用掉，就不會被吸走咕！', 4.5); }
+  }
+  if (D.t <= 0) {
+    D.t = D.iv; D.warned = false; D.fx = 1.2;
+    const take = Math.floor(G.mp * DRAIN_K);
+    D.took = take;
+    if (take > 0) {
+      G.mp -= take;
+      const gold = Math.round(take * 0.8);
+      G.ai.gold += gold; G.stats.aiEarn += gold;
+      addText(VIVI.x + 30, VIVI.y - 130, '魔力被吸走了 -' + take, '#c9b0ff', 20);
+    } else addText(VIVI.x + 30, VIVI.y - 130, '沒有魔力可以吸！', '#ffe46b', 18);
+    burst(VIVI.x, VIVI.y - 60, 14, '#7a5cff', 160, 4, 'star');
     SFX.storm();
   }
 }
@@ -1609,6 +1728,10 @@ function tipsUpdate() {
     else if (L === '11-2') tip('start', 'owl', '惡夢之眼看得穿幽靈。先看清楚它蓋在哪一條路，再決定幽靈走哪邊咕！');
     else if (L === '11-3') tip('start', 'owl', '紫色的圈圈是瞌睡泡泡！先用魔法護盾罩住夥伴，就不會睡著咕。');
     else if (L === '11-4') tip('start', 'owl', '夢魘會定時封印魔法 6 秒。聽到「封印吧」，就趕快把魔法用掉咕！');
+    else if (L === '12-1') tip('start', 'owl', '那根尖尖的是避雷針，落雷會被它引走！先凍住它，或是把落雷劈在它碰不到的地方咕。');
+    else if (L === '12-2') tip('start', 'owl', '岔路口有破魔鏡！加速術、星霧要等夥伴走過鏡子再放咕。');
+    else if (L === '12-3') tip('start', 'owl', '重力錨旁邊，星之門和加速術都沒用。換一條魔法，或先把錨凍住咕！');
+    else if (L === '12-4') tip('start', 'owl', '諾克斯的虛空之手會抓走跑最前面的 3 隻！被盯上時，用護盾或星霧保護他們咕。');
     else tip('start', 'owl', '先派幾個強盜小弟出發！每派一隻，糖晶收入就會增加咕！');
   }
   if (g.towers.some(t => t.type === 'rewinder' && t.build <= 0 && !t.hidden)) tip('rewinder', 'vivi', tname('rewinder') + '蓋好了！先用冰霜新星把它凍住，夥伴就不會被推回去！');
