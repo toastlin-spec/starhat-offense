@@ -193,6 +193,33 @@ const BASE_SPELLS = ['frost', 'shield', 'heal'], SPELL_MAX = 4, SLOT_KEYS = ['Q'
 const TOWER_SPELLS = ['frost', 'thunder', 'quake'];        // 瞄準塔的魔法（其他的是幫夥伴）
 function spellOwned(id) { const r = rewardOf('spell', id); return BASE_SPELLS.includes(id) || !!r && clearedLevel(r.at); }
 function LOADOUT() { return save.spells; }
+// ---------- 魔法升級：用星幣升到 Lv3。Lv2 冷卻 -15%、範圍 +10%；Lv3 再學會星級效果 ----------
+const SPELL_STAR = {
+  frost:   { name: '絕對零度', desc: '凍住的時間變成 5 秒。' },
+  shield:  { name: '星光堡壘', desc: '護盾變厚 60%，擋得住更多傷害。' },
+  heal:    { name: '生命之泉', desc: '夥伴的血直接回滿。' },
+  haste:   { name: '疾風術',   desc: '持續 9 秒，跑快 80%。' },
+  thunder: { name: '雷霆雙擊', desc: '一次劈 2 座塔。' },
+  portal:  { name: '遠方之門', desc: '傳送的距離變成 1.5 倍。' },
+  quake:   { name: '地裂天崩', desc: '持續 9 秒，塔的攻擊速度只剩 30%。' },
+  mist:    { name: '濃霧',     desc: '隱身的時間變成 5 秒。' },
+  rally:   { name: '英雄號角', desc: '撞到核心的傷害變 3 倍。' },
+};
+function slv(id) { return save.useShop === false ? 1 : Math.max(1, Math.min(3, (save.slv || {})[id] | 0)); }
+function sStar(id) { return slv(id) >= 3; }
+function spellCd(id) { return Math.round(SPELL[id].cd * (slv(id) >= 2 ? 0.85 : 1) * 10) / 10; }
+function spellR(id) { return Math.round(SPELL[id].r * (slv(id) >= 2 ? 1.1 : 1)); }
+function slvCost(id, lv = Math.max(1, save.slv[id] | 0)) {
+  if (lv >= 3) return 0;
+  const c = SPELL[id].cost;
+  return Math.round((lv === 1 ? 20 + c * 0.6 : 45 + c * 1.2) / 5) * 5;
+}
+function upgradeSpell(id) {
+  const lv = Math.max(1, save.slv[id] | 0), cost = slvCost(id, lv);
+  if (!spellOwned(id) || lv >= 3 || save.coins < cost) return false;
+  save.coins -= cost; save.slv[id] = lv + 1; writeSave();
+  return true;
+}
 const SPELL = Object.fromEntries(SPELLS.map(s => [s.id, s]));
 // 第十章：咕咕偵察。飛到點的地方照亮一圈，把霧裡的塔照出來（升級要花糖晶）
 const OWL_LV = [null,
@@ -421,7 +448,7 @@ const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
-           spells: BASE_SPELLS.slice(), got: [], seenNew: [] };
+           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {} };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -456,6 +483,8 @@ function normalizeSave(s) {
   const ownSpell = id => BASE_SPELLS.includes(id) || REWARDS.some(r => r.spell === id && Object.values(d.best[r.at] || {}).some(v => v > 0));
   if (Array.isArray(s.spells)) for (const id of s.spells) if (SPELL[id] && ownSpell(id) && !d.spells.includes(id) && d.spells.length < SPELL_MAX) d.spells.push(id);
   if (!d.spells.length) d.spells = BASE_SPELLS.slice();
+  d.slv = {};
+  for (const S of SPELLS) { const v = s.slv && s.slv[S.id] | 0; if (v > 1 && ownSpell(S.id)) d.slv[S.id] = Math.min(3, v); }
   d.ulv = {};
   for (const id of d.units) { const v = s.ulv && s.ulv[id] | 0; if (v > 1) d.ulv[id] = Math.min(3, v); }
   if (!DIFF[d.diff]) d.diff = 'normal';
@@ -659,22 +688,24 @@ function castSpell(id, x, y) {
     return true;
   }
   if (y < HUD_H || y > BAR_Y) return false;
-  const S = SPELL[id];
-  G.mp -= S.cost; G.cd[id] = S.cd;
+  const S = SPELL[id], R = spellR(id), star = sStar(id);
+  G.mp -= S.cost; G.cd[id] = spellCd(id);
   G.beams.push({ x0: tip.x, y0: tip.y, x1: x, y1: y, t: 0, dur: 0.3, color: S.color });
-  ring(x, y, S.r, S.color, 0.55, 0.15);
-  const r2 = S.r * S.r, th = G.ai.threat;
+  ring(x, y, R, S.color, 0.55, 0.15);
+  const r2 = R * R, th = G.ai.threat;
   let blocked = 0;
   if (id === 'thunder') th.zap += 1; else if (id === 'quake') th.zap += 1.2;
   else if (id === 'haste' || id === 'mist' || id === 'rally') th.buff += 1;
   if (id === 'portal') th.port += 1.2; else if (id === 'haste') th.port += 0.3;
   if (id === 'frost') {
-    for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) jamTower(t, 3.5, 'ice');
+    for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) jamTower(t, star ? 5 : 3.5, 'ice');
     burst(x, y, 26, '#e8faff', 220, 4, 'star');
     SFX.freeze();
-  } else if (id === 'thunder') {                        // 落雷：最近的一座塔
-    let best = null, bd = (S.r + 30) * (S.r + 30);
-    for (const t of G.towers) { const d = dist2(t, { x, y }); if (d < bd) { bd = d; best = t; } }
+  } else if (id === 'thunder') {                        // 落雷：最近的一座塔（Lv3 雷霆雙擊：最近的兩座）
+    const near = G.towers.filter(t => dist2(t, { x, y }) < (R + 30) * (R + 30)).sort((a, b) => dist2(a, { x, y }) - dist2(b, { x, y }));
+    const list = near.slice(0, star ? 2 : 1);
+    if (!list.length) list.push(null);
+    for (let best of list) {
     const rod = best && coveredBy('rod', best);
     if (rod) {                                          // 避雷針把雷引走了
       G.bolts.push({ x: rod.x, y: rod.y - 50, t: 0 });
@@ -690,12 +721,13 @@ function castSpell(id, x, y) {
       else jamTower(best, 6, 'bolt');
     }
     burst(tx, ty - 40, 22, '#fff8a0', 200, 4, 'star');
+    }
     G.flashAll = Math.max(G.flashAll || 0, 0.15);
     SFX.boom();
   } else if (id === 'quake') {                          // 大地震：範圍內的塔變慢
-    for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) {
+    for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) {
       if (coveredBy('rod', t)) { addText(t.x, t.y - 74, '穩住了！', '#fff36b', 14); continue; }   // 避雷針旁邊的塔不怕地震
-      t.quakeT = 7; addText(t.x, t.y - 74, '搖搖晃晃！', '#e8c08a', 15);
+      t.quakeT = star ? 9 : 7; t.quakeK = star ? 0.3 : 0.5; addText(t.x, t.y - 74, '搖搖晃晃！', '#e8c08a', 15);
     }
     G.quake = 0.8;
     burst(x, y, 30, '#d9a066', 240, 5);
@@ -704,15 +736,15 @@ function castSpell(id, x, y) {
     for (const u of G.units) {
       const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
       if ((u.x - x) * (u.x - x) + dy * dy > r2) continue;
-      if (id === 'shield') { u.shield = Math.max(u.shield, u.max * 0.45); u.shieldT = 7; }
-      else if (id === 'haste') { u.hasteT = 6; burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 4, '#ffd08a', 70, 3); }
-      else if (id === 'mist') { u.mistT = 3.5; u.phased = true; }
-      else if (id === 'rally') { u.rallyT = 10; burst(u.x, u.y - D.h - (D.air ? FLY : 0), 3, '#ff8fb8', 50, 3, 'star'); }
+      if (id === 'shield') { u.shield = Math.max(u.shield, u.max * (star ? 0.72 : 0.45)); u.shieldT = 7; }
+      else if (id === 'haste') { u.hasteT = star ? 9 : 6; u.hasteK = star ? 1.8 : 1.6; burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 4, '#ffd08a', 70, 3); }
+      else if (id === 'mist') { u.mistT = star ? 5 : 3.5; u.phased = true; }
+      else if (id === 'rally') { u.rallyT = 10; u.rallyK = star ? 3 : 2; burst(u.x, u.y - D.h - (D.air ? FLY : 0), 3, '#ff8fb8', 50, 3, 'star'); }
       else if (id === 'portal') {
         if (u.back > 0) continue;
         if (coveredBy('anchor', u)) { if (!blocked++) addText(u.x, u.y - D.h - 16, '被重力錨抓住了！', '#c9a8ff', 15); continue; }
         const from = { x: u.x, y: u.y };
-        let to = Math.min(routeLen(u.route) - 30, u.d + 170);
+        let to = Math.min(routeLen(u.route) - 30, u.d + (star ? 255 : 170));
         for (let dd = u.d + 10; dd <= to; dd += 10) if (coveredBy('anchor', pathAt(dd, u.route))) { to = dd - 10; if (!blocked++) addText(u.x, u.y - D.h - 16, '重力錨擋住了星之門！', '#c9a8ff', 15); break; }
         if (to <= u.d) continue;
         u.d = to;
@@ -721,10 +753,10 @@ function castSpell(id, x, y) {
         G.beams.push({ x0: from.x, y0: from.y - 20, x1: u.x, y1: u.y - 20, t: 0, dur: 0.45, color: '#c9a8ff' });
         burst(u.x, u.y - 20, 6, '#e0d0ff', 90, 3, 'star');
       }
-      else { u.hp = Math.min(u.max, u.hp + u.max * 0.6); u.sleep = 0; burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
+      else { u.hp = Math.min(u.max, u.hp + u.max * (star ? 1 : 0.6)); u.sleep = 0; burst(u.x, u.y - D.h * 0.5 - (D.air ? FLY : 0), 5, '#9ff0b0', 60, 3, 'plus'); }
     }
     if (id === 'shield' || id === 'mist') SFX.shield(); else if (id === 'heal') SFX.heal(); else SFX.star();
-    if (id === 'portal') ring(x, y, S.r * 0.6, '#ffffff', 0.4, 0.2);
+    if (id === 'portal') ring(x, y, R * 0.6, '#ffffff', 0.4, 0.2);
   }
   G.stats.spells++;
   return true;
@@ -785,7 +817,7 @@ function killUnit(u) {
 }
 function breach(u) {
   u.dead = true;
-  const D = UNIT[u.type], power = (D.breach + (u.type === 'ram' && starOn('ram') ? 6 : 0)) * (u.rallyT > 0 ? 2 : 1);
+  const D = UNIT[u.type], power = (D.breach + (u.type === 'ram' && starOn('ram') ? 6 : 0)) * (u.rallyT > 0 ? u.rallyK || 2 : 1);
   G.ai.threat.leak += D.breach * 0.5;
   if (D.steal) {                                        // 小惡魔：偷金幣、帶回糖晶
     const star = starOn(u.type), take = Math.min(G.ai.gold, star ? 35 : D.steal), back = star ? 25 : 15;
@@ -921,7 +953,7 @@ function updateUnits(dt) {
       const s = Math.min(u.back, 240 * dt);
       u.d = Math.max(0, u.d - s); u.back -= s;
     } else {
-      let v = D.speed * (1 - slow) * (u.type === 'bat' && starOn('bat') ? 1.3 : 1) * (u.hasteT > 0 && !u.anchored ? 1.6 : 1) * (u.dash > 0 ? 2.4 : 1);
+      let v = D.speed * (1 - slow) * (u.type === 'bat' && starOn('bat') ? 1.3 : 1) * (u.hasteT > 0 && !u.anchored ? u.hasteK || 1.6 : 1) * (u.dash > 0 ? 2.4 : 1);
       u.moving = true;
       u.belt = 0;
       if (g.belt && !D.air && u.route === 0) for (const b of BELTS) if (u.d >= b.d0 && u.d <= b.d1) { u.belt = g.belt.dir; v *= g.belt.dir > 0 ? 1.6 : 0.45; }
@@ -1006,7 +1038,7 @@ function updateTowers(dt) {
     }
     if (t.quakeT > 0) t.quakeT -= dt;
     if (t.jam > 0) { t.jam -= dt * WIND_JAM[t.boost]; continue; }
-    t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind * (t.quakeT > 0 ? 0.5 : 1);
+    t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind * (t.quakeT > 0 ? t.quakeK || 0.5 : 1);
     if (t.type === 'sand' || TOWER[t.type].aura || t.cd > 0) continue;
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'mirror') {                            // 破魔鏡：解除夥伴身上的魔法

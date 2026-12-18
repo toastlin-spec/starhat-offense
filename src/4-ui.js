@@ -403,8 +403,9 @@ function drawSpellBtn(b) {
   circ(b.x, y, r); fillStroke(isUlt ? '#fff2b0' : '#fff6e8', aiming ? 5 : 3.5);
   if (hv && ready) { circ(b.x, y, r - 4); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
   drawSpellIcon(S.icon, b.x, y - 5, 1.3);
+  if (!isUlt && slv(b.id) > 1) for (let k = 0; k < slv(b.id); k++) drawStar(b.x + r - 10 - k * 11, y - r + 8, 5, sStar(b.id) ? '#ffe46b' : '#fff6c0', OUT, 1.2);
   if (!isUlt && G.cd[b.id] > 0) {
-    ctx.beginPath(); ctx.moveTo(b.x, y); ctx.arc(b.x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.cd[b.id] / S.cd); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(b.x, y); ctx.arc(b.x, y, r - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.cd[b.id] / spellCd(b.id)); ctx.closePath();
     ctx.fillStyle = 'rgba(30,22,58,.6)'; ctx.fill();
     txt(String(Math.ceil(G.cd[b.id])), b.x, y - 4, 22, '#ffffff', 'center', 5);
   } else if (!ready) { circ(b.x, y, r - 2); ctx.fillStyle = 'rgba(30,22,58,.5)'; ctx.fill(); }
@@ -505,7 +506,8 @@ function drawTooltip() {
     if (hovered(b.x - r, BAR_Y + 56 - r, r * 2, r * 2)) {
       const S = b.id === 'ult' ? ULT : SPELL[b.id];
       title = S.name; sub = '按 ' + b.key; body = S.desc; x = b.x - 160;
-      foot = b.id === 'ult' ? '不用魔力，每場只能用一次' : `消耗 ${S.cost} 魔力・冷卻 ${S.cd} 秒・選好後點地圖施放`;
+      foot = b.id === 'ult' ? '不用魔力，每場只能用一次' : `Lv${slv(b.id)}・消耗 ${S.cost} 魔力・冷卻 ${spellCd(b.id)} 秒・選好後點地圖施放`;
+      if (b.id !== 'ult' && sStar(b.id)) extra = '★ ' + SPELL_STAR[b.id].name + '：' + SPELL_STAR[b.id].desc;
     }
   }
   if (G.owl) {
@@ -542,23 +544,23 @@ function drawTooltip() {
 function drawAimPreview() {
   if (!aim || aim === 'ult') return;
   if (aim === 'owl') return drawOwlAim();
-  const S = SPELL[aim];
+  const S = SPELL[aim], SR = spellR(aim);
   if (pointer.in && !lastTouch && pointer.y > HUD_H && pointer.y < BAR_Y) {
     const { x, y } = pointer;
-    circ(x, y, S.r); ctx.fillStyle = S.color + '22'; ctx.fill();
+    circ(x, y, SR); ctx.fillStyle = S.color + '22'; ctx.fill();
     ctx.setLineDash([12, 8]); ctx.lineDashOffset = -T * 30; ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); ctx.setLineDash([]);
     if (aim === 'thunder') {
-      let best = null, bd = (S.r + 30) * (S.r + 30);
+      let best = null, bd = (SR + 30) * (SR + 30);
       for (const t of G.towers) { const d = dist2(t, { x, y }); if (!t.hidden && d < bd) { bd = d; best = t; } }
       const rod = best && coveredBy('rod', best);
       if (rod) { ell(rod.x, rod.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#ff8a8a'; ctx.stroke(); txt('會被避雷針引走！', rod.x, rod.y - 130, 14, '#ff9f9f', 'center', 4); }
       else if (best) { ell(best.x, best.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else if (TOWER_SPELLS.includes(aim)) {
-      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
+      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (SR + 20) * (SR + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else {
       for (const u of G.units) {
         const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
-        if ((u.x - x) * (u.x - x) + dy * dy <= S.r * S.r) { circ(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.6 + 4); ctx.lineWidth = 2; ctx.strokeStyle = S.color; ctx.stroke(); }
+        if ((u.x - x) * (u.x - x) + dy * dy <= SR * SR) { circ(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.6 + 4); ctx.lineWidth = 2; ctx.strokeStyle = S.color; ctx.stroke(); }
       }
     }
   }
@@ -1056,7 +1058,7 @@ function drawTeamStrip(x, y) {
   hit(x, y, w, h, () => { SFX.click(); shopTab = 'units'; goShop(); });
   buttons[buttons.length - 1].label = '編隊';
 }
-function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; }
+function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; }
 function shopIcon(id, x, y) {
   if (id === 'hp') drawSpellIcon('heal', x, y, 1.3);
   else if (id === 'gold') drawCrystal(x, y, 1.8);
@@ -1088,7 +1090,7 @@ function drawShop() {
     buttons[buttons.length - 1].label = '分頁' + label;
   });
   if (shopTab === 'units' || shopTab === 'adv') { drawShopUnits(shopTab === 'adv' ? REWARD_UNITS : [...BASE_UNITS, ...SHOP_UNITS]); shopFooter(); if (upPanel) drawUpPanel(); return; }
-  if (shopTab === 'spells') { drawSpellBook(); shopFooter(); return; }
+  if (shopTab === 'spells') { drawSpellBook(); shopFooter(); if (spUpPanel) drawSpellUpPanel(); return; }
   // 永久強化
   SHOP.forEach((it, i) => {
     const x = 60 + (i % 2) * 390, y = 140 + (i >> 1) * 182, w = 372, h = 166, n = save.shop[it.id] | 0, full = n >= it.max, cost = full ? 0 : it.cost[n];
@@ -1268,13 +1270,21 @@ function drawSpellBook() {
     if (on) { circ(x + 24, y + 24, 14); ctx.fillStyle = OUT; ctx.fill(); txt(SLOT_KEYS[slot], x + 24, y + 24.5, 15, '#ffe46b'); }
     if (!own) drawLock(x + w - 28, y + 28, 0.8);
     txt(S.name, x + w / 2, y + 108, 19, OUT);
-    txt(S.cost + ' 魔力・冷卻 ' + S.cd + ' 秒', x + w / 2, y + 130, 12, '#3f7ab0');
+    txt(S.cost + ' 魔力・冷卻 ' + spellCd(S.id) + ' 秒', x + w / 2, y + 130, 12, '#3f7ab0');
     wrapText(S.desc, x + 14, y + 150, w - 28, 15, 12, '#5a4a6a');
-    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡';
-    rrect(x + 14, y + h - 36, w - 28, 28, 12); fillStroke(!own ? '#ddd4e6' : on ? '#7be38a' : '#ffffff', 2.5);
-    txt(label, x + w / 2, y + h - 21, 14, own ? OUT : '#6a5a80');
+    if (own) { const lv = Math.max(1, save.slv[S.id] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
+    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? 112 : w - 28;
+    rrect(x + 14, y + h - 36, tw, 28, 12); fillStroke(!own ? '#ddd4e6' : on ? '#7be38a' : '#ffffff', 2.5);
+    txt(label, x + 14 + tw / 2, y + h - 21, 14, own ? OUT : '#6a5a80');
     hit(x, y, w, h, () => { if (toggleSpell(S.id)) SFX.click(); else SFX.fizzle(); });
     buttons[buttons.length - 1].label = (own ? '魔法' : '鎖') + S.name;
+    if (own) {
+      const ux = x + 14 + tw + 8, uw = w - 28 - tw - 8, uy = y + h - 36, full = (save.slv[S.id] | 0) >= 3, uh = hovered(ux, uy, uw, 28);
+      rrect(ux, uy - (uh ? 2 : 0), uw, 28, 12); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 2.5);
+      txt(full ? '★ 滿級' : '升級', ux + uw / 2, uy + 15 - (uh ? 2 : 0), 14, OUT);
+      hit(ux, uy, uw, 28, () => { spUpPanel = S.id; SFX.click(); });
+      buttons[buttons.length - 1].label = '升級魔法' + S.name;
+    }
   });
   txt('帶上場的魔法', 236, 618, 18, '#ffe46b', 'left', 4);
   txt('最多 4 種，順序就是鍵盤 Q W E A。點魔法卡片：帶上場／放回書裡', 236, 642, 13, '#c9b8e8', 'left');
@@ -1285,6 +1295,46 @@ function drawSpellBook() {
     if (id) { drawSpellIcon(SPELL[id].icon, x + 44, y + 38, 1); txt(SPELL[id].name, x + 44, y + 72, 11, OUT); }
     else txt('空位', x + 44, y + 44, 14, 'rgba(255,255,255,.5)');
   }
+}
+// 魔法升級視窗
+let spUpPanel = null;
+function drawSpellUpPanel() {
+  const id = spUpPanel, S = SPELL[id], lv = Math.max(1, save.slv[id] | 0), cost = slvCost(id, lv), SK = SPELL_STAR[id];
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.7)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {});
+  const x = 300, y = 96, w = 680, h = 520;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  circ(x + 96, y + 104, 62); fillStroke('#efe6ff', 4);
+  drawSpellIcon(S.icon, x + 96, y + 104, 2.2);
+  txt(S.name, x + 186, y + 72, 34, OUT, 'left');
+  for (let k = 0; k < 3; k++) drawStar(x + 200 + k * 34, y + 122, 13, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 2.5);
+  txt('Lv' + lv, x + 312, y + 123, 22, '#d0508a', 'left');
+  wrapText(S.desc, x + 186, y + 160, w - 220, 20, 14, '#8a6a9a');
+  const cd2 = Math.round(S.cd * 0.85 * 10) / 10, r2 = Math.round(S.r * 1.1);
+  const rows = [
+    ['Lv1', '冷卻 ' + S.cd + ' 秒・範圍 ' + S.r, ''],
+    ['Lv2', '冷卻 ' + cd2 + ' 秒（-15%）・範圍 ' + r2 + '（+10%）', ''],
+    ['Lv3', '同 Lv2', '★ 星級效果「' + SK.name + '」：' + SK.desc],
+  ];
+  rows.forEach(([name, a, b], i) => {
+    const ry = y + 214 + i * 74, on = i + 1 === lv, done = i + 1 < lv;
+    rrect(x + 40, ry, w - 80, 64, 16); fillStroke(on ? '#fff2b0' : done ? '#efe6ff' : '#ffffff', on ? 4 : 2.5);
+    txt(name, x + 82, ry + 32, 22, i === 2 ? '#d0508a' : OUT);
+    txt(a, x + 130, ry + (b ? 21 : 33), 17, OUT, 'left');
+    if (b) wrapText(b, x + 130, ry + 44, w - 200, 18, 14, '#6a4ab0');
+    if (on) txt('現在', x + w - 60, ry + 33, 15, '#d0508a', 'right');
+    else if (done) txt('✓', x + w - 60, ry + 33, 20, '#3f9a45', 'right');
+  });
+  if (save.useShop === false) txt('（商店的強化現在是關閉的，升級在戰鬥裡暫時不會生效）', W / 2, y + 448, 13, '#d0508a');
+  if (lv < 3) {
+    const can = save.coins >= cost;
+    bigButton(x + 60, y + h - 76, 300, 58, '升到 Lv' + (lv + 1) + '　' + cost + ' 星幣', () => {
+      if (upgradeSpell(id)) SFX.star(); else SFX.fizzle();
+    }, can ? '#ffe46b' : '#ddd4e6', 20);
+    if (!can) txt('星幣還不夠（有 ' + save.coins + '）', x + 210, y + h - 92, 13, '#d0508a');
+  } else txt('已經是最強的' + S.name + '了！', x + 210, y + h - 47, 18, '#d0508a');
+  bigButton(x + w - 230, y + h - 76, 170, 58, '關閉', () => { spUpPanel = null; SFX.click(); }, '#fff6e8', 20);
 }
 // 升級視窗：看清楚每一級多了什麼，再決定要不要花星幣
 let upPanel = null;
@@ -1698,7 +1748,7 @@ if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
   setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
-  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, toggleSpell, grantRewards, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
+  get save() { return save; }, SHOP, OUTFITS, buyShop, buyOutfit, perk, buyUnit, toggleTeam, toggleSpell, grantRewards, upgradeSpell, ALL_UNITS, TEAM, setShopTab: t => { shopTab = t; }, parseSaveFile, saveFileText, useSave, normalizeSave, goShop,
   get savePanel() { return savePanel; }, setSavePanel: p => { savePanel = p; },
   ev: code => eval(code),                                  // 測試腳本讀寫內部狀態用
 };
