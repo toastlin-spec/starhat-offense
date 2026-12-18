@@ -1048,6 +1048,7 @@ function drawTower(t, info) {
   for (let i = 0; i < t.lv; i++) drawStar(-(t.lv - 1) * 7 + i * 14, -8, 5, '#ffe46b', OUT, 1.5);
   const spin = active ? t.spin : 0;
   if (COUNTER_T.includes(t.type)) drawCounterTower(t, active);
+  else if (t.type === 'hole') drawHoleTower(t, active);
   else if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
   else if (t.type === 'net') {
     // 捕夢網：長柄上掛著一個大圓網，下面垂著羽毛
@@ -1234,6 +1235,24 @@ function drawTower(t, info) {
 
 // 渡鴉的夢境塔（第十章）：和發條塔一樣的功能，不一樣的長相
 // 反制塔：避雷針、破魔鏡、重力錨
+// 黑洞塔：石柱上一顆黑色的球，外面繞著發光的星環
+function drawHoleTower(t, active) {
+  const on = t.holeT > 0;
+  ctx.beginPath(); ctx.moveTo(-12, -18); ctx.lineTo(-8, -48); ctx.lineTo(8, -48); ctx.lineTo(12, -18); ctx.closePath(); fillStroke('#2a2c58', 3);
+  ctx.fillStyle = 'rgba(122,240,255,.5)'; ctx.fillRect(-1.5, -44, 3, 22);
+  ctx.save(); ctx.translate(0, -70);
+  drawGlow(0, 0, on ? 48 : 34, '#7a5cff', active ? (on ? 0.8 : 0.45 + Math.sin(T * 3) * 0.1) : 0.1);
+  const rot = active ? T * (on ? 5 : 1.5) : 0;
+  ctx.save(); ctx.rotate(-0.35); ctx.scale(1, 0.38);
+  ctx.beginPath(); ctx.arc(0, 0, 27, Math.PI, Math.PI * 2); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = active ? '#7af0ff' : '#5a6a8a'; ctx.stroke();
+  ctx.restore();
+  circ(0, 0, on ? 18 : 15); const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 18); bg.addColorStop(0, '#2a1a60'); bg.addColorStop(1, '#000008'); ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+  if (active) for (let i = 0; i < 4; i++) { const a = rot + i * Math.PI / 2, r = 10; ctx.fillStyle = 'rgba(190,160,255,.8)'; circ(Math.cos(a) * r, Math.sin(a) * r * 0.6, 1.6); ctx.fill(); }
+  ctx.save(); ctx.rotate(-0.35); ctx.scale(1, 0.38);
+  ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = active ? '#c9a0ff' : '#6a6a8a'; ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
 function drawCounterTower(t, active) {
   if (t.type === 'rod') {
     // 避雷針：細長的鐵桿，頂端一顆銅球，纏著線圈；運作時冒小電花
@@ -1541,12 +1560,26 @@ function drawField() {
   drawBubbles();
   // 惡夢之眼盯著的範圍、反制塔罩住的範圍
   const ZONE = { eye: ['rgba(200,140,255,.06)', 'rgba(220,170,255,.4)'], rod: ['rgba(255,243,107,.05)', 'rgba(255,243,107,.4)'],
-                 mirror: ['rgba(191,232,255,.05)', 'rgba(191,232,255,.4)'], anchor: ['rgba(169,139,255,.09)', 'rgba(190,160,255,.55)'] };
+                 mirror: ['rgba(191,232,255,.05)', 'rgba(191,232,255,.4)'], anchor: ['rgba(169,139,255,.09)', 'rgba(190,160,255,.55)'],
+                 hole: ['rgba(80,50,160,.07)', 'rgba(150,110,255,.45)'] };
   for (const t of G.towers) {
     const z = ZONE[t.type];
     if (!z || t.build > 0 || t.hidden || t.jam > 0) continue;
     circ(t.x, t.y, tstat(t).range); ctx.fillStyle = z[0]; ctx.fill();
     ctx.setLineDash([4, 10]); ctx.lineDashOffset = t.type === 'anchor' ? T * 12 : 0; ctx.lineWidth = 2; ctx.strokeStyle = z[1]; ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 黑洞：張開的時候，路中間出現吸人的漩渦
+  for (const t of G.towers) {
+    if (!(t.holeT > 0) || !t.holeD || t.hidden) continue;
+    const k = Math.min(1, t.holeT * 3);
+    for (const c of t.holeD) if (c) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1, 0.55); ctx.globalAlpha = k;
+      const vg = ctx.createRadialGradient(0, 0, 4, 0, 0, 80); vg.addColorStop(0, 'rgba(0,0,10,.9)'); vg.addColorStop(0.5, 'rgba(60,30,140,.45)'); vg.addColorStop(1, 'rgba(60,30,140,0)');
+      circ(0, 0, 80); ctx.fillStyle = vg; ctx.fill();
+      ctx.rotate(-T * 6); ctx.lineWidth = 3;
+      for (let arm = 0; arm < 4; arm++) { ctx.beginPath(); for (let i = 0; i < 26; i++) { const r = 6 + i * 3, a = arm * Math.PI / 2 + i * 0.22; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.strokeStyle = arm % 2 ? 'rgba(122,240,255,.6)' : 'rgba(190,160,255,.6)'; ctx.stroke(); }
+      ctx.restore();
+    }
   }
   // 沙漏塔的減速範圍
   for (const t of G.towers) {

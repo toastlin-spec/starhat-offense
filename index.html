@@ -943,7 +943,7 @@ const UNIT = {
   knight:  { name: '水晶騎士',   from: '鏡子迷宮的騎士', cost: 85, hp: 420, speed: 46, eco: 1.8, breach: 5, gap: 0.3, unlock: 40, r: 17, h: 60, charge: true,
              desc: '每 7 秒衝鋒 2 秒：速度變 2.4 倍、不會被減速、受到的傷害減半。', th: { swarm: 0.8, armor: 0.5 } },
   mknight: { name: '鏡盾騎士',   from: '倒影深淵的騎士', cost: 80, hp: 380, speed: 42, eco: 1.7, breach: 3, gap: 0.3, unlock: 30, r: 17, h: 60, ward: 90,
-             desc: () => `鏡盾護住身邊的夥伴：不怕${tname('mirror')}、${tname('anchor')}和虛空之手。`, th: { swarm: 0.6, armor: 0.4 } },
+             desc: () => `鏡盾護住身邊的夥伴：不怕${tname('mirror')}、${tname('anchor')}、黑洞塔和虛空之手。`, th: { swarm: 0.6, armor: 0.4 } },
   moth:    { name: '星光飛蛾',   from: '吸魔漩渦的飛蛾', cost: 40, hp: 90, speed: 64, eco: 1.3, breach: 1, gap: 0.2, unlock: 15, r: 12, h: 30, air: true, mana: 0.6,
              desc: () => `會飛；在場上時維維每秒多回 0.6 魔力，撞到核心再 +12 魔力。`, th: { air: 0.6 } },
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
@@ -1037,6 +1037,9 @@ const TOWER = {
               desc: '旁邊的塔射得更快，被凍住也會更快醒來。', hits: '不會攻擊', shell: '幫附近的塔加速', color: '#ffb03d' },
   horn:     { name: '霧笛',     cost: 90,  range: 130, aura: true,
               desc: '嗚——吹出濃霧，把旁邊的塔藏起來。藏在霧裡的塔會偷襲。', hits: '不會攻擊', shell: '把附近的塔藏進霧裡', color: '#9fb8e0' },
+  // ---- 第十二章：諾克斯的黑洞塔 ----
+  hole:     { name: '黑洞塔',   cost: 100, range: 140, rate: 7, air: true, hold: 1.5,
+              desc: '每 7 秒張開黑洞，把範圍內的夥伴吸到路中間擠成一團，吸住的時候走不動。', hits: '地面和空中（只吸不打）', shell: '沒有傷害', color: '#7a5cff' },
   // ---- 第十一章：夢魘專門用來對付新夥伴的塔 ----
   net:      { name: '捕夢網',   cost: 100, range: 165, dmg: 15, rate: 1.5, air: true, airOnly: true, pierce: true, splash: 70, hit: 4,
               desc: '只網天上飛的夥伴，一次網住好幾隻，還讓它們飛得很慢。', hits: '只打空中', shell: '打得穿硬殼', color: '#ff9fd8' },
@@ -1097,12 +1100,12 @@ const SPELLS = [
   { id: 'quake',   icon: 'quake',   name: '大地震',   cost: 55, cd: 20, r: 200, color: '#d9a066', desc: '大範圍的塔搖搖晃晃 7 秒，攻擊速度變慢一半。' },
   { id: 'mist',    icon: 'mist',    name: '星霧隱身', cost: 45, cd: 15, r: 110, color: '#bfe8ff', desc: '範圍內的夥伴 3.5 秒內躲進星霧，塔完全打不到。' },
   { id: 'rally',   icon: 'rally',   name: '勇氣號角', cost: 40, cd: 18, r: 130, color: '#ff8fb8', desc: '範圍內的夥伴 10 秒內撞到核心的傷害變 2 倍。' },
-  { id: 'starlock', icon: 'starlock', name: '星鎖術',  cost: 30, cd: 12, r: 120, color: '#7af0ff', desc: '鎖住範圍內不會攻擊的塔 10 秒：反制塔、眼睛、霧笛、上鍊塔、倒帶鐘。' },
+  { id: 'starlock', icon: 'starlock', name: '星鎖術',  cost: 30, cd: 12, r: 120, color: '#7af0ff', desc: '鎖住範圍內不會攻擊的塔 10 秒：反制塔、黑洞塔、眼睛、霧笛、上鍊塔等。' },
   { id: 'siphon',  icon: 'siphon',  name: '虛空吸金', cost: 40, cd: 22, r: 120, color: '#a98bff', desc: '範圍內每座塔被吸走對手 15 金幣、變成你的 10 糖晶，還會停擺一下。' },
 ];
 const BASE_SPELLS = ['frost', 'shield', 'heal'], SPELL_MAX = 4, SLOT_KEYS = ['Q', 'W', 'E', 'A'];
 const TOWER_SPELLS = ['frost', 'thunder', 'quake', 'starlock', 'siphon'];
-const LOCK_T = ['rod', 'mirror', 'anchor', 'eye', 'horn', 'winder', 'rewinder'];   // 星鎖術鎖得住的塔        // 瞄準塔的魔法（其他的是幫夥伴）
+const LOCK_T = ['rod', 'mirror', 'anchor', 'hole', 'eye', 'horn', 'winder', 'rewinder'];   // 星鎖術鎖得住的塔        // 瞄準塔的魔法（其他的是幫夥伴）
 function spellOwned(id) { const r = rewardOf('spell', id); return BASE_SPELLS.includes(id) || !!r && clearedLevel(r.at); }
 function LOADOUT() { return save.spells; }
 // ---------- 魔法升級：用星幣升到 Lv3。Lv2 冷卻 -15%、範圍 +10%；Lv3 再學會星級效果 ----------
@@ -1267,14 +1270,14 @@ const LEVELS = [
     core: [1200, 388], sign: [262, 432],
     slots: [[240, 425], [360, 465], [1050, 435], [950, 375], [1030, 295], [880, 425], [1120, 295], [660, 565], [540, 515], [800, 465], [600, 285], [730, 275]],
     start: [[3, 'gear'], [4, 'gear'], [0, 'mirror']] },
-  { id: '12-3', ch: 12, name: '吸魔漩渦', theme: 'vortex', skin: 'void', drain: 25, towers: [...BASE_T, 'net', 'eye', 'winder', ...COUNTER_T], ai: 0.95, coreMul: 0.9,
-    special: '諾克斯會定時「虛空吸魔」，把維維的魔力吸走一大半。聽到警告就趕快把魔力用掉！',
+  { id: '12-3', ch: 12, name: '吸魔漩渦', theme: 'vortex', skin: 'void', drain: 25, towers: [...BASE_T, 'net', 'eye', 'winder', 'hole', ...COUNTER_T], ai: 0.92, coreMul: 0.82,
+    special: '新塔「黑洞塔」會把夥伴吸成一團；諾克斯還會定時「虛空吸魔」，聽到警告就把魔力用掉！',
     ways: [[[40, 500], [210, 500], [330, 540], [470, 550], [580, 500], [620, 400], [560, 300], [450, 250], [420, 170], [540, 140], [700, 150], [800, 220],
             [790, 330], [860, 430], [980, 480], [1060, 420], [1060, 320], [1110, 250], [1166, 300]]],
     core: [1204, 330],
     slots: [[550, 195], [680, 275], [930, 395], [530, 445], [640, 195], [520, 355], [720, 355], [850, 325], [1000, 345], [420, 495], [200, 555], [310, 475]],
     start: [[0, 'gear'], [3, 'gear'], [6, 'anchor']] },
-  { id: '12-4', ch: 12, name: '虛空之門', theme: 'gate', skin: 'void', boss: 'nox', drain: 40, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'winder', ...COUNTER_T], ai: 0.78, coreMul: 0.58,
+  { id: '12-4', ch: 12, name: '虛空之門', theme: 'gate', skin: 'void', boss: 'nox', drain: 40, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'winder', 'hole', ...COUNTER_T], ai: 0.78, coreMul: 0.58,
     special: '諾克斯親自上陣：「虛空之手」會把跑最前面的夥伴抓回起點，血少時張開虛空護盾。',
     ways: [[[40, 500], [210, 500], [330, 560], [500, 580], [700, 580], [880, 560], [1020, 500], [1090, 380], [1060, 250], [940, 165], [740, 140], [540, 160],
             [410, 230], [370, 330], [420, 420], [530, 455], [630, 442]]],
@@ -1928,7 +1931,14 @@ function updateUnits(dt) {
       u.healing = healed;
       if (healed && Math.random() < dt * 4) burst(u.x + (Math.random() - 0.5) * 60, u.y - 20 - Math.random() * 30, 1, '#9ff0c8', 40, 3, 'star');
     }
-    if (u.rew > 0) { u.rew -= dt; u.moving = false; }           // 發條兵正在上發條
+    if (u.pullT > 0) {                                          // 被黑洞吸住：往黑洞中心滑過去、擠成一團
+      u.pullT -= dt; u.moving = false;
+      const k = (D.big ? 0.5 : 1) * 160 * dt, gap = u.pullD + (u.id % 5 - 2) * 7 - u.d;
+      if (u.lane0 == null) u.lane0 = u.lane;
+      u.d += Math.sign(gap) * Math.min(Math.abs(gap), k);
+      u.lane *= Math.max(0, 1 - 3 * dt);
+    }
+    else if (u.rew > 0) { u.rew -= dt; u.moving = false; }      // 發條兵正在上發條
     else if (u.sleep > 0) { u.sleep -= dt; u.moving = false; }  // 睡著了：站在原地
     else if (u.back > 0) {
       const s = Math.min(u.back, 240 * dt);
@@ -1937,6 +1947,7 @@ function updateUnits(dt) {
       let v = D.speed * (1 - slow) * (u.type === 'bat' && starOn('bat') ? 1.3 : 1) * (u.hasteT > 0 && !u.anchored ? u.hasteK || 1.6 : 1) * (u.dash > 0 ? 2.4 : 1);
       u.moving = true;
       u.belt = 0;
+      if (u.lane0 != null) { u.lane += (u.lane0 - u.lane) * Math.min(1, dt * 0.8); if (Math.abs(u.lane0 - u.lane) < 0.5) u.lane0 = null; }   // 被黑洞吸完，慢慢散開
       if (g.belt && !D.air && u.route === 0) for (const b of BELTS) if (u.d >= b.d0 && u.d <= b.d1) { u.belt = g.belt.dir; v *= g.belt.dir > 0 ? 1.6 : 0.45; }
       u.d += v * dt; u.walk += v * dt;
     }
@@ -2011,6 +2022,7 @@ function updateTowers(dt) {
   const storm = G.boss && G.boss.storm > 0;
   for (const t of G.towers) t.hidden = (storm || t.fog || (LV.towers.includes('horn') && hornAt(t))) && !litAt(t);
   for (const t of G.towers) {
+    if (t.holeT > 0) t.holeT -= dt;
     t.swing = Math.max(0, t.swing - dt); t.fire = Math.max(0, t.fire - dt); t.spin += dt * (t.boost ? 1.6 : 1) * wind;
     if (t.build > 0) {
       t.build -= dt;
@@ -2035,6 +2047,24 @@ function updateTowers(dt) {
         t.fire = 0.5; t.cd = st.rate;
         ring(t.x, t.y, st.range, '#bfe8ff', 0.4, 0.3);
         SFX.tick();
+      }
+      continue;
+    }
+    if (t.type === 'hole') {                              // 黑洞塔：張開黑洞，把夥伴吸到路中間
+      if (!t.holeD) t.holeD = ROUTES.map(R => {
+        let best = null, bd = st.range * st.range * 0.8;
+        for (const p of R.pts) { const d2 = (p.x - t.x) ** 2 + (p.y - t.y) ** 2; if (d2 < bd) { bd = d2; best = p; } }
+        return best ? { d: best.d, x: best.x, y: best.y } : null;
+      });
+      const r2 = st.range * st.range, hold = D.hold + 0.3 * (t.lv - 1);
+      const hits = G.units.filter(u => !u.dead && !u.phased && !u.warded && t.holeD[u.route] && dist2(t, u) <= r2);
+      if (hits.length) {
+        for (const u of hits) { u.pullT = hold; u.pullD = t.holeD[u.route].d; }
+        t.holeT = hold; t.fire = hold; t.cd = st.rate;
+        const c = t.holeD.find(Boolean);
+        if (c) addText(c.x, c.y - 70, '被黑洞吸住了！', '#c9b0ff', 15);
+        SFX.rewind();
+        if (G.units.some(u => u.warded && dist2(t, u) <= r2)) addText(t.x, t.y - 100, '鏡盾擋住了黑洞！', '#bfe8ff', 13);
       }
       continue;
     }
@@ -2206,6 +2236,7 @@ const AI_LINES = { clock: {
   rod: ['雷電？虛空的避雷針，會把它全部吃掉。', '又是落雷。真是學不乖的小星星。'],
   mirror: ['魔法的光，在虛空之鏡前什麼都不是。'],
   anchor: ['想跳過我的路？虛空的重力，會把你拉回來。'],
+  hole: ['一大群？黑洞，把他們全部吸過來。', '擠在一起吧……讓炸彈一次收拾乾淨。'],
 } };
 function aiSay(key, force) {
   const A = G.ai;
@@ -2258,7 +2289,8 @@ function aiBuild(slot, type, counter, line) {
   if (counter) aiSay(line || type, !G.ai.said[line || type]);
   const HOW = { rod: '對手蓋了避雷針！落雷會被它吸走。先用冰霜新星把避雷針凍住，再打雷咕！',
                 mirror: '那是破魔鏡！它會解除加速、星霧和號角。等它閃完一下再施法，或用落雷讓它停擺咕！',
-                anchor: '重力錨的紫色圈圈裡，星之門傳不過去、加速也沒效。在圈圈外面開門咕！' };
+                anchor: '重力錨的紫色圈圈裡，星之門傳不過去、加速也沒效。在圈圈外面開門咕！',
+                hole: '黑洞塔會把夥伴吸成一團，再讓炸彈一起炸！用冰霜新星凍住它，或讓鏡盾騎士保護大家咕！' };
   if (HOW[type]) tip('c_' + type, 'owl', HOW[type]);
 }
 function aiUpgrade(t) {
@@ -2290,6 +2322,10 @@ function aiNeeds() {
   if (LV.towers.includes('eye')) { const v = th.phase + th.heal + (phaseOn + healOn) * 0.5; need.eye = v > 0.8 ? Math.min(4, 1 + v * 0.6) : 0; }
   // 新塔：被打穿就蓋倒帶鐘；塔常被凍住就蓋上鍊塔
   if (LV.towers.includes('rewinder')) need.rewinder = th.leak > 1.5 ? Math.min(6, 1 + th.leak * 0.5) : 0;
+  if (LV.towers.includes('hole')) {                    // 一大群夥伴：黑洞把他們吸成一團（要先有範圍攻擊的塔才划算）
+    const splash = G.towers.filter(t => t.type === 'pendulum' || t.type === 'bomb').length;
+    need.hole = swarm > 4 && splash >= 2 ? Math.min(2, 0.6 + swarm / 12) : 0;
+  }
   if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
   // 反制塔：看到維維一直用新魔法，就蓋專門對付的塔（第一關不會）
   if (G.level >= 1) {
@@ -2311,7 +2347,7 @@ function aiNeeds() {
   }
   return need;
 }
-const AI_PRIO = { bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
+const AI_PRIO = { hole: 0.8, bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
 function aiThink() {
   const A = G.ai;
   if (G.towers.some(t => t.build > 0)) return;          // 一次只蓋一座
@@ -3775,6 +3811,7 @@ function drawTower(t, info) {
   for (let i = 0; i < t.lv; i++) drawStar(-(t.lv - 1) * 7 + i * 14, -8, 5, '#ffe46b', OUT, 1.5);
   const spin = active ? t.spin : 0;
   if (COUNTER_T.includes(t.type)) drawCounterTower(t, active);
+  else if (t.type === 'hole') drawHoleTower(t, active);
   else if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
   else if (t.type === 'net') {
     // 捕夢網：長柄上掛著一個大圓網，下面垂著羽毛
@@ -3961,6 +3998,24 @@ function drawTower(t, info) {
 
 // 渡鴉的夢境塔（第十章）：和發條塔一樣的功能，不一樣的長相
 // 反制塔：避雷針、破魔鏡、重力錨
+// 黑洞塔：石柱上一顆黑色的球，外面繞著發光的星環
+function drawHoleTower(t, active) {
+  const on = t.holeT > 0;
+  ctx.beginPath(); ctx.moveTo(-12, -18); ctx.lineTo(-8, -48); ctx.lineTo(8, -48); ctx.lineTo(12, -18); ctx.closePath(); fillStroke('#2a2c58', 3);
+  ctx.fillStyle = 'rgba(122,240,255,.5)'; ctx.fillRect(-1.5, -44, 3, 22);
+  ctx.save(); ctx.translate(0, -70);
+  drawGlow(0, 0, on ? 48 : 34, '#7a5cff', active ? (on ? 0.8 : 0.45 + Math.sin(T * 3) * 0.1) : 0.1);
+  const rot = active ? T * (on ? 5 : 1.5) : 0;
+  ctx.save(); ctx.rotate(-0.35); ctx.scale(1, 0.38);
+  ctx.beginPath(); ctx.arc(0, 0, 27, Math.PI, Math.PI * 2); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = active ? '#7af0ff' : '#5a6a8a'; ctx.stroke();
+  ctx.restore();
+  circ(0, 0, on ? 18 : 15); const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, 18); bg.addColorStop(0, '#2a1a60'); bg.addColorStop(1, '#000008'); ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+  if (active) for (let i = 0; i < 4; i++) { const a = rot + i * Math.PI / 2, r = 10; ctx.fillStyle = 'rgba(190,160,255,.8)'; circ(Math.cos(a) * r, Math.sin(a) * r * 0.6, 1.6); ctx.fill(); }
+  ctx.save(); ctx.rotate(-0.35); ctx.scale(1, 0.38);
+  ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = active ? '#c9a0ff' : '#6a6a8a'; ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
 function drawCounterTower(t, active) {
   if (t.type === 'rod') {
     // 避雷針：細長的鐵桿，頂端一顆銅球，纏著線圈；運作時冒小電花
@@ -4268,12 +4323,26 @@ function drawField() {
   drawBubbles();
   // 惡夢之眼盯著的範圍、反制塔罩住的範圍
   const ZONE = { eye: ['rgba(200,140,255,.06)', 'rgba(220,170,255,.4)'], rod: ['rgba(255,243,107,.05)', 'rgba(255,243,107,.4)'],
-                 mirror: ['rgba(191,232,255,.05)', 'rgba(191,232,255,.4)'], anchor: ['rgba(169,139,255,.09)', 'rgba(190,160,255,.55)'] };
+                 mirror: ['rgba(191,232,255,.05)', 'rgba(191,232,255,.4)'], anchor: ['rgba(169,139,255,.09)', 'rgba(190,160,255,.55)'],
+                 hole: ['rgba(80,50,160,.07)', 'rgba(150,110,255,.45)'] };
   for (const t of G.towers) {
     const z = ZONE[t.type];
     if (!z || t.build > 0 || t.hidden || t.jam > 0) continue;
     circ(t.x, t.y, tstat(t).range); ctx.fillStyle = z[0]; ctx.fill();
     ctx.setLineDash([4, 10]); ctx.lineDashOffset = t.type === 'anchor' ? T * 12 : 0; ctx.lineWidth = 2; ctx.strokeStyle = z[1]; ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 黑洞：張開的時候，路中間出現吸人的漩渦
+  for (const t of G.towers) {
+    if (!(t.holeT > 0) || !t.holeD || t.hidden) continue;
+    const k = Math.min(1, t.holeT * 3);
+    for (const c of t.holeD) if (c) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1, 0.55); ctx.globalAlpha = k;
+      const vg = ctx.createRadialGradient(0, 0, 4, 0, 0, 80); vg.addColorStop(0, 'rgba(0,0,10,.9)'); vg.addColorStop(0.5, 'rgba(60,30,140,.45)'); vg.addColorStop(1, 'rgba(60,30,140,0)');
+      circ(0, 0, 80); ctx.fillStyle = vg; ctx.fill();
+      ctx.rotate(-T * 6); ctx.lineWidth = 3;
+      for (let arm = 0; arm < 4; arm++) { ctx.beginPath(); for (let i = 0; i < 26; i++) { const r = 6 + i * 3, a = arm * Math.PI / 2 + i * 0.22; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.strokeStyle = arm % 2 ? 'rgba(122,240,255,.6)' : 'rgba(190,160,255,.6)'; ctx.stroke(); }
+      ctx.restore();
+    }
   }
   // 沙漏塔的減速範圍
   for (const t of G.towers) {
@@ -4500,6 +4569,7 @@ const LOSE_TIPS11 = [
   '被打倒的夥伴會變成夢魘的金幣。一次派一整群，比一隻一隻送有用！',
 ];
 const LOSE_TIPS12 = [
+  '黑洞塔會把夥伴吸成一團，旁邊的炸彈和鐘擺刀就能一次打到一大群。先凍住黑洞塔，或分批派兵。',
   '諾克斯一開始就蓋好反制塔。先用冰霜新星凍住避雷針、破魔鏡、重力錨，再放魔法！',
   '落雷會被避雷針引走。把落雷劈在避雷針罩不到的塔，或是先把它凍住。',
   '破魔鏡會照掉加速術和星霧。等夥伴走過鏡子，再對他們施法。',
@@ -4582,7 +4652,8 @@ Object.assign(STORIES, {
     ['owl', '咕……地上的漩渦一直在轉，看得頭好暈……'],
     ['nox', '魔力也好、星光也好，最後都會流進虛空。'],
     ['moen', '是「虛空吸魔」！他會定時把維維的魔力吸走一大半。'],
-    ['vivi', '那我就在被吸走之前，先把魔力用掉！'],
+    ['nox', '還有我的黑洞塔。擠成一團的星星，最好收拾了。'],
+    ['vivi', '那我就在被吸走之前，先把魔力用掉！也不要讓大家擠在一起！'],
   ],
   '12-4': [
     ['vivi', '諾克斯！把星星還回來！'],
