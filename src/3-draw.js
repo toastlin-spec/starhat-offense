@@ -773,7 +773,7 @@ function drawVoidFx() {
     for (const id of B.hand.ids) {
       const u = G.units.find(o => o.id === id);
       if (!u || u.dead) continue;
-      const D = UNIT[u.type], top = u.y - (D.air ? FLY : 0) - D.h - 26, safe = u.phased || u.mistT > 0 || u.shield > 0;
+      const D = UNIT[u.type], top = u.y - (D.air ? FLY : 0) - D.h - 26, safe = u.phased || u.mistT > 0 || u.shield > 0 || u.warded;
       ctx.save(); ctx.globalAlpha = safe ? 0.4 : 1;
       ell(u.x, u.y, 26, 9); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(160,120,255,${0.5 + 0.4 * Math.sin(T * 12)})`; ctx.stroke();
       // 從上面伸下來的虛空之手
@@ -1205,6 +1205,17 @@ function drawTower(t, info) {
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y + 7); ctx.lineTo(x, y + 9); ctx.lineTo(x + 7, y + 17); ctx.stroke();
       }
       ctx.globalAlpha = 0.5; ctx.fillStyle = '#3a3550'; ell(0, -86, 18, 8); ctx.fill(); ell(-10, -82, 10, 6); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (t.jamKind === 'lock') {                  // 星鎖術：發光的鎖鏈纏住
+      ctx.lineWidth = 4; ctx.strokeStyle = '#7af0ff';
+      for (const a of [-0.5, 0.5]) { ctx.save(); ctx.translate(0, -48); ctx.rotate(a); ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(-30, 0); ctx.lineTo(30, 0); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+      ctx.save(); ctx.translate(0, -48);
+      drawGlow(0, 0, 22, '#7af0ff', 0.4 + Math.sin(T * 5) * 0.15);
+      ctx.beginPath(); ctx.arc(0, -8, 7, Math.PI, 0); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#d9fbff'; ctx.stroke();
+      rrect(-10, -8, 20, 16, 4); fillStroke('#7af0ff', 2.5); drawStar(0, 0, 4, '#ffffff', OUT, 1);
+      ctx.restore();
+    } else if (t.jamKind === 'siphon') {                // 虛空吸金：金幣被吸出來
+      for (let i = 0; i < 3; i++) { const k = (T * 2 + i / 3) % 1; ctx.globalAlpha = 1 - k; drawNightCoin(Math.sin(i * 2 + T) * 10, -60 - k * 40, 0.5); }
+      ctx.globalAlpha = 1;
     } else if (t.jamKind === 'bomb') {                  // 炸到了：冒黑煙
       for (let i = 0; i < 3; i++) { const k = (T * 1.4 + i / 3) % 1; ctx.globalAlpha = (1 - k) * 0.7; ctx.fillStyle = '#5a5070'; circ(-10 + i * 10, -70 - k * 34, 7 + k * 8); ctx.fill(); }
       ctx.globalAlpha = 1;
@@ -1214,7 +1225,7 @@ function drawTower(t, info) {
     if (t.jamMax < 50) {
       const k = Math.max(0, t.jam / t.jamMax);
       circ(28, -76, 8); fillStroke('#241a3f', 2);
-      ctx.beginPath(); ctx.moveTo(28, -76); ctx.arc(28, -76, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.closePath(); ctx.fillStyle = t.jamKind === 'ice' ? '#9fe6ff' : '#ffe46b'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(28, -76); ctx.arc(28, -76, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.closePath(); ctx.fillStyle = t.jamKind === 'ice' || t.jamKind === 'lock' ? '#9fe6ff' : '#ffe46b'; ctx.fill();
     }
   }
   if (info) { ctx.globalAlpha = 0.5 + Math.sin(T * 6) * 0.2; ell(0, -2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); ctx.globalAlpha = 1; }
@@ -1372,6 +1383,8 @@ function drawNewUnit(u, icon) {
   else if (u.type === 'golem') { ctx.scale((icon ? 0.42 : 0.5), (icon ? 0.42 : 0.5)); drawGolem(u); }
   else if (u.type === 'treant') { ctx.scale((icon ? 0.36 : 0.46), (icon ? 0.36 : 0.46)); drawTreant(u); }
   else if (u.type === 'knight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawKnight(u); }
+  else if (u.type === 'mknight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawMirrorKnight(Object.assign(u, { mref: 1 })); }
+  else if (u.type === 'moth') { ctx.scale(0.9 * f, 0.9 * f); drawMoth(u); }
 }
 function drawUnit(u) {
   const D = UNIT[u.type], fly = D.air ? FLY + Math.sin(u.age * 2 + u.id) * 4 : 0;
@@ -1383,6 +1396,11 @@ function drawUnit(u) {
     ctx.globalAlpha = 1;
   }
   if (u.rallyT > 0) drawGlow(0, -D.h * 0.5, D.h * 0.9, '#ff8fb8', 0.45 + Math.sin(T * 8) * 0.15);
+  if (D.ward && G && state === 'play') {               // 鏡盾騎士的守護圈
+    const wr = starOn('mknight') ? 130 : D.ward;
+    ctx.save(); ctx.scale(1, 0.4); circ(0, 0, wr); ctx.fillStyle = 'rgba(191,232,255,.07)'; ctx.fill();
+    ctx.setLineDash([8, 8]); ctx.lineDashOffset = -T * 20; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(191,232,255,.55)'; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+  }
   if (u.dash > 0) drawGlow(0, -D.h * 0.5, D.h, '#ff9fd8', 0.6);
   if (u.mistT > 0) { drawGlow(0, -D.h * 0.5, D.h, '#bfe8ff', 0.8); ctx.globalAlpha = 0.35; }
   else if (u.phased && UNIT[u.type].phase !== true) ctx.globalAlpha = 0.35;

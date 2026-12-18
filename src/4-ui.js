@@ -619,7 +619,7 @@ function drawAimPreview() {
       if (rod) { ell(rod.x, rod.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#ff8a8a'; ctx.stroke(); txt('會被避雷針引走！', rod.x, rod.y - 130, 14, '#ff9f9f', 'center', 4); }
       else if (best) { ell(best.x, best.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else if (TOWER_SPELLS.includes(aim)) {
-      for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (SR + 20) * (SR + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
+      for (const t of G.towers) if (!t.hidden && (aim !== 'starlock' || LOCK_T.includes(t.type)) && dist2(t, { x, y }) <= (SR + 20) * (SR + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else {
       for (const u of G.units) {
         const D = UNIT[u.type], dy = D.air ? Math.min(Math.abs(u.y - y), Math.abs(u.y - FLY - y)) : Math.abs(u.y - y);
@@ -1264,9 +1264,10 @@ function shopFooter() {
 // 夥伴分頁：買新夥伴、決定出戰隊伍
 function drawShopUnits(list) {
   if (list === REWARD_UNITS) drawRoadmap(60, 366);
+  const cmp = list === REWARD_UNITS && list.length > 6;      // 冒險夥伴超過 6 位：一排 8 張小卡
   list.forEach((type, i) => {
-    const D = UNIT[type], col = i % 6, row = Math.floor(i / 6);
-    const x = 60 + col * 196 + (row ? 98 : 0), y = 136 + row * 228, w = 184, h = 216;
+    const D = UNIT[type], col = cmp ? i : i % 6, row = cmp ? 0 : Math.floor(i / 6);
+    const x = 60 + col * (cmp ? 145 : 196) + (row ? 98 : 0), y = 136 + row * 228, w = cmp ? 138 : 184, h = 216;
     const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type), rw = rewardOf('unit', type);
     const fl = shopFlash[type] > 0, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(fl ? '#fffbe0' : inTeam ? '#fff2b0' : owned ? '#fff6e8' : '#e4dcef', inTeam ? 4.5 : 3);
@@ -1278,11 +1279,12 @@ function drawShopUnits(list) {
     ctx.restore();
     if (inTeam) { circ(x + 22, y + 22, 13); fillStroke(OUT, 0); txt(String(slot + 1), x + 22, y + 22.5, 15, '#ffe46b'); }
     if (owned) { const lv = Math.max(1, save.ulv[type] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
-    txt(D.name, x + w / 2, y + 96, 18, OUT);
-    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, 12, '#3f9a45');
-    wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
+    txt(D.name, x + w / 2, y + 96, cmp ? 17 : 18, OUT);
+    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, cmp ? 11 : 12, '#3f9a45');
+    if (cmp) wrapText(udesc(type), x + 8, y + 134, w - 16, 13, 11, '#5a4a6a');
+    else wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
     // 底部按鈕
-    const bx = x + 12, by = y + h - 2, bw = w - 24;
+    const bx = x + (cmp ? 8 : 12), by = y + h - 2, bw = w - (cmp ? 16 : 24);
     let label, color, act;
     if (!owned && rw) { label = '過 ' + rw.at + ' 就會加入'; color = '#ddd4e6'; act = () => SFX.fizzle(); }
     else if (!owned) {
@@ -1291,12 +1293,12 @@ function drawShopUnits(list) {
       act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
     } else if (inTeam) { label = '上場中'; color = '#7be38a'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
     else { label = '休息中'; color = '#fff6e8'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
-    const tw = owned ? 78 : bw;                            // 有了以後：左邊上場／休息，右邊升級
+    const tw = owned ? (cmp ? 62 : 78) : bw;                            // 有了以後：左邊上場／休息，右邊升級
     rrect(bx, by - 30 + 4, tw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
     rrect(bx, by - 30, tw, 34, 14); fillStroke(color, 3);
-    if (!owned && rw) txt(label, bx + tw / 2, by - 12, 14, '#6a5a80');
+    if (!owned && rw) txt(label, bx + tw / 2, by - 12, cmp ? 12 : 14, '#6a5a80');
     else if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
-    else txt(label, bx + tw / 2, by - 12, 15, OUT);
+    else txt(label, bx + tw / 2, by - 12, cmp ? 13 : 15, OUT);
     if (!owned && rw) { drawLock(x + w - 26, y + 26, 0.8); }
     hit(x, y, w, h + 6, act);
     buttons[buttons.length - 1].label = (owned ? '隊伍' : rw ? '鎖' : '買') + D.name;
@@ -1304,7 +1306,7 @@ function drawShopUnits(list) {
       const ux = bx + tw + 8, uw = bw - tw - 8, lv = Math.max(1, save.ulv[type] | 0), full = lv >= 3, uh = hovered(ux, by - 30, uw, 34);
       rrect(ux, by - 30 + 4, uw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
       rrect(ux, by - 30 - (uh ? 2 : 0), uw, 34, 14); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 3);
-      txt(full ? '★ 滿級' : '升級', ux + uw / 2, by - 12 - (uh ? 2 : 0), 15, OUT);
+      txt(full ? (cmp ? '滿級' : '★ 滿級') : '升級', ux + uw / 2, by - 12 - (uh ? 2 : 0), cmp ? 13 : 15, OUT);
       hit(ux, by - 30, uw, 34, () => { upPanel = type; SFX.click(); });
       buttons[buttons.length - 1].label = '升級' + D.name;
     }
@@ -1336,19 +1338,20 @@ function drawRoadmap(x, y) {
   const w = 1160, h = 210;
   panel(x, y, w, h, 22);
   txt('冒險獎勵：每過一關，就有新的夥伴加入，或學會新的魔法！', x + 24, y + 30, 17, '#ffe46b', 'left', 4);
+  const step = Math.min(95, (w - 60) / REWARDS.length), cr = Math.min(34, step / 2 - 6), k = cr / 34;
   REWARDS.forEach((r, i) => {
-    const cx = x + 56 + i * 95, cy = y + 104, got = clearedLevel(r.at);
-    if (i) { ctx.fillStyle = got ? '#ffe46b' : 'rgba(255,255,255,.2)'; ctx.fillRect(cx - 95 + 34, cy - 2, 95 - 68, 4); }
-    circ(cx, cy, 34); fillStroke(got ? '#fff6e8' : '#5a4a7a', 3, got ? '#ffe46b' : OUT);
-    ctx.save(); circ(cx, cy, 32); ctx.clip();
+    const cx = x + 30 + step / 2 + i * step, cy = y + 104, got = clearedLevel(r.at);
+    if (i) { ctx.fillStyle = got ? '#ffe46b' : 'rgba(255,255,255,.2)'; ctx.fillRect(cx - step + cr, cy - 2, step - cr * 2, 4); }
+    circ(cx, cy, cr); fillStroke(got ? '#fff6e8' : '#5a4a7a', 3, got ? '#ffe46b' : OUT);
+    ctx.save(); circ(cx, cy, cr - 2); ctx.clip();
     if (!got) ctx.globalAlpha = 0.35;
-    if (r.unit) { ctx.translate(cx, cy + 28); ctx.scale(0.62, 0.62); drawUnitIcon(r.unit, 0, 0, 1); }
-    else drawSpellIcon(SPELL[r.spell].icon, cx, cy, 1.15);
+    if (r.unit) { ctx.translate(cx, cy + 28 * k); ctx.scale(0.62 * k, 0.62 * k); drawUnitIcon(r.unit, 0, 0, 1); }
+    else drawSpellIcon(SPELL[r.spell].icon, cx, cy, 1.15 * k);
     ctx.restore();
-    if (!got) drawLock(cx + 22, cy - 22, 0.55);
-    txt(r.at, cx, cy + 50, 14, got ? '#ffe46b' : '#a89ab8');
-    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + 70, 12, got ? '#ffffff' : '#a89ab8');
-    txt(r.unit ? '夥伴' : '魔法', cx, cy - 46, 11, r.unit ? '#ffb0d0' : '#9fe6ff');
+    if (!got) drawLock(cx + cr * 0.65, cy - cr * 0.65, 0.5);
+    txt(r.at, cx, cy + cr + 16, 14, got ? '#ffe46b' : '#a89ab8');
+    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + cr + 36, step < 80 ? 11 : 12, got ? '#ffffff' : '#a89ab8');
+    txt(r.unit ? '夥伴' : '魔法', cx, cy - cr - 12, 11, r.unit ? '#ffb0d0' : '#9fe6ff');
   });
 }
 // 魔法書：選最多 4 種魔法帶上場（鍵盤 Q W E A）
@@ -1363,7 +1366,8 @@ function toggleSpell(id) {
 function drawSpellBook() {
   markSeen(SPELLS.filter(S => spellOwned(S.id)).map(S => S.id));
   SPELLS.forEach((S, i) => {
-    const col = i % 5, row = Math.floor(i / 5), x = 60 + col * 236 + (row ? 118 : 0), y = 128 + row * 226, w = 222, h = 212;
+    const per = SPELLS.length > 10 ? 6 : 5, sw = per === 6 ? 196 : 236;
+    const col = i % per, row = Math.floor(i / per), x = 60 + col * sw + (row ? sw / 2 : 0), y = 124 + row * 232, w = sw - 12, h = per === 6 ? 224 : 212, nar = per === 6;
     const own = spellOwned(S.id), slot = save.spells.indexOf(S.id), on = slot >= 0, rw = rewardOf('spell', S.id), hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(on ? '#fff2b0' : own ? '#fff6e8' : '#e4dcef', on ? 4.5 : 3);
     if (hv && own) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
@@ -1373,9 +1377,10 @@ function drawSpellBook() {
     if (!own) drawLock(x + w - 28, y + 28, 0.8);
     txt(S.name, x + w / 2, y + 108, 19, OUT);
     txt(S.cost + ' 魔力・冷卻 ' + spellCd(S.id) + ' 秒', x + w / 2, y + 130, 12, '#3f7ab0');
-    wrapText(S.desc, x + 14, y + 150, w - 28, 15, 12, '#5a4a6a');
+    if (nar) wrapText(S.desc, x + 12, y + 148, w - 24, 14, 11, '#5a4a6a');
+    else wrapText(S.desc, x + 14, y + 150, w - 28, 15, 12, '#5a4a6a');
     if (own) { const lv = Math.max(1, save.slv[S.id] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
-    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? 112 : w - 28;
+    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? (nar ? 86 : 112) : w - 28;
     rrect(x + 14, y + h - 36, tw, 28, 12); fillStroke(!own ? '#ddd4e6' : on ? '#7be38a' : '#ffffff', 2.5);
     txt(label, x + 14 + tw / 2, y + h - 21, 14, own ? OUT : '#6a5a80');
     hit(x, y, w, h, () => { if (toggleSpell(S.id)) SFX.click(); else SFX.fizzle(); });

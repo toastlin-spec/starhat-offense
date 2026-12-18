@@ -32,7 +32,7 @@ const UNIT = {
   windup:  { name: '發條兵',     from: '鐘錶匠的玩具', cost: 30,  hp: 110, speed: 60, eco: 1.4, breach: 2,  gap: 0.14, unlock: 0,  r: 15, h: 56, revive: true,
              desc: '倒下以後會自己上緊發條，用一半的血再站起來一次。', th: { swarm: 1 } },
   imp:     { name: '小惡魔',     from: '火山的搗蛋鬼', cost: 45,  hp: 120, speed: 74, eco: 1.4, breach: 1,  gap: 0.2, unlock: 20, r: 13, h: 36, air: true, steal: 20,
-             desc: () => `會飛，只有${tname('bolt')}打得到；鑽進核心時偷走對手 20 金幣、帶回 15 糖晶。`, th: { air: 0.8 } },
+             desc: () => `會飛，只有${tname('bolt')}打得到；鑽進核心偷走 20 金幣、帶回 15 糖晶。`, th: { air: 0.8 } },
   bomber:  { name: '炸彈哥布林', from: '強盜團的爆破手', cost: 50, hp: 170, speed: 56, eco: 1.5, breach: 2, gap: 0.2, unlock: 30, r: 15, h: 50, blast: true,
              desc: '被打倒時炸彈會爆炸，讓附近的塔停擺 2.5 秒。', th: { swarm: 0.6 } },
   golem:   { name: '石頭魔像',   from: '遺跡的守護者', cost: 110, hp: 1300, speed: 27, eco: 2.2, breach: 6, gap: 0.5, unlock: 50, r: 24, h: 70, big: true, taunt: true,
@@ -41,18 +41,23 @@ const UNIT = {
              desc: '每秒自己回復 4% 的血，越打越打不倒。', th: { big: 0.7, heal: 0.6 } },
   knight:  { name: '水晶騎士',   from: '鏡子迷宮的騎士', cost: 85, hp: 420, speed: 46, eco: 1.8, breach: 5, gap: 0.3, unlock: 40, r: 17, h: 60, charge: true,
              desc: '每 7 秒衝鋒 2 秒：速度變 2.4 倍、不會被減速、受到的傷害減半。', th: { swarm: 0.8, armor: 0.5 } },
+  mknight: { name: '鏡盾騎士',   from: '倒影深淵的騎士', cost: 80, hp: 380, speed: 42, eco: 1.7, breach: 3, gap: 0.3, unlock: 30, r: 17, h: 60, ward: 90,
+             desc: () => `鏡盾護住身邊的夥伴：不怕${tname('mirror')}、${tname('anchor')}和虛空之手。`, th: { swarm: 0.6, armor: 0.4 } },
+  moth:    { name: '星光飛蛾',   from: '吸魔漩渦的飛蛾', cost: 40, hp: 90, speed: 64, eco: 1.3, breach: 1, gap: 0.2, unlock: 15, r: 12, h: 30, air: true, mana: 0.6,
+             desc: () => `會飛；在場上時維維每秒多回 0.6 魔力，撞到核心再 +12 魔力。`, th: { air: 0.6 } },
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
   bat:     { name: '蝙蝠', hp: 70, speed: 82, breach: 1, r: 12, h: 26, air: true, child: true },
 };
 const BASE_UNITS = ['bandit', 'slime', 'crab', 'giant', 'dragon'];
 const SHOP_UNITS = ['wolf', 'shield', 'fairy', 'bats', 'ghost', 'ram'];
-const REWARD_UNITS = ['windup', 'imp', 'bomber', 'golem', 'treant', 'knight'];
+const REWARD_UNITS = ['windup', 'imp', 'bomber', 'golem', 'treant', 'knight', 'mknight', 'moth'];
 const ALL_UNITS = [...BASE_UNITS, ...SHOP_UNITS, ...REWARD_UNITS], TEAM_MAX = 6;
 // 每過一關，輪流加入一位新夥伴或學會一種新魔法（第一次過關就算，哪個難度都可以）
 const REWARDS = [
   { at: '9-1', spell: 'haste' },  { at: '9-2', unit: 'windup' },  { at: '9-3', spell: 'thunder' }, { at: '9-4', unit: 'imp' },
   { at: '9-5', spell: 'portal' }, { at: '10-1', unit: 'bomber' }, { at: '10-2', spell: 'quake' },  { at: '10-3', unit: 'golem' },
   { at: '10-4', spell: 'mist' },  { at: '11-1', unit: 'treant' }, { at: '11-2', spell: 'rally' },  { at: '11-3', unit: 'knight' },
+  { at: '12-1', unit: 'mknight' }, { at: '12-2', spell: 'starlock' }, { at: '12-3', unit: 'moth' }, { at: '12-4', spell: 'siphon' },
 ];
 function clearedLevel(id) { return Object.values(save.best[id] || {}).some(v => v > 0); }
 function rewardOf(kind, id) { return REWARDS.find(r => r[kind] === id); }
@@ -78,6 +83,8 @@ const STAR_SKILL = {
   bomber:  { name: '超級炸彈', desc: '爆炸範圍更大，讓塔停擺 3.5 秒。' },
   golem:   { name: '水晶核心', desc: '受到的傷害少 20%。' },
   treant:  { name: '森林之心', desc: '身邊的夥伴也每秒回復 2% 的血。' },
+  mknight: { name: '鏡之結界', desc: '守護的範圍變大（90 → 130）。' },
+  moth:    { name: '月光鱗粉', desc: '每秒多回 1 魔力，撞到核心 +20 魔力。' },
   knight:  { name: '流星衝鋒', desc: '每次衝鋒變成 3 秒。' },
 };
 const KID_OF = { mini: 'slime', bat: 'bats' };
@@ -189,9 +196,12 @@ const SPELLS = [
   { id: 'quake',   icon: 'quake',   name: '大地震',   cost: 55, cd: 20, r: 200, color: '#d9a066', desc: '大範圍的塔搖搖晃晃 7 秒，攻擊速度變慢一半。' },
   { id: 'mist',    icon: 'mist',    name: '星霧隱身', cost: 45, cd: 15, r: 110, color: '#bfe8ff', desc: '範圍內的夥伴 3.5 秒內躲進星霧，塔完全打不到。' },
   { id: 'rally',   icon: 'rally',   name: '勇氣號角', cost: 40, cd: 18, r: 130, color: '#ff8fb8', desc: '範圍內的夥伴 10 秒內撞到核心的傷害變 2 倍。' },
+  { id: 'starlock', icon: 'starlock', name: '星鎖術',  cost: 30, cd: 12, r: 120, color: '#7af0ff', desc: '鎖住範圍內不會攻擊的塔 10 秒：反制塔、眼睛、霧笛、上鍊塔、倒帶鐘。' },
+  { id: 'siphon',  icon: 'siphon',  name: '虛空吸金', cost: 40, cd: 22, r: 120, color: '#a98bff', desc: '範圍內每座塔被吸走對手 15 金幣、變成你的 10 糖晶，還會停擺一下。' },
 ];
 const BASE_SPELLS = ['frost', 'shield', 'heal'], SPELL_MAX = 4, SLOT_KEYS = ['Q', 'W', 'E', 'A'];
-const TOWER_SPELLS = ['frost', 'thunder', 'quake'];        // 瞄準塔的魔法（其他的是幫夥伴）
+const TOWER_SPELLS = ['frost', 'thunder', 'quake', 'starlock', 'siphon'];
+const LOCK_T = ['rod', 'mirror', 'anchor', 'eye', 'horn', 'winder', 'rewinder'];   // 星鎖術鎖得住的塔        // 瞄準塔的魔法（其他的是幫夥伴）
 function spellOwned(id) { const r = rewardOf('spell', id); return BASE_SPELLS.includes(id) || !!r && clearedLevel(r.at); }
 function LOADOUT() { return save.spells; }
 // ---------- 魔法升級：用星幣升到 Lv3。Lv2 冷卻 -15%、範圍 +10%；Lv3 再學會星級效果 ----------
@@ -205,6 +215,8 @@ const SPELL_STAR = {
   quake:   { name: '地裂天崩', desc: '持續 9 秒，塔的攻擊速度只剩 30%。' },
   mist:    { name: '濃霧',     desc: '隱身的時間變成 5 秒。' },
   rally:   { name: '英雄號角', desc: '撞到核心的傷害變 3 倍。' },
+  starlock: { name: '星之封印', desc: '鎖住 16 秒。' },
+  siphon:  { name: '虛空黑洞', desc: '每座塔吸走 25 金幣、變成 18 糖晶。' },
 };
 function slv(id) { return save.useShop === false ? 1 : Math.max(1, Math.min(3, (save.slv || {})[id] | 0)); }
 function sStar(id) { return slv(id) >= 3; }
@@ -726,7 +738,7 @@ function castSpell(id, x, y) {
   ring(x, y, R, S.color, 0.55, 0.15);
   const r2 = R * R, th = G.ai.threat;
   let blocked = 0;
-  if (id === 'thunder') th.zap += 1; else if (id === 'quake') th.zap += 1.2;
+  if (id === 'thunder') th.zap += 1; else if (id === 'quake') th.zap += 1.2; else if (id === 'starlock') th.jam += 1;
   else if (id === 'haste' || id === 'mist' || id === 'rally') th.buff += 1;
   if (id === 'portal') th.port += 1.2; else if (id === 'haste') th.port += 0.3;
   if (id === 'frost') {
@@ -756,6 +768,31 @@ function castSpell(id, x, y) {
     }
     G.flashAll = Math.max(G.flashAll || 0, 0.15);
     SFX.boom();
+  } else if (id === 'starlock') {                       // 星鎖術：只鎖不會攻擊的塔
+    let n = 0;
+    for (const t of G.towers) if (LOCK_T.includes(t.type) && dist2(t, { x, y }) <= (R + 20) * (R + 20)) {
+      if (t.build > 0 && !t.upgrading) continue;
+      jamTower(t, star ? 16 : 10, 'lock'); n++;
+      burst(t.x, t.y - 50, 10, '#bff8ff', 120, 4, 'star');
+    }
+    if (!n) addText(x, y - 40, '這裡沒有鎖得住的塔', '#bff8ff', 15);
+    SFX.freeze();
+  } else if (id === 'siphon') {                         // 虛空吸金：塔裡的金幣被吸走
+    const per = star ? 25 : 15, back = star ? 18 : 10;
+    let took = 0, n = 0;
+    for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) {
+      if (t.build > 0 && !t.upgrading) continue;
+      const take = Math.min(per, Math.floor(G.ai.gold));
+      G.ai.gold -= take; took += take; n++;
+      jamTower(t, 1.5, 'siphon');
+      G.beams.push({ x0: t.x, y0: t.y - 50, x1: x, y1: y, t: 0, dur: 0.5, color: '#c9b0ff' });
+    }
+    if (n) {
+      G.gold += back * n; G.stats.earn += back * n;
+      addText(x, y - 60, '吸走 ' + took + ' 金幣・+' + back * n + ' 糖晶', '#d9c8ff', 17);
+    } else addText(x, y - 40, '範圍裡沒有塔', '#d9c8ff', 15);
+    burst(x, y, 20, '#a98bff', 160, 4, 'star');
+    SFX.coin();
   } else if (id === 'quake') {                          // 大地震：範圍內的塔變慢
     for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) {
       if (coveredBy('rod', t)) { addText(t.x, t.y - 74, '穩住了！', '#fff36b', 14); continue; }   // 避雷針旁邊的塔不怕地震
@@ -774,10 +811,10 @@ function castSpell(id, x, y) {
       else if (id === 'rally') { u.rallyT = 10; u.rallyK = star ? 3 : 2; burst(u.x, u.y - D.h - (D.air ? FLY : 0), 3, '#ff8fb8', 50, 3, 'star'); }
       else if (id === 'portal') {
         if (u.back > 0) continue;
-        if (coveredBy('anchor', u)) { if (!blocked++) addText(u.x, u.y - D.h - 16, '被重力錨抓住了！', '#c9a8ff', 15); continue; }
+        if (coveredBy('anchor', u) && !u.warded) { if (!blocked++) addText(u.x, u.y - D.h - 16, '被重力錨抓住了！', '#c9a8ff', 15); continue; }
         const from = { x: u.x, y: u.y };
         let to = Math.min(routeLen(u.route) - 30, u.d + (star ? 255 : 170));
-        for (let dd = u.d + 10; dd <= to; dd += 10) if (coveredBy('anchor', pathAt(dd, u.route))) { to = dd - 10; if (!blocked++) addText(u.x, u.y - D.h - 16, '重力錨擋住了星之門！', '#c9a8ff', 15); break; }
+        for (let dd = u.d + 10; dd <= to && !u.warded; dd += 10) if (coveredBy('anchor', pathAt(dd, u.route))) { to = dd - 10; if (!blocked++) addText(u.x, u.y - D.h - 16, '重力錨擋住了星之門！', '#c9a8ff', 15); break; }
         if (to <= u.d) continue;
         u.d = to;
         const p = pathAt(u.d, u.route);
@@ -797,7 +834,7 @@ function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
   if (G.ai && !G.over && kind !== 'owl') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
-  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'] };
+  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'] };
   if (kind !== 'star') { const [w, c] = TXT[kind] || ['停擺！', '#ffe46b']; addText(t.x, t.y - 74, w, c, 16); }
 }
 
@@ -851,6 +888,11 @@ function breach(u) {
   u.dead = true;
   const D = UNIT[u.type], power = (D.breach + (u.type === 'ram' && starOn('ram') ? 6 : 0)) * (u.rallyT > 0 ? u.rallyK || 2 : 1);
   G.ai.threat.leak += D.breach * 0.5;
+  if (D.mana) {                                         // 星光飛蛾：撞到核心，維維回魔力
+    const m = starOn(u.type) ? 20 : 12;
+    G.mp = Math.min(G.mpMax, G.mp + m);
+    addText(VIVI.x + 40, VIVI.y - 140, '+' + m + ' 魔力', '#9fe6ff', 16);
+  }
   if (D.steal) {                                        // 小惡魔：偷金幣、帶回糖晶
     const star = starOn(u.type), take = Math.min(G.ai.gold, star ? 35 : D.steal), back = star ? 25 : 15;
     G.ai.gold -= take; G.gold += back;
@@ -897,7 +939,8 @@ function update(dt) {
     SFX.coin();
   }
   g.incomePulse = Math.max(0, g.incomePulse - dt);
-  g.mp = Math.min(g.mpMax, g.mp + BAL.mpRegen * (1 + BAL.pMana * perk('mana')) * dt);
+  let moths = 0; for (const u of g.units) if (!u.dead && UNIT[u.type].mana) moths++;
+  g.mp = Math.min(g.mpMax, g.mp + (BAL.mpRegen * (1 + BAL.pMana * perk('mana')) + Math.min(5, moths) * (starOn('moth') ? 1 : UNIT.moth.mana)) * dt);
   for (const k in g.cd) g.cd[k] = Math.max(0, g.cd[k] - dt);
   g.cast = Math.max(0, g.cast - dt);
   g.spawnT -= dt;
@@ -940,8 +983,11 @@ function updateUnits(dt) {
   const eyes = g.towers.filter(t => t.type === 'eye' && t.build <= 0 && t.jam <= 0);
   const eyed = u => { for (const e of eyes) { const r = tstat(e).range; if (dist2(e, u) <= r * r) return true; } return false; };
   for (const u of g.units) u.eyed = eyes.length > 0 && eyed(u);
+  // 鏡盾騎士：守護身邊的夥伴（不怕破魔鏡、重力錨、虛空之手）
+  const wards = g.units.filter(u => !u.dead && UNIT[u.type].ward), wr = starOn('mknight') ? 130 : UNIT.mknight.ward;
+  for (const u of g.units) u.warded = wards.length > 0 && wards.some(k => dist2(k, u) <= wr * wr);
   const anchors = activeT('anchor');
-  for (const u of g.units) u.anchored = anchors.length > 0 && !!coveredBy('anchor', u);
+  for (const u of g.units) u.anchored = anchors.length > 0 && !u.warded && !!coveredBy('anchor', u);
   for (const u of g.units) {
     if (u.dead) continue;
     const D = UNIT[u.type];
@@ -1077,7 +1123,7 @@ function updateTowers(dt) {
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'mirror') {                            // 破魔鏡：解除夥伴身上的魔法
       const r2 = st.range * st.range;
-      const hits = G.units.filter(u => !u.dead && (u.hasteT > 0 || u.mistT > 0 || u.rallyT > 0) && dist2(t, u) <= r2);
+      const hits = G.units.filter(u => !u.dead && !u.warded && (u.hasteT > 0 || u.mistT > 0 || u.rallyT > 0) && dist2(t, u) <= r2);
       if (hits.length) {
         for (const u of hits) {
           u.hasteT = 0; u.rallyT = 0;
@@ -1502,6 +1548,7 @@ function noxUpdate(B, dt) {
         if (!u || u.dead) continue;
         u.grab = 0;
         if (u.phased || u.mistT > 0) { addText(u.x, u.y - 50, '抓不到！', '#bfe8ff', 13); continue; }
+        if (u.warded) { addText(u.x, u.y - 50, '鏡盾擋住了！', '#bfe8ff', 13); continue; }
         if (u.shield > 0) { u.shield = 0; addText(u.x, u.y - 50, '護盾擋住了！', '#c9a8ff', 13); continue; }
         burst(u.x, u.y - 24, 12, '#7a5cff', 170, 4, 'star');
         u.d = 30 + Math.random() * 30; u.back = 0;
