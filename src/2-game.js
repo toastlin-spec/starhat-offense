@@ -134,7 +134,18 @@ const TOWER = {
               desc: '只網天上飛的夥伴，一次網住好幾隻，還讓它們飛得很慢。', hits: '只打空中', shell: '打得穿硬殼', color: '#ff9fd8' },
   eye:      { name: '惡夢之眼', cost: 80,  range: 140, aura: true,
               desc: '盯著的地方，幽靈變不了透明，治療也只剩一半。', hits: '不會攻擊', shell: '看穿幽靈、治療減半', color: '#c98bff' },
+  // ---- 反制塔：對手看到維維用新魔法，就會蓋這些塔來對付 ----
+  rod:      { name: '避雷針',   cost: 80,  range: 130, aura: true, counter: true,
+              desc: '把附近的落雷吸走，旁邊的塔也不怕大地震。先凍住它再打雷！', hits: '不會攻擊', shell: '擋落雷、大地震', color: '#fff36b' },
+  mirror:   { name: '破魔鏡',   cost: 90,  range: 135, rate: 3.5, air: true, counter: true,
+              desc: '每 3.5 秒閃一下，解除夥伴身上的加速術、星霧隱身、勇氣號角。', hits: '地面和空中（只解除魔法）', shell: '沒有傷害', color: '#bfe8ff' },
+  anchor:   { name: '重力錨',   cost: 90,  range: 120, aura: true, counter: true,
+              desc: '重力抓住範圍內的夥伴：星之門傳不進也傳不出，加速術沒效。', hits: '不會攻擊', shell: '擋星之門、加速術', color: '#a98bff' },
 };
+const COUNTER_T = ['rod', 'mirror', 'anchor'];
+// 正在運作的反制塔（施工中、停擺中都不算），以及它罩不罩得到某個位置
+function activeT(type) { return G.towers.filter(t => t.type === type && t.build <= 0 && t.jam <= 0); }
+function coveredBy(type, p) { for (const t of activeT(type)) { const r = tstat(t).range; if (dist2(t, p) <= r * r) return t; } return null; }
 // 第十章「夢之彼岸」：渡鴉的塔功能和發條塔一樣，只是換成夢境的造型
 const SKIN = {
   dream: {
@@ -554,7 +565,7 @@ function newGame(level, diff) {
     gold: 100 + BAL.pGold * perk('gold'), eco: 0, incomeT: INCOME_IV, incomePulse: 0, mp: 50, mpMax: 100, ult: true,
     core: { hp: core, max: core, flash: 0, shake: 0 },
     units: [], towers: [], shots: [], parts: [], rings: [], beams: [], texts: [], bolts: [], quake: 0,
-    ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0, phase: 0, heal: 0 },
+    ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0, phase: 0, heal: 0, zap: 0, buff: 0, port: 0 },
           routeUse: ROUTES.map(() => 1), built: LV.start.length, lastSay: -99, said: {} },
     cd: Object.fromEntries(SPELLS.map(S => [S.id, 0])),
     queue: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
@@ -652,7 +663,11 @@ function castSpell(id, x, y) {
   G.mp -= S.cost; G.cd[id] = S.cd;
   G.beams.push({ x0: tip.x, y0: tip.y, x1: x, y1: y, t: 0, dur: 0.3, color: S.color });
   ring(x, y, S.r, S.color, 0.55, 0.15);
-  const r2 = S.r * S.r;
+  const r2 = S.r * S.r, th = G.ai.threat;
+  let blocked = 0;
+  if (id === 'thunder') th.zap += 1; else if (id === 'quake') th.zap += 1.2;
+  else if (id === 'haste' || id === 'mist' || id === 'rally') th.buff += 1;
+  if (id === 'portal') th.port += 1.2; else if (id === 'haste') th.port += 0.3;
   if (id === 'frost') {
     for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) jamTower(t, 3.5, 'ice');
     burst(x, y, 26, '#e8faff', 220, 4, 'star');
@@ -660,8 +675,16 @@ function castSpell(id, x, y) {
   } else if (id === 'thunder') {                        // 落雷：最近的一座塔
     let best = null, bd = (S.r + 30) * (S.r + 30);
     for (const t of G.towers) { const d = dist2(t, { x, y }); if (d < bd) { bd = d; best = t; } }
-    const tx = best ? best.x : x, ty = best ? best.y : y;
-    G.bolts.push({ x: tx, y: ty, t: 0 });
+    const rod = best && coveredBy('rod', best);
+    if (rod) {                                          // 避雷針把雷引走了
+      G.bolts.push({ x: rod.x, y: rod.y - 50, t: 0 });
+      jamTower(rod, 1, 'bolt');
+      addText(rod.x, rod.y - 96, '被避雷針引走了！', '#fff36b', 16);
+      burst(rod.x, rod.y - 90, 18, '#fff8a0', 160, 4, 'star');
+      best = null;
+    }
+    const tx = best ? best.x : rod ? rod.x : x, ty = best ? best.y : rod ? rod.y : y;
+    if (!rod) G.bolts.push({ x: tx, y: ty, t: 0 });
     if (best) {
       if (best.build > 0 && !best.upgrading) { best.build += 3; best.buildMax += 3; addText(tx, ty - 74, '工程延誤！', '#fff36b', 16); }
       else jamTower(best, 6, 'bolt');
@@ -670,7 +693,10 @@ function castSpell(id, x, y) {
     G.flashAll = Math.max(G.flashAll || 0, 0.15);
     SFX.boom();
   } else if (id === 'quake') {                          // 大地震：範圍內的塔變慢
-    for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) { t.quakeT = 7; addText(t.x, t.y - 74, '搖搖晃晃！', '#e8c08a', 15); }
+    for (const t of G.towers) if (dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) {
+      if (coveredBy('rod', t)) { addText(t.x, t.y - 74, '穩住了！', '#fff36b', 14); continue; }   // 避雷針旁邊的塔不怕地震
+      t.quakeT = 7; addText(t.x, t.y - 74, '搖搖晃晃！', '#e8c08a', 15);
+    }
     G.quake = 0.8;
     burst(x, y, 30, '#d9a066', 240, 5);
     SFX.boom();
@@ -684,8 +710,12 @@ function castSpell(id, x, y) {
       else if (id === 'rally') { u.rallyT = 10; burst(u.x, u.y - D.h - (D.air ? FLY : 0), 3, '#ff8fb8', 50, 3, 'star'); }
       else if (id === 'portal') {
         if (u.back > 0) continue;
+        if (coveredBy('anchor', u)) { if (!blocked++) addText(u.x, u.y - D.h - 16, '被重力錨抓住了！', '#c9a8ff', 15); continue; }
         const from = { x: u.x, y: u.y };
-        u.d = Math.min(routeLen(u.route) - 30, u.d + 170);
+        let to = Math.min(routeLen(u.route) - 30, u.d + 170);
+        for (let dd = u.d + 10; dd <= to; dd += 10) if (coveredBy('anchor', pathAt(dd, u.route))) { to = dd - 10; if (!blocked++) addText(u.x, u.y - D.h - 16, '重力錨擋住了星之門！', '#c9a8ff', 15); break; }
+        if (to <= u.d) continue;
+        u.d = to;
         const p = pathAt(u.d, u.route);
         u.x = p.x - p.dy * u.lane; u.y = p.y + p.dx * u.lane * 0.7;
         G.beams.push({ x0: from.x, y0: from.y - 20, x1: u.x, y1: u.y - 20, t: 0, dur: 0.45, color: '#c9a8ff' });
@@ -844,6 +874,8 @@ function updateUnits(dt) {
   const eyes = g.towers.filter(t => t.type === 'eye' && t.build <= 0 && t.jam <= 0);
   const eyed = u => { for (const e of eyes) { const r = tstat(e).range; if (dist2(e, u) <= r * r) return true; } return false; };
   for (const u of g.units) u.eyed = eyes.length > 0 && eyed(u);
+  const anchors = activeT('anchor');
+  for (const u of g.units) u.anchored = anchors.length > 0 && !!coveredBy('anchor', u);
   for (const u of g.units) {
     if (u.dead) continue;
     const D = UNIT[u.type];
@@ -864,7 +896,7 @@ function updateUnits(dt) {
       else { u.chargeCd = (u.chargeCd == null ? 2 : u.chargeCd) - dt; if (u.chargeCd <= 0) { u.dash = starOn(u.type) ? 3 : 2; u.chargeCd = 7; addText(u.x, u.y - D.h - 12, '衝鋒！', '#ff9fb8', 14); } }
     }
     u.slow = D.swift ? (starOn(u.type) ? 0 : slow * 0.5) : slow;
-    if (u.hasteT > 0 || u.dash > 0) u.slow = 0;
+    if ((u.hasteT > 0 && !u.anchored) || u.dash > 0) u.slow = 0;
     slow = u.slow;
     if (D.regen) {                                          // 樹人：自己回血（森林之心：身邊的夥伴也回）
       const k = u.eyed ? 0.5 : 1;
@@ -889,7 +921,7 @@ function updateUnits(dt) {
       const s = Math.min(u.back, 240 * dt);
       u.d = Math.max(0, u.d - s); u.back -= s;
     } else {
-      let v = D.speed * (1 - slow) * (u.type === 'bat' && starOn('bat') ? 1.3 : 1) * (u.hasteT > 0 ? 1.6 : 1) * (u.dash > 0 ? 2.4 : 1);
+      let v = D.speed * (1 - slow) * (u.type === 'bat' && starOn('bat') ? 1.3 : 1) * (u.hasteT > 0 && !u.anchored ? 1.6 : 1) * (u.dash > 0 ? 2.4 : 1);
       u.moving = true;
       u.belt = 0;
       if (g.belt && !D.air && u.route === 0) for (const b of BELTS) if (u.d >= b.d0 && u.d <= b.d1) { u.belt = g.belt.dir; v *= g.belt.dir > 0 ? 1.6 : 0.45; }
@@ -977,6 +1009,22 @@ function updateTowers(dt) {
     t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind * (t.quakeT > 0 ? 0.5 : 1);
     if (t.type === 'sand' || TOWER[t.type].aura || t.cd > 0) continue;
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
+    if (t.type === 'mirror') {                            // 破魔鏡：解除夥伴身上的魔法
+      const r2 = st.range * st.range;
+      const hits = G.units.filter(u => !u.dead && (u.hasteT > 0 || u.mistT > 0 || u.rallyT > 0) && dist2(t, u) <= r2);
+      if (hits.length) {
+        for (const u of hits) {
+          u.hasteT = 0; u.rallyT = 0;
+          if (u.mistT > 0) { u.mistT = 0; if (!UNIT[u.type].phase) u.phased = false; }
+          burst(u.x, u.y - 24, 5, '#bfe8ff', 80, 3, 'star');
+        }
+        addText(hits[0].x, hits[0].y - 60, '魔法被破解了！', '#bfe8ff', 15);
+        t.fire = 0.5; t.cd = st.rate;
+        ring(t.x, t.y, st.range, '#bfe8ff', 0.4, 0.3);
+        SFX.tick();
+      }
+      continue;
+    }
     if (t.type === 'rewinder') {
       const r2 = st.range * st.range;
       const hits = G.units.filter(u => !u.dead && !u.phased && u.back <= 0 && dist2(t, u) <= r2).sort(tauntFirst).slice(0, st.hit);
@@ -1099,6 +1147,9 @@ const AI_LINES = { clock: {
   swap: ['拆掉沒用的，換一座新的！'],
   bank: ['叮噹叮噹……你在存錢對吧？我全都聽到了！'],
   up: ['升級！齒輪轉得更快啦！', '再上緊一點發條……'],
+  rod: ['又是落雷？我裝一根避雷針給你劈！', '轟隆隆？哼，避雷針會把雷吃掉！'],
+  mirror: ['跑那麼快、還躲起來？破魔鏡，照一照！', '花俏的魔法，一照就破！'],
+  anchor: ['想用星之門偷跑？重力錨，放下去！', '傳送？在我的鐘塔裡，誰也別想抄近路！'],
 }, raven: {
   bolt: ['天上飛的？魚叉砲，瞄準！', '嘎嘎，飛龍？叉下來當晚餐！'],
   bomb: ['硬殼？海膽炸彈專治硬殼！', '刺刺的海膽，送你們一顆！'],
@@ -1109,6 +1160,9 @@ const AI_LINES = { clock: {
   swap: ['拆掉沒用的，換一座新的。嘎。'],
   bank: ['嘎嘎……你在存糖晶對吧？我聞到亮晶晶的味道了！'],
   up: ['升級！嘎嘎！', '再亮一點、再兇一點……'],
+  rod: ['嘎！打雷可怕？我插一根避雷針就不怕了！'],
+  mirror: ['嘎嘎，月光鏡子照一照，你的魔法全部掉光光！'],
+  anchor: ['想從門裡跳過去？船錨放下！嘎！'],
 }, night: {
   bolt: ['巨大的東西？讓弩炮把它射穿。', '飛得再高，也逃不出我的惡夢。'],
   net: ['捕夢網，張開！天上的小東西，全部網起來。', '飛進網子裡來吧……做個好夢。'],
@@ -1121,6 +1175,9 @@ const AI_LINES = { clock: {
   swap: ['沒用的塔，就讓它消失在夢裡。'],
   bank: ['呵呵……你在存糖晶？我在夢裡都聽得見。'],
   up: ['惡夢，變得更深了。', '再黑一點……'],
+  rod: ['閃電……也只是另一場惡夢。避雷針，吃掉它。'],
+  mirror: ['在鏡子前面，所有的魔法都會醒來……然後消失。'],
+  anchor: ['星之門？在夢裡，沒有捷徑。'],
 } };
 function aiSay(key, force) {
   const A = G.ai;
@@ -1154,8 +1211,8 @@ function pickSlot(type, empty) {
   const late = type === 'bolt' || type === 'bomb' || type === 'rewinder' || type === 'net' ? 0.9 : 0.5;
   for (const i of empty) {
     let s;
-    if (type === 'winder') {                               // 上鍊塔：蓋在塔最多的地方
-      const r = TOWER.winder.range;
+    if (type === 'winder' || type === 'rod') {             // 上鍊塔、避雷針：蓋在塔最多的地方
+      const r = TOWER[type].range;
       s = 1 + G.towers.reduce((a, t) => a + (dist2(t, SLOTS[i]) <= r * r ? t.lv : 0), 0);
     } else if (type === 'horn') {                          // 霧笛：蓋在「沒有霧的塔」最多的地方
       const r = TOWER.horn.range;
@@ -1171,6 +1228,10 @@ function aiBuild(slot, type, counter, line) {
   addTower(slot, type, false);
   G.ai.built++;
   if (counter) aiSay(line || type, !G.ai.said[line || type]);
+  const HOW = { rod: '對手蓋了避雷針！落雷會被它吸走。先用冰霜新星把避雷針凍住，再打雷咕！',
+                mirror: '那是破魔鏡！它會解除加速、星霧和號角。等它閃完一下再施法，或用落雷讓它停擺咕！',
+                anchor: '重力錨的紫色圈圈裡，星之門傳不過去、加速也沒效。在圈圈外面開門咕！' };
+  if (HOW[type]) tip('c_' + type, 'owl', HOW[type]);
 }
 function aiUpgrade(t) {
   G.ai.gold -= upCost(t.type, t.lv);
@@ -1202,6 +1263,12 @@ function aiNeeds() {
   // 新塔：被打穿就蓋倒帶鐘；塔常被凍住就蓋上鍊塔
   if (LV.towers.includes('rewinder')) need.rewinder = th.leak > 1.5 ? Math.min(6, 1 + th.leak * 0.5) : 0;
   if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
+  // 反制塔：看到維維一直用新魔法，就蓋專門對付的塔（第一關不會）
+  if (G.level >= 1) {
+    need.rod = th.zap > 1.5 ? Math.min(3, 0.8 + th.zap * 0.5) : 0;
+    need.mirror = th.buff > 1.5 ? Math.min(3, 0.8 + th.buff * 0.5) : 0;
+    need.anchor = th.port > 1.5 ? Math.min(3, 0.8 + th.port * 0.5) : 0;
+  }
   // 咕咕一直來照：渡鴉就蓋霧笛，把塔重新藏起來
   if (LV.towers.includes('horn')) need.horn = th.scout > 1.2 ? Math.min(5, 1 + th.scout * 0.5) : 0;
   // 夢魘聽得到金幣聲：大型兵快解鎖時，你存了很多錢，他就先準備弩炮
@@ -1215,7 +1282,7 @@ function aiNeeds() {
   }
   return need;
 }
-const AI_PRIO = { bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9 };
+const AI_PRIO = { bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
 function aiThink() {
   const A = G.ai;
   if (G.towers.some(t => t.build > 0)) return;          // 一次只蓋一座

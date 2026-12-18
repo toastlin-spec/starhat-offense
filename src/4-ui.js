@@ -550,7 +550,9 @@ function drawAimPreview() {
     if (aim === 'thunder') {
       let best = null, bd = (S.r + 30) * (S.r + 30);
       for (const t of G.towers) { const d = dist2(t, { x, y }); if (!t.hidden && d < bd) { bd = d; best = t; } }
-      if (best) { ell(best.x, best.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
+      const rod = best && coveredBy('rod', best);
+      if (rod) { ell(rod.x, rod.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = '#ff8a8a'; ctx.stroke(); txt('會被避雷針引走！', rod.x, rod.y - 130, 14, '#ff9f9f', 'center', 4); }
+      else if (best) { ell(best.x, best.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else if (TOWER_SPELLS.includes(aim)) {
       for (const t of G.towers) if (!t.hidden && dist2(t, { x, y }) <= (S.r + 20) * (S.r + 20)) { ell(t.x, t.y - 2, 34, 12); ctx.lineWidth = 3; ctx.strokeStyle = S.color; ctx.stroke(); }
     } else {
@@ -806,7 +808,7 @@ function drawHelp() {
     txt('升級：U', 612, y + 22, 12, '#b5733f', 'right');
     wrapText('點地圖讓咕咕飛去照亮一圈，看穿霧裡的塔。二級：照到的塔嚇得停擺；三級：照亮處夥伴少受 25% 傷害。', 168, y + 46, 440, 20, 14, '#5a4a6a');
   }
-  const types = LV.towers, rh = Math.min(92, Math.floor(460 / types.length)), sc = Math.min(0.8, rh / 112);
+  const types = [...LV.towers, ...COUNTER_T.filter(k => G.towers.some(t => t.type === k))], rh = Math.min(92, Math.floor(460 / types.length)), sc = Math.min(0.8, rh / 112);
   types.forEach((type, i) => {
     const D = tdef(type), y = 140 + i * rh;
     rrect(646, y, 586, rh - 8, 14); ctx.fillStyle = '#f1ecff'; ctx.fill();

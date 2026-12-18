@@ -866,7 +866,8 @@ function drawTower(t, info) {
   if (night) { ctx.strokeStyle = 'rgba(255,140,220,.6)'; ctx.lineWidth = 2; ell(0, -18, 20, 6); ctx.stroke(); }
   for (let i = 0; i < t.lv; i++) drawStar(-(t.lv - 1) * 7 + i * 14, -8, 5, '#ffe46b', OUT, 1.5);
   const spin = active ? t.spin : 0;
-  if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
+  if (COUNTER_T.includes(t.type)) drawCounterTower(t, active);
+  else if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
   else if (t.type === 'net') {
     // 捕夢網：長柄上掛著一個大圓網，下面垂著羽毛
     ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -40); ctx.lineWidth = 8; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 4.5; ctx.strokeStyle = '#a8703f'; ctx.stroke();
@@ -1040,6 +1041,52 @@ function drawTower(t, info) {
 }
 
 // 渡鴉的夢境塔（第十章）：和發條塔一樣的功能，不一樣的長相
+// 反制塔：避雷針、破魔鏡、重力錨
+function drawCounterTower(t, active) {
+  if (t.type === 'rod') {
+    // 避雷針：細長的鐵桿，頂端一顆銅球，纏著線圈；運作時冒小電花
+    rrect(-5, -96, 10, 80, 4); fillStroke('#b8c0d8', 3);
+    for (const y of [-40, -54, -68]) { ell(0, y, 12, 4); ctx.lineWidth = 3.5; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#e0a060'; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, -122); ctx.lineTo(5, -102); ctx.lineTo(-5, -102); ctx.closePath(); fillStroke('#ffe46b', 2.5);
+    if (active) drawGlow(0, -102, 26, '#fff36b', 0.45 + Math.sin(T * 5 + t.id) * 0.15);
+    circ(0, -100, 8); fillStroke('#e0a060', 3);
+    if (active) {
+      ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 2;
+      for (let i = 0; i < 2; i++) {
+        const a = T * 7 + i * Math.PI + t.id, x = Math.cos(a) * 16, y = -100 + Math.sin(a) * 10;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 4, y + 5); ctx.lineTo(x - 1, y + 7); ctx.lineTo(x + 3, y + 12); ctx.stroke();
+      }
+    }
+  } else if (t.type === 'mirror') {
+    // 破魔鏡：金框的橢圓大鏡子，閃一下的時候發出白光
+    rrect(-5, -46, 10, 30, 4); fillStroke('#c9a046', 3);
+    ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(0, -40); ctx.lineTo(14, -18); ctx.lineWidth = 4; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#e8c870'; ctx.stroke();
+    const flash = t.fire > 0 ? t.fire / 0.5 : 0;
+    if (flash) drawGlow(0, -72, 70, '#ffffff', flash);
+    ell(0, -72, 22, 30); fillStroke('#ffd84d', 4);
+    ell(0, -72, 16, 23); ctx.fillStyle = active ? '#d8f4ff' : '#8a9ab8'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#c99a20'; ctx.stroke();
+    ctx.save(); ell(0, -72, 16, 23); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; const k = ((T * 0.5 + t.id * 0.3) % 1) * 60 - 30;
+    ctx.beginPath(); ctx.moveTo(k - 10, -100); ctx.lineTo(k, -100); ctx.lineTo(k - 14, -44); ctx.lineTo(k - 24, -44); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    drawStar(0, -106, 6, '#bfe8ff', OUT, 1.5);
+  } else if (t.type === 'anchor') {
+    // 重力錨：飄在半空、慢慢上下浮動的紫色船錨，地上有一圈圈的重力波
+    if (active) for (let i = 0; i < 2; i++) { const k = (T * 0.7 + i / 2) % 1; ctx.globalAlpha = (1 - k) * 0.7; ell(0, -18, 14 + k * 26, 5 + k * 9); ctx.lineWidth = 2.5; ctx.strokeStyle = '#c9a8ff'; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    const by = -70 + (active ? Math.sin(T * 2 + t.id) * 4 : 6);
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(0, by + 30); ctx.stroke(); ctx.setLineDash([]);
+    if (active) drawGlow(0, by, 34, '#a98bff', 0.5);
+    circ(0, by - 30, 7); ctx.lineWidth = 6; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#8a6ad8'; ctx.stroke();
+    rrect(-4, by - 24, 8, 50, 3); fillStroke('#8a6ad8', 3);
+    rrect(-14, by - 16, 28, 7, 3); fillStroke('#8a6ad8', 2.5);
+    ctx.beginPath(); ctx.moveTo(-22, by + 8); ctx.quadraticCurveTo(-18, by + 30, 0, by + 30); ctx.quadraticCurveTo(18, by + 30, 22, by + 8);
+    ctx.lineWidth = 9; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 5; ctx.strokeStyle = '#8a6ad8'; ctx.stroke();
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 22, by + 2); ctx.lineTo(sx * 28, by + 12); ctx.lineTo(sx * 17, by + 12); ctx.closePath(); fillStroke('#8a6ad8', 2.5); }
+    drawStar(0, by - 30, 3.5, '#fff6c0', OUT, 1);
+  }
+}
 function drawDreamTower(t, active, spin, baseA) {
   if (t.type === 'gear') {
     // 泡泡砲：圓圓的藍色砲台，砲口一直冒泡泡
@@ -1293,11 +1340,14 @@ function drawField() {
   drawRouteSign();
   drawLightGround();
   drawBubbles();
-  // 惡夢之眼盯著的範圍
+  // 惡夢之眼盯著的範圍、反制塔罩住的範圍
+  const ZONE = { eye: ['rgba(200,140,255,.06)', 'rgba(220,170,255,.4)'], rod: ['rgba(255,243,107,.05)', 'rgba(255,243,107,.4)'],
+                 mirror: ['rgba(191,232,255,.05)', 'rgba(191,232,255,.4)'], anchor: ['rgba(169,139,255,.09)', 'rgba(190,160,255,.55)'] };
   for (const t of G.towers) {
-    if (t.type !== 'eye' || t.build > 0 || t.hidden || t.jam > 0) continue;
-    circ(t.x, t.y, tstat(t).range); ctx.fillStyle = 'rgba(200,140,255,.06)'; ctx.fill();
-    ctx.setLineDash([4, 10]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(220,170,255,.4)'; ctx.stroke(); ctx.setLineDash([]);
+    const z = ZONE[t.type];
+    if (!z || t.build > 0 || t.hidden || t.jam > 0) continue;
+    circ(t.x, t.y, tstat(t).range); ctx.fillStyle = z[0]; ctx.fill();
+    ctx.setLineDash([4, 10]); ctx.lineDashOffset = t.type === 'anchor' ? T * 12 : 0; ctx.lineWidth = 2; ctx.strokeStyle = z[1]; ctx.stroke(); ctx.setLineDash([]);
   }
   // 沙漏塔的減速範圍
   for (const t of G.towers) {
