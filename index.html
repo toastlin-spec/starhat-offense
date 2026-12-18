@@ -4762,6 +4762,7 @@ function toggleSound() { save.muted = !save.muted; save.musicOff = save.muted; w
 const TAP_N = 3, TAP_GAP = 600;
 let tapRun = { id: '', n: 0, t: 0 };
 function secret(id, x, y, w, h, fn) {
+  if (!PARENT.cheats) return;                           // 家長把密技關掉了
   hit(x, y, w, h, () => {
     const now = performance.now();
     tapRun = tapRun.id === id && now - tapRun.t < TAP_GAP ? { id, n: tapRun.n + 1, t: now } : { id, n: 1, t: now };
@@ -5183,6 +5184,7 @@ function drawPause() {
   bigButton(490, 352, 300, 60, '重新開始', () => { SFX.click(); startGame(); });
   bigButton(490, 428, 300, 60, '怎麼玩', () => { showHelp = true; SFX.click(); });
   bigButton(490, 504, 300, 60, '回選關', () => { SFX.click(); goLevels(); });
+  if (PARENT.on) txt('這一輪還可以玩 ' + fmtMS(playLeft()), W / 2, 574, 13, '#8a6a9a');
 }
 function drawResult() {
   if (G.endT < 1.4) return;
@@ -5353,7 +5355,7 @@ function drawTitle() {
   txt('星帽小法師', W / 2, 118, 34, '#ffc2e8', 'center', 9);
   txt('午夜前的反攻', W / 2, 192, 76, '#ffe46b', 'center', 13);
   drawStar(W / 2 - 262, 168, 16, '#fff6c0', OUT, 3); drawStar(W / 2 + 268, 214, 12, '#fff6c0', OUT, 3);
-  txt(save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
+  txt(save.unlocked > chFirst(12) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心・第十二章　虛空裂縫' : save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
   bigButton(W / 2 - 170, 318, 340, 84, '開始進攻！', () => {
     SFX.click();
     if (!save.seenIntro) playStory(INTRO, () => { save.seenIntro = true; writeSave(); goLevels(); });
@@ -5366,6 +5368,8 @@ function drawTitle() {
   bigButton(W / 2 + 20, 476, 210, 54, '看劇情', () => { SFX.click(); playStory(INTRO, goLevels); }, '#fff6e8', 20);
   txt('沿用《星帽小法師》的角色・塔防反過來玩的攻塔對戰', W / 2, 590, 14, 'rgba(255,255,255,.75)');
   roundBtn(1236, 40, 24, 'sound', toggleSound);
+  bigButton(1060, 636, 180, 50, '家長設定', () => { SFX.click(); openParent(); }, '#fff6e8', 18);
+  if (PARENT.on) txt('這一輪還可以玩 ' + fmtMS(playLeft()), 1150, 702, 13, '#e8dcff', 'center', 4);
 }
 // 選關：第九章是鐘塔的剖面（一層一層往上爬），第十章是通往燈塔的棧橋
 function floorRect(i) { return { x: 450, y: 524 - i * 86, w: 380, h: 76 }; }
@@ -6055,6 +6059,12 @@ function onDown(x, y) {
 }
 window.addEventListener('keydown', e => {
   audio();
+  if (pwPad) {                                          // 密碼鍵盤：數字、退格、Esc
+    if (/^\d$/.test(e.key)) pwKey(e.key); else if (e.key === 'Backspace') pwKey('back'); else if (e.key === 'Escape') pwKey('cancel');
+    e.preventDefault(); return;
+  }
+  if (parentPanel) { if (e.key === 'Escape') parentPanel = false; return; }
+  if (resting()) { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; }
   if (state === 'story' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); nextStory(); return; }
   if (state !== 'play' || !G) return;
   if (e.key === 'Escape') {
@@ -6212,7 +6222,7 @@ function scheduleStep(tr, s, t, sd) {
 function musicTick() {
   if (!AC || document.hidden) return;
   if (!Music.gain) { Music.gain = AC.createGain(); Music.gain.gain.value = 0; Music.gain.connect(AC.destination); }
-  const paused = state === 'play' && G && (G.paused || showHelp);
+  const paused = state === 'play' && G && (G.paused || showHelp) || resting();
   const vol = save.musicOff || save.muted || !Music.cur ? 0 : paused ? 0.25 : 0.55;
   Music.gain.gain.setTargetAtTime(vol, AC.currentTime, 0.15);
   if (!Music.cur || save.musicOff || save.muted) return;
@@ -6224,6 +6234,170 @@ function musicTick() {
   }
 }
 setInterval(musicTick, 80);
+
+// ============================================================
+//  家長模式：玩一段時間就要休息、可以關掉密技（設定要輸入密碼，預設 9999）
+//  存在自己的 localStorage（不會跟著存檔檔案匯出／匯入），重新整理也不會把休息時間歸零
+// ============================================================
+const PARENT_KEY = 'starhat_offense_parent';
+const PARENT_DEF = { on: true, cheats: true, play: 10, rest: 5, pw: '9999', used: 0, restUntil: 0 };
+function loadParent() {
+  let d = {};
+  try { d = JSON.parse(localStorage.getItem(PARENT_KEY) || '{}') || {}; } catch (e) {}
+  const P = Object.assign({}, PARENT_DEF, d);
+  P.on = !!P.on; P.cheats = !!P.cheats;
+  P.play = Math.max(5, Math.min(60, Math.round(+P.play / 5) * 5 || 10));
+  P.rest = Math.max(1, Math.min(30, Math.round(+P.rest) || 5));
+  P.pw = /^\d{4}$/.test(P.pw) ? P.pw : '9999';
+  P.used = Math.max(0, +P.used || 0); P.restUntil = Math.max(0, +P.restUntil || 0);
+  if (P.restUntil > Date.now() + P.rest * 60000 + 5000) P.restUntil = Date.now() + P.rest * 60000;   // 電腦時間被往回調
+  return P;
+}
+let PARENT = loadParent(), parentSaveT = 0;
+function writeParent() { try { localStorage.setItem(PARENT_KEY, JSON.stringify(PARENT)); } catch (e) {} }
+function resting() { return PARENT.on && PARENT.restUntil > 0; }
+function restLeft() { return Math.max(0, PARENT.restUntil - Date.now()) / 1000; }
+function playLeft() { return Math.max(0, PARENT.play * 60 - PARENT.used); }
+function fmtMS(sec) { sec = Math.ceil(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+function startRest() {
+  PARENT.used = 0; PARENT.restUntil = Date.now() + PARENT.rest * 60000; writeParent();
+  if (G && state === 'play' && !G.over) G.paused = true;
+  aim = null; hold = null; showHelp = false;
+  SFX.hoot();
+}
+function endRest() { PARENT.restUntil = 0; PARENT.used = 0; writeParent(); }
+// 每一幀：家長模式開著、畫面看得到、沒在休息時，累計遊戲時間
+function parentTick(rdt) {
+  if (!PARENT.on || SIM || document.hidden || resting()) return;
+  PARENT.used += rdt;
+  parentSaveT += rdt;
+  if (parentSaveT > 3) { parentSaveT = 0; writeParent(); }
+  if (PARENT.used >= PARENT.play * 60) startRest();
+}
+// ---------- 密碼鍵盤 ----------
+let pwPad = null;                                       // { title, buf, msg, ok(buf) }
+function askPassword(title, ok) { pwPad = { title, buf: '', msg: '', ok }; }
+function pwKey(k) {
+  const P = pwPad;
+  if (!P) return;
+  if (k === 'back') { P.buf = P.buf.slice(0, -1); P.msg = ''; }
+  else if (k === 'clear') { P.buf = ''; P.msg = ''; }
+  else if (k === 'cancel') { pwPad = null; }
+  else if (/^\d$/.test(k) && P.buf.length < 4) {
+    P.buf += k; P.msg = '';
+    if (P.buf.length === 4) {
+      const r = P.ok(P.buf);
+      if (r === false) { P.msg = '密碼不對喔'; P.buf = ''; SFX.fizzle(); }
+      else if (typeof r === 'string') { P.msg = r; P.buf = ''; }
+      else if (pwPad === P) pwPad = null;
+    }
+  }
+}
+function drawPwPad() {
+  const P = pwPad;
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.72)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {});
+  const x = 440, y = 70, w = 400, h = 580;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  txt(P.title, W / 2, y + 44, 26, OUT);
+  txt('請家長輸入 4 位數密碼', W / 2, y + 78, 14, '#8a6a9a');
+  for (let i = 0; i < 4; i++) {
+    const bx = W / 2 - 126 + i * 66;
+    rrect(bx, y + 100, 54, 60, 14); fillStroke(i < P.buf.length ? '#ffe46b' : '#efe6ff', 3);
+    if (i < P.buf.length) { circ(bx + 27, y + 130, 9); ctx.fillStyle = OUT; ctx.fill(); }
+  }
+  txt(P.msg || ' ', W / 2, y + 186, 16, P.msg && P.msg.includes('不對') ? '#e8484f' : '#3f9a45');
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
+  keys.forEach((k, i) => {
+    const bx = x + 50 + (i % 3) * 104, by = y + 210 + Math.floor(i / 3) * 76;
+    bigButton(bx, by, 92, 62, k === 'clear' ? '清除' : k === 'back' ? '←' : k, () => { SFX.click(); pwKey(k); }, k.length > 1 ? '#efe6ff' : '#fff6e8', k.length > 1 ? 20 : 28);
+  });
+  bigButton(x + 100, y + h - 74, 200, 54, '取消', () => { SFX.click(); pwKey('cancel'); }, '#ddd4e6', 20);
+}
+// ---------- 家長設定 ----------
+let parentPanel = false;
+function openParent() {
+  askPassword('家長設定', b => { if (b !== PARENT.pw) return false; parentPanel = true; SFX.star(); });
+}
+function drawParentPanel() {
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.72)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {});
+  const x = 290, y = 60, w = 700, h = 600;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  txt('家長設定', W / 2, y + 46, 32, OUT);
+  const row = (i, label, sub) => { const ry = y + 86 + i * 84; rrect(x + 30, ry, w - 60, 74, 18); ctx.fillStyle = '#f6efff'; ctx.fill(); txt(label, x + 54, ry + 27, 20, OUT, 'left'); txt(sub, x + 54, ry + 53, 13, '#8a6a9a', 'left'); return ry; };
+  const sw = (bx, by, on, act, onL = '開', offL = '關') => {
+    bigButton(bx, by, 72, 46, onL, () => { if (!on) { act(true); SFX.click(); } }, on ? '#7be38a' : '#fff6e8', 18);
+    bigButton(bx + 82, by, 72, 46, offL, () => { if (on) { act(false); SFX.click(); } }, on ? '#fff6e8' : '#ffb8c8', 18);
+  };
+  const stepper = (bx, by, val, unit, act) => {
+    bigButton(bx, by, 46, 46, '−', () => { act(-1); SFX.click(); }, '#efe6ff', 24);
+    txt(val + ' ' + unit, bx + 98, by + 24, 20, OUT);
+    bigButton(bx + 150, by, 46, 46, '＋', () => { act(1); SFX.click(); }, '#efe6ff', 24);
+  };
+  let ry = row(0, '休息提醒', PARENT.on ? '每玩 ' + PARENT.play + ' 分鐘，要休息 ' + PARENT.rest + ' 分鐘才能繼續玩' : '已關閉：可以一直玩');
+  sw(x + w - 210, ry + 14, PARENT.on, v => { PARENT.on = v; if (!v) PARENT.restUntil = 0; writeParent(); });
+  ry = row(1, '每次可以玩', '時間到會跳出休息畫面（打到一半也會先暫停）');
+  stepper(x + w - 246, ry + 14, PARENT.play, '分鐘', d => { PARENT.play = Math.max(5, Math.min(60, PARENT.play + d * 5)); PARENT.used = Math.min(PARENT.used, PARENT.play * 60 - 1); writeParent(); });
+  ry = row(2, '每次休息', '休息時間到了才能按「繼續玩」');
+  stepper(x + w - 246, ry + 14, PARENT.rest, '分鐘', d => { PARENT.rest = Math.max(1, Math.min(30, PARENT.rest + d)); writeParent(); });
+  ry = row(3, '密技', PARENT.cheats ? '開放：連點隱藏的地方可以用密技' : '關閉：連點也不會觸發任何密技');
+  sw(x + w - 210, ry + 14, PARENT.cheats, v => { PARENT.cheats = v; writeParent(); }, '開放', '關閉');
+  ry = row(4, '這一輪已經玩了 ' + fmtMS(PARENT.used), PARENT.on ? '還可以玩 ' + fmtMS(playLeft()) : '休息提醒關閉中');
+  bigButton(x + w - 210, ry + 14, 154, 46, '重新計時', () => { PARENT.used = 0; writeParent(); SFX.click(); }, '#fff6e8', 18);
+  bigButton(x + 40, y + h - 82, 260, 58, '更改密碼', () => {
+    SFX.click();
+    let first = null;
+    askPassword('輸入新密碼', b => {
+      if (!first) { first = b; pwPad.title = '再輸入一次新密碼'; return '請再輸入一次確認'; }
+      if (b !== first) { first = null; pwPad.title = '輸入新密碼'; return '兩次不一樣，請重新輸入'; }
+      PARENT.pw = b; writeParent(); SFX.star();
+    });
+  }, '#fff6e8', 20);
+  bigButton(x + w - 300, y + h - 82, 260, 58, '完成', () => { parentPanel = false; SFX.click(); }, '#ffe46b', 22);
+}
+// ---------- 休息畫面 ----------
+const REST_TIPS = ['站起來伸伸懶腰', '喝一口水', '看看窗外遠遠的綠色', '眨眨眼睛，讓眼睛休息一下', '跟咕咕一起動動脖子和肩膀'];
+function drawRest() {
+  buttons = [];
+  const left = restLeft(), done = left <= 0;
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#141038'); bg.addColorStop(1, '#2b2150');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(255,255,255,${0.2 + 0.5 * Math.abs(Math.sin(T * 0.7 + i))})`; circ(rnd(i + 500) * W, rnd(i + 560) * H * 0.7, 1 + rnd(i) * 1.3); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(1080, 120, 44, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(1096, 120, 38, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); ctx.fillStyle = '#fff0b8'; ctx.fill();
+  hit(0, 0, W, H, () => {});
+  ell(330, 600, 230, 34); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+  drawOwl(200, 596, T * 0.4, 0, 1.6);
+  drawWizard(360, 606, 1.6, T * 0.5, 1, '#ffd84d');
+  if (!done) for (let i = 0; i < 3; i++) { const k = (T * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - k; txt(i % 2 ? 'z' : 'Z', 420 + k * 50 + i * 8, 430 - k * 90, 22 + i * 6, '#d9c8ff'); }
+  ctx.globalAlpha = 1;
+  panel(600, 120, 600, 470, 28);
+  if (!done) {
+    txt('休息時間到囉！', 900, 186, 40, '#ffe46b', 'center', 8);
+    txt('已經玩了 ' + PARENT.play + ' 分鐘，讓眼睛和身體休息一下吧', 900, 232, 17, '#ffffff', 'center', 4);
+    txt(fmtMS(left), 900, 330, 84, '#ffffff', 'center', 10);
+    txt('休息結束後就能繼續玩', 900, 392, 15, '#c9b8e8');
+    REST_TIPS.slice(0, 4).forEach((tp, i) => { const tx = 650 + (i % 2) * 270, ty = 436 + Math.floor(i / 2) * 40; drawStar(tx, ty, 8, '#ffe46b', OUT, 2); txt(tp, tx + 18, ty + 1, 15, '#ffffff', 'left'); });
+    bigButton(1040, 600, 160, 46, '家長解鎖', () => { SFX.click(); askPassword('提早結束休息', b => { if (b !== PARENT.pw) return false; endRest(); SFX.star(); }); }, '#ddd4e6', 17);
+  } else {
+    txt('休息好了！', 900, 220, 48, '#ffe46b', 'center', 8);
+    txt('精神飽滿，繼續反攻吧！', 900, 280, 20, '#ffffff', 'center', 4);
+    bigButton(750, 360, 300, 80, '繼續玩', () => { endRest(); SFX.star(); }, '#ffe46b', 32);
+  }
+}
+// 遊戲中最後 1 分鐘的提醒
+function drawPlayWarn() {
+  if (!PARENT.on || resting() || state === 'title') return;
+  const left = playLeft();
+  if (left > 60) return;
+  const msg = '再 ' + Math.ceil(left) + ' 秒就要休息囉！';
+  ctx.save(); ctx.globalAlpha = 0.85 + Math.sin(T * 6) * 0.15;
+  rrect(W / 2 - 150, 84, 300, 40, 20); fillStroke('rgba(40,24,80,.92)', 3, '#ffe46b');
+  txt(msg, W / 2, 105, 18, '#ffe46b');
+  ctx.restore();
+}
 
 // ============================================================
 //  主迴圈
@@ -6251,12 +6425,17 @@ function render() {
     else if (G.paused && !showHelp) drawPause();
   }
   if (showHelp) drawHelp();
+  drawPlayWarn();
+  if (resting()) drawRest();
+  if (parentPanel) drawParentPanel();
+  if (pwPad) drawPwPad();
 }
 let last = performance.now();
 function frame(now) {
   const rdt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now; T += rdt;
-  if (state === 'play' && G && !SIM) {
+  parentTick(rdt);
+  if (state === 'play' && G && !SIM && !resting()) {
     const running = !G.paused && !showHelp;
     if (running) {
       if (!G.over) for (let i = 0; i < G.speed; i++) update(rdt);
