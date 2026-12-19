@@ -139,6 +139,9 @@ const TOWER = {
   // ---- 第十二章：諾克斯的黑洞塔 ----
   hole:     { name: '黑洞塔',   cost: 100, range: 140, rate: 7, air: true, hold: 1.5,
               desc: '每 7 秒張開黑洞，把範圍內的夥伴吸到路中間擠成一團，吸住的時候走不動。', hits: '地面和空中（只吸不打）', shell: '沒有傷害', color: '#7a5cff' },
+  // ---- 第十三章：小影的彗星砲（先畫紅圈，再砸下彗星） ----
+  comet:    { name: '彗星砲',   cost: 110, range: 230, dmg: 25, rate: 4, air: true, pierce: true, splash: 72, hit: 6, delay: 1.4,
+              desc: '先在地上畫一個紅圈，1.4 秒後彗星砸下來；地上和天上的夥伴都躲不掉。', hits: '地面和空中', shell: '打得穿硬殼', color: '#ff9a5a' },
   // ---- 第十一章：夢魘專門用來對付新夥伴的塔 ----
   net:      { name: '捕夢網',   cost: 100, range: 165, dmg: 15, rate: 1.5, air: true, airOnly: true, pierce: true, splash: 70, hit: 4,
               desc: '只網天上飛的夥伴，一次網住好幾隻，還讓它們飛得很慢。', hits: '只打空中', shell: '打得穿硬殼', color: '#ff9fd8' },
@@ -175,6 +178,7 @@ const CHAPTERS = {
   10: { n: 10, name: '夢之彼岸', sub: '在天亮之前，把師父從夢裡叫醒！', hour: 3, end: '天亮', foe: 'raven', core: '霧燈', music: 'dream' },
   11: { n: 11, name: '夢魘之心', sub: '在永夜降臨之前，叫醒整個世界！', hour: 18, end: '永夜', foe: 'night', core: '惡夢水晶', music: 'night' },
   12: { n: 12, name: '虛空裂縫', sub: '在星光被吞噬之前，關上虛空的大門！', hour: 21, end: '星光熄滅', foe: 'nox', core: '虛空之門', music: 'night' },
+  13: { n: 13, name: '流星之巔', sub: '在流星雨落完之前，找回維維的影子！', hour: 1, end: '流星落盡', foe: 'shade', core: '影之王座', music: 'night' },
 };
 let CH = CHAPTERS[9];
 const TOWER_TYPES = Object.keys(TOWER);
@@ -383,6 +387,35 @@ const LEVELS = [
     core: [680, 410],
     slots: [[400, 495], [490, 505], [580, 515], [440, 325], [300, 475], [1020, 315], [480, 245], [490, 395], [980, 455], [940, 225], [200, 555], [570, 215]],
     start: [[0, 'gear'], [5, 'gear'], [7, 'anchor']] },
+  // ---------- 第十三章「流星之巔」：流星雨砸到夥伴也砸到塔；小影會模仿維維最後用的魔法 ----------
+  { id: '13-1', ch: 13, name: '流星山道', theme: 'slope', skin: 'star', meteor: 24, towers: [...BASE_T, 'net', 'eye', 'rod'], ai: 1, coreMul: 1,
+    special: '流星雨會砸在紅色圈圈裡：夥伴會受傷，塔也會停擺！趁塔被砸的時候衝過去。',
+    ways: [[[40, 500], [210, 500], [330, 540], [460, 520], [520, 430], [460, 330], [400, 240], [470, 160], [600, 150], [700, 220], [720, 330], [780, 440],
+            [900, 480], [1000, 420], [1010, 310], [960, 220], [1030, 150], [1130, 170], [1166, 260]]],
+    core: [1204, 290],
+    slots: [[1060, 285], [510, 225], [400, 465], [900, 405], [600, 205], [950, 335], [420, 375], [650, 275], [810, 385], [300, 475], [200, 555], [770, 285]],
+    start: [[1, 'gear'], [6, 'gear']] },
+  { id: '13-2', ch: 13, name: '影子森林', theme: 'shadow', skin: 'star', mimic: 26, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'mirror'], ai: 1.35, coreMul: 1.4,
+    special: '小影會模仿你「最後一次」用的魔法，變成影子魔法還給你。她施法前換一個魔法，她就會改學新的！',
+    ways: [[[40, 500], [210, 500], [300, 450], [360, 340], [460, 250], [600, 200], [740, 230], [840, 300], [960, 330], [1080, 350], [1164, 370]],
+           [[40, 500], [210, 500], [300, 530], [430, 580], [580, 575], [700, 510], [820, 560], [950, 530], [1040, 440], [1100, 385], [1164, 370]]],
+    core: [1204, 398], sign: [262, 432],
+    slots: [[980, 405], [340, 485], [1080, 475], [1050, 285], [430, 505], [670, 585], [860, 505], [530, 525], [610, 255], [710, 275], [190, 555], [280, 585]],
+    start: [[3, 'gear'], [8, 'gear']] },
+  { id: '13-3', ch: 13, name: '彗星工坊', theme: 'forge', skin: 'star', meteor: 22, towers: [...BASE_T, 'net', 'eye', 'winder', 'comet', 'rod', 'anchor'], ai: 0.9, coreMul: 0.85,
+    special: '新塔「彗星砲」打得很遠，會先在地上畫紅圈再砸下彗星；看到圈圈就用加速術衝出去！',
+    ways: [[[40, 500], [210, 500], [300, 560], [440, 580], [560, 540], [600, 440], [540, 350], [420, 300], [400, 200], [500, 140], [660, 150], [760, 220],
+            [780, 330], [860, 420], [960, 470], [1060, 430], [1100, 360], [1166, 350]]],
+    core: [1204, 380],
+    slots: [[520, 205], [470, 465], [960, 395], [650, 215], [380, 515], [830, 285], [700, 285], [880, 355], [290, 485], [450, 375], [650, 365], [190, 555]],
+    start: [[0, 'gear'], [1, 'gear'], [3, 'comet']] },
+  { id: '13-4', ch: 13, name: '影之王座', theme: 'throne', skin: 'star', boss: 'shade', mimic: 22, meteor: 30, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'winder', 'comet', 'mirror', 'rod'], ai: 0.8, coreMul: 0.62,
+    special: '小影親自上陣：一直放影子魔法、叫來流星雨，血少時張開影子護盾。',
+    ways: [[[40, 500], [210, 500], [320, 570], [480, 600], [680, 600], [870, 580], [1020, 520], [1100, 400], [1080, 270], [960, 180], [760, 150], [560, 170],
+            [430, 240], [380, 340], [430, 430], [540, 470], [630, 452]]],
+    core: [680, 420],
+    slots: [[460, 505], [540, 545], [360, 505], [630, 535], [470, 365], [1030, 335], [470, 275], [990, 455], [720, 535], [970, 245], [190, 555], [280, 455]],
+    start: [[0, 'gear'], [4, 'gear'], [5, 'comet']] },
 ];
 // 螺旋路線：從營地走進鐘面，繞一圈半到中央的鐘錶匠
 for (const L of LEVELS) if (L.spiral) {
@@ -491,7 +524,7 @@ const WIZ_BASE = Object.assign({}, WIZ_PAL);
 // best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
 const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
-  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, diff: 'normal',
+  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
            spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {} };
 }
@@ -539,7 +572,7 @@ function normalizeSave(s) {
   if (Object.values(d.best['9-5'] || {}).some(v => v > 0)) d.unlocked = Math.max(d.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
   d.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
   d.sel = Math.max(0, Math.min(d.unlocked - 1, d.sel | 0));
-  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11', 'seenIntro12', 'seenEnd12']) d[k] = !!d[k];
+  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11', 'seenIntro12', 'seenEnd12', 'seenIntro13', 'seenEnd13']) d[k] = !!d[k];
   grantRewards(d);
   return d;
 }
@@ -649,7 +682,10 @@ function newGame(level, diff) {
     boss: LV.boss === 'clock' ? { kind: 'clock', windT: 26, warned: false, wind: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
         : LV.boss === 'raven' ? { kind: 'raven', stormT: 24, warned: false, storm: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
         : LV.boss === 'night' ? { kind: 'night', sealT: 30, warned: false, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
-        : LV.boss === 'nox' ? { kind: 'nox', handT: 30, warned: false, hand: null, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+        : LV.boss === 'nox' ? { kind: 'nox', handT: 30, warned: false, hand: null, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
+        : LV.boss === 'shade' ? { kind: 'shade', phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+    meteor: LV.meteor ? { t: LV.meteor - 8, iv: LV.meteor, list: [] } : null,
+    mimic: LV.mimic ? { t: LV.mimic, iv: LV.mimic, last: null, cast: null, fx: null } : null,
     drain: LV.drain ? { t: LV.drain - 6, iv: LV.drain, warned: false, fx: 0, took: 0 } : null,
     sleepy: LV.sleep ? { t: LV.sleep - 4, iv: LV.sleep, list: [] } : null, seal: 0,
     owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
@@ -830,14 +866,16 @@ function castSpell(id, x, y) {
     if (id === 'shield' || id === 'mist') SFX.shield(); else if (id === 'heal') SFX.heal(); else SFX.star();
     if (id === 'portal') ring(x, y, R * 0.6, '#ffffff', 0.4, 0.2);
   }
+  if (G.mimic) G.mimic.last = id;                       // 小影在後面偷偷記住
   G.stats.spells++;
   return true;
 }
 function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
-  if (G.ai && !G.over && kind !== 'owl') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
+  if (t.shadeT > 0 && kind !== 'star') { addText(t.x, t.y - 74, '影子擋住了！', '#c9b0ff', 14); return; }   // 小影的影子護盾
+  if (G.ai && !G.over && kind !== 'owl' && kind !== 'meteor') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
-  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'] };
+  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'], meteor: ['被流星砸到！', '#ffb070'] };
   if (kind !== 'star') { const [w, c] = TXT[kind] || ['停擺！', '#ffe46b']; addText(t.x, t.y - 74, w, c, 16); }
 }
 
@@ -923,6 +961,11 @@ function breach(u) {
     if (B.kind === 'clock') say('clock', B.phases.length ? '齒輪護盾，展開！我還沒輸呢！' : '最後的護盾……全部的發條，轉起來！', 3.6);
     else if (B.kind === 'raven') say('raven', B.phases.length ? '夜帆，升起來！嘎——我還沒輸！' : '最後的夜帆……風啊，把他們吹回去！', 3.6);
     else if (B.kind === 'nox') say('nox', B.phases.length ? '虛空護盾……星光，照不進虛空！' : '不可能……虛空之門，全部打開吧！', 3.6);
+    else if (B.kind === 'shade') {
+      say('shade', B.phases.length ? '影子護盾！光照不到的地方，就是我的地盤！' : '流星，全部掉下來！把光通通打碎！', 3.6);
+      if (G.mimic) G.mimic.iv = Math.max(14, G.mimic.iv - 4);
+      if (G.meteor) G.meteor.iv = Math.max(18, G.meteor.iv - 5);
+    }
     else say('night', B.phases.length ? '惡夢護盾……你們的光，照不進來！' : '不……我不會消失！最深的惡夢，全部醒來吧！', 3.6);
     SFX.warn();
   }
@@ -966,6 +1009,8 @@ function update(dt) {
   thiefUpdate(dt);
   sleepUpdate(dt);
   drainUpdate(dt);
+  meteorUpdate(dt);
+  mimicUpdate(dt);
   moenUpdate(dt);
   G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
@@ -1003,6 +1048,8 @@ function updateUnits(dt) {
       if (dist2(t, u) <= st.range * st.range) slow = Math.max(slow, st.slow);
     }
     if (u.netT > 0) { u.netT -= dt; slow = Math.max(slow, 0.45); }          // 被捕夢網網住
+    if (u.shadeSlowT > 0) { u.shadeSlowT -= dt; slow = Math.max(slow, 0.5); } // 影子地震、影子迷霧
+    if (u.shadeT > 0) u.shadeT -= dt;
     if (u.hasteT > 0) u.hasteT -= dt;
     if (u.rallyT > 0) u.rallyT -= dt;
     if (u.mistT > 0) { u.mistT -= dt; u.phased = true; if (u.mistT <= 0 && !D.phase) u.phased = false; }
@@ -1129,8 +1176,9 @@ function updateTowers(dt) {
       continue;
     }
     if (t.quakeT > 0) t.quakeT -= dt;
+    if (t.shadeT > 0) t.shadeT -= dt;
     if (t.jam > 0) { t.jam -= dt * WIND_JAM[t.boost]; continue; }
-    t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind * (t.quakeT > 0 ? t.quakeK || 0.5 : 1);
+    t.cd -= dt * (1 + WIND_RATE[t.boost]) * wind * (t.quakeT > 0 ? t.quakeK || 0.5 : 1) * (t.shadeT > 0 ? 1.5 : 1);
     if (t.type === 'sand' || TOWER[t.type].aura || t.cd > 0) continue;
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'mirror') {                            // 破魔鏡：解除夥伴身上的魔法
@@ -1165,6 +1213,19 @@ function updateTowers(dt) {
         SFX.rewind();
         if (G.units.some(u => u.warded && dist2(t, u) <= r2)) addText(t.x, t.y - 100, '鏡盾擋住了黑洞！', '#bfe8ff', 13);
       }
+      continue;
+    }
+    if (t.type === 'comet') {                             // 彗星砲：瞄準夥伴最擠的地方，先畫紅圈再砸下來
+      const r2 = st.range * st.range, inR = G.units.filter(u => !u.dead && !u.phased && dist2(t, u) <= r2);
+      if (!inR.length) continue;
+      let best = null, bn = -1;
+      for (const u of inR) { let n = u.d * 0.001; for (const o of inR) if (dist2(o, u) <= D.splash * D.splash) n++; if (n > bn) { bn = n; best = u; } }
+      const BD = UNIT[best.type], v = BD.speed * (1 - best.slow) * (best.hasteT > 0 ? best.hasteK || 1.6 : 1) * (best.pullT > 0 || best.sleep > 0 ? 0 : 1);
+      const lead = pathAt(best.d + v * D.delay * 0.8, best.route);
+      G.shots.push({ kind: 'comet', x0: t.x, y0: t.y - 80, x1: lead.x, y1: lead.y, t: 0, dur: D.delay, dmg: st.dmg * amb, r: D.splash, hit: st.hit });
+      if (t.hidden) G.ambushed = 1;
+      t.fire = 0.5; t.cd = st.rate;
+      SFX.thump();
       continue;
     }
     if (t.type === 'rewinder') {
@@ -1216,6 +1277,19 @@ function updateTowers(dt) {
 }
 function updateShots(dt) {
   for (const s of G.shots) {
+    if (s.kind === 'comet') {
+      s.t += dt;
+      if (s.t >= s.dur) {
+        s.done = true;
+        const c = { x: s.x1, y: s.y1 };
+        const hits = G.units.filter(u => !u.dead && !u.phased && dist2(u, c) <= s.r * s.r).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
+        for (const u of hits) hurt(u, s.dmg, true);
+        burst(s.x1, s.y1 - 10, 20, '#ffb070', 190, 5, 'star');
+        ring(s.x1, s.y1, s.r, '#ff9a5a', 0.4, 0.3);
+        SFX.boom();
+      }
+      continue;
+    }
     if (s.kind === 'bomb') {
       s.t += dt;
       if (s.t >= s.dur) {
@@ -1336,6 +1410,22 @@ const AI_LINES = { clock: {
   mirror: ['魔法的光，在虛空之鏡前什麼都不是。'],
   anchor: ['想跳過我的路？虛空的重力，會把你拉回來。'],
   hole: ['一大群？黑洞，把他們全部吸過來。', '擠在一起吧……讓炸彈一次收拾乾淨。'],
+}, shade: {
+  bolt: ['飛那麼高？我也會飛喔，跟你的影子一起！', '大傢伙的影子好大，好好瞄準！'],
+  net: ['天上的小光點，網子張開囉！'],
+  eye: ['躲在影子裡？那裡可是我的家。'],
+  bomb: ['硬殼？轟的一聲就裂開了！'],
+  sand: ['慢一點嘛，等等你的影子呀。'],
+  pendulum: ['一大群一起走？剛好一起掃掉！'],
+  rewinder: ['回去回去！回到我後面來！'],
+  winder: ['轉快一點、再快一點！'],
+  comet: ['彗星砲，準備！看到紅圈圈了嗎？', '擠在一起的話，彗星最喜歡了！'],
+  swap: ['這個不好玩了，換一個！'],
+  bank: ['嘻嘻，我聽到糖晶叮叮噹噹的聲音了。'],
+  up: ['我的塔也長大了！', '影子，變得更濃了！'],
+  rod: ['又是落雷？我早就看你用過好多次了！'],
+  mirror: ['加速、星霧……照一下就沒了喔！'],
+  anchor: ['想用星之門跳過去？才不讓你跳！'],
 } };
 function aiSay(key, force) {
   const A = G.ai;
@@ -1366,7 +1456,7 @@ function coverLen(slot, type) {
 }
 function pickSlot(type, empty) {
   let best = empty[0], bs = -1;
-  const late = type === 'bolt' || type === 'bomb' || type === 'rewinder' || type === 'net' ? 0.9 : 0.5;
+  const late = type === 'bolt' || type === 'bomb' || type === 'rewinder' || type === 'net' || type === 'comet' ? 0.9 : 0.5;
   for (const i of empty) {
     let s;
     if (type === 'winder' || type === 'rod') {             // 上鍊塔、避雷針：蓋在塔最多的地方
@@ -1389,7 +1479,8 @@ function aiBuild(slot, type, counter, line) {
   const HOW = { rod: '對手蓋了避雷針！落雷會被它吸走。先用冰霜新星把避雷針凍住，再打雷咕！',
                 mirror: '那是破魔鏡！它會解除加速、星霧和號角。等它閃完一下再施法，或用落雷讓它停擺咕！',
                 anchor: '重力錨的紫色圈圈裡，星之門傳不過去、加速也沒效。在圈圈外面開門咕！',
-                hole: '黑洞塔會把夥伴吸成一團，再讓炸彈一起炸！用冰霜新星凍住它，或讓鏡盾騎士保護大家咕！' };
+                hole: '黑洞塔會把夥伴吸成一團，再讓炸彈一起炸！用冰霜新星凍住它，或讓鏡盾騎士保護大家咕！',
+                comet: '彗星砲會先在地上畫紅圈！用加速術衝出圈圈、護盾擋住，或不要讓夥伴擠成一團咕！' };
   if (HOW[type]) tip('c_' + type, 'owl', HOW[type]);
 }
 function aiUpgrade(t) {
@@ -1425,10 +1516,11 @@ function aiNeeds() {
     const splash = G.towers.filter(t => t.type === 'pendulum' || t.type === 'bomb').length;
     need.hole = swarm > 4 && splash >= 2 ? Math.min(2, 0.6 + swarm / 12) : 0;
   }
+  if (LV.towers.includes('comet')) need.comet = swarm > 3 || air > 1.5 ? Math.min(4, 1 + swarm / 8 + air * 0.4) : 0;   // 擠成一團、天上飛的：彗星一起砸
   if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
   // 反制塔：看到維維一直用新魔法，就蓋專門對付的塔（第一關不會）
   if (G.level >= 1) {
-    const k = LV.ch === 12 ? 0.8 : 1.5;                  // 第十二章：諾克斯一看到新魔法就反制
+    const k = LV.ch === 12 ? 0.8 : LV.ch === 13 ? 1.1 : 1.5;   // 第十二章：諾克斯一看到新魔法就反制
     need.rod = th.zap > k ? Math.min(3, 0.8 + th.zap * 0.5) : 0;
     need.mirror = th.buff > k ? Math.min(3, 0.8 + th.buff * 0.5) : 0;
     need.anchor = th.port > k ? Math.min(3, 0.8 + th.port * 0.5) : 0;
@@ -1446,7 +1538,7 @@ function aiNeeds() {
   }
   return need;
 }
-const AI_PRIO = { hole: 0.8, bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
+const AI_PRIO = { comet: 1, hole: 0.8, bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
 function aiThink() {
   const A = G.ai;
   if (G.towers.some(t => t.build > 0)) return;          // 一次只蓋一座
@@ -1505,7 +1597,7 @@ function rewindUpdate() {
   const r = G.rewind;
   if (!r.list.length) return;
   const at = r.list[0];
-  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : CH.n === 12 ? '虛空的潮水，把他們捲回去！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
+  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : CH.n === 12 ? '虛空的潮水，把他們捲回去！' : CH.n === 13 ? '影子們，把他們拉回來！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
   if (G.min >= at) {
     r.list.shift(); r.warned = false; r.wave = 1.2;
     for (const u of G.units) { u.back = 100; burst(u.x, u.y - 20, 4, '#c9a0ff', 80, 4); }
@@ -1537,6 +1629,7 @@ function bossUpdate(dt) {
   if (B.kind === 'raven') return ravenUpdate(B, dt);
   if (B.kind === 'night') return nightUpdate(B, dt);
   if (B.kind === 'nox') return noxUpdate(B, dt);
+  if (B.kind === 'shade') return;                       // 小影的招式都在流星雨和影子魔法裡
   if (B.wind > 0) { B.wind -= dt; return; }
   B.windT -= dt;
   if (!B.warned && B.windT <= 2.5) { B.warned = true; say('clock', '上緊發條！全部的塔，加速！', 2.6); SFX.warn(); }
@@ -1635,6 +1728,120 @@ function drainUpdate(dt) {
     SFX.storm();
   }
 }
+
+// ---------- 第十三章：流星雨（紅圈警告後砸下來：夥伴受傷，塔也會停擺） ----------
+const METEOR_WARN = 2.5, METEOR_R = 66;
+function meteorUpdate(dt) {
+  const M = G.meteor;
+  if (!M) return;
+  M.t -= dt;
+  if (M.t <= 0) {
+    M.t = M.iv;
+    const n = G.diff === 'easy' ? 3 : 4, spots = [];
+    const far = p => spots.every(s => dist2(s, p) > (METEOR_R * 1.6) ** 2);
+    // 一半砸在跑最前面的夥伴前面，一半砸在塔上
+    const front = G.units.filter(u => !u.dead && u.d > 120).sort((a, b) => b.d / routeLen(b.route) - a.d / routeLen(a.route));
+    for (const u of front) {
+      if (spots.length >= Math.ceil(n / 2)) break;
+      const p = pathAt(u.d + UNIT[u.type].speed * METEOR_WARN * 0.7, u.route);
+      if (far(p)) spots.push({ x: p.x, y: p.y });
+    }
+    const tw = G.towers.filter(t => t.build <= 0).sort(() => Math.random() - 0.5);
+    for (const t of tw) { if (spots.length >= n) break; const p = { x: t.x + (Math.random() - 0.5) * 30, y: t.y + (Math.random() - 0.5) * 20 }; if (far(p)) spots.push(p); }
+    while (spots.length < n) { const r = Math.floor(Math.random() * ROUTES.length), p = pathAt(routeLen(r) * (0.2 + Math.random() * 0.7), r); spots.push({ x: p.x, y: p.y }); }
+    for (const s of spots) M.list.push({ x: s.x, y: s.y, t: METEOR_WARN + Math.random() * 0.4, boom: 0 });
+    if (!G.tips.meteor) { G.tips.meteor = 1; say('owl', '流星雨要來了！紅圈圈裡的夥伴會受傷，被砸到的塔也會停擺。趁機衝過去咕！', 4.5); }
+    SFX.warn();
+  }
+  for (const m of M.list) {
+    if (m.boom > 0) { m.boom -= dt; continue; }
+    m.t -= dt;
+    if (m.t <= 0) {
+      m.boom = 0.6;
+      let hitU = 0, hitT = 0;
+      for (const u of G.units) {
+        if (u.dead || dist2(u, m) > METEOR_R * METEOR_R) continue;
+        hurt(u, 45 + u.max * 0.1, true); hitU++;
+      }
+      for (const t of G.towers) if (dist2(t, m) <= (METEOR_R + 12) ** 2 && t.build <= 0) { jamTower(t, 3.5, 'meteor'); hitT++; }
+      burst(m.x, m.y - 10, 18, '#ffd08a', 200, 5, 'star');
+      ring(m.x, m.y, METEOR_R, '#ffb070', 0.45, 0.25);
+      G.quake = Math.max(G.quake, 0.25);
+      SFX.boom();
+    }
+  }
+  M.list = M.list.filter(m => m.t > 0 || m.boom > 0);
+}
+
+// ---------- 第十三章：影子魔法（小影模仿維維「最後一次」用的魔法，反過來用） ----------
+const MIMIC_WARN = 3, MIMIC_R = 120;
+const SHADE_FX = {
+  frost: ['freeze', '影子冰霜'], starlock: ['freeze', '影子鎖鏈'], thunder: ['freeze', '影子落雷'],
+  quake: ['slow', '影子地震'], mist: ['slow', '影子迷霧'],
+  haste: ['back', '影子倒退'], portal: ['back', '影子之門'],
+  shield: ['tower', '影子護盾'], rally: ['tower', '影子號角'], heal: ['tower', '影子治癒'],
+  siphon: ['gold', '影子吸金'],
+};
+const SHADE_WHAT = { freeze: '夥伴被凍住', slow: '夥伴變慢', back: '夥伴被推回去', tower: '塔不怕魔法、射更快', gold: '糖晶被吸走' };
+function mimicSpot() {
+  let best = null, bs = -1;
+  for (const u of G.units) {
+    if (u.dead || u.d < 120) continue;
+    let n = u.d / routeLen(u.route) * 2;
+    for (const o of G.units) if (!o.dead && dist2(o, u) <= MIMIC_R * MIMIC_R) n++;
+    if (n > bs) { bs = n; best = u; }
+  }
+  if (!best) return null;
+  const p = pathAt(best.d + UNIT[best.type].speed * MIMIC_WARN * 0.6, best.route);
+  return { x: p.x, y: p.y };
+}
+function mimicUpdate(dt) {
+  const M = G.mimic;
+  if (!M) return;
+  if (M.fx) { M.fx.t -= dt; if (M.fx.t <= 0) M.fx = null; }
+  if (M.cast) {
+    const C = M.cast;
+    C.t -= dt;
+    if (C.t <= 0) { M.cast = null; shadeCast(M.last, C.x, C.y); M.last = null; }
+    return;
+  }
+  M.t -= dt;
+  if (M.t > MIMIC_WARN) return;
+  M.t = M.iv;
+  if (!M.last) { say('shade', '你都不用魔法嗎？……那我也休息一下好了。', 2.6); return; }
+  const p = mimicSpot();
+  if (!p) { M.t = 6; return; }
+  M.cast = { x: p.x, y: p.y, t: MIMIC_WARN };
+  say('shade', '你的「' + SPELL[M.last].name + '」，我學會了！', 2.6); SFX.warn();
+  if (!G.tips.mimic) { G.tips.mimic = 1; say('owl', '小影要模仿你最後用的魔法了！三秒內換一個魔法來用，她就會改學新的咕！', 4.5); }
+}
+function shadeCast(id, x, y) {
+  const [kind, name] = SHADE_FX[id] || ['freeze', '影子魔法'];
+  M_fx(x, y, kind, name);
+  const r2 = MIMIC_R * MIMIC_R;
+  let n = 0, warded = 0;
+  if (kind === 'tower') {                                 // 附近的塔被影子罩住：不怕魔法、射得更快
+    const near = G.towers.filter(t => t.build <= 0).sort((a, b) => dist2(a, { x, y }) - dist2(b, { x, y })).slice(0, 3);
+    for (const t of near) { t.shadeT = 7; t.jam = 0; n++; G.beams.push({ x0: x, y0: y - 30, x1: t.x, y1: t.y - 50, t: 0, dur: 0.5, color: '#a98bff' }); burst(t.x, t.y - 50, 10, '#c9b0ff', 120, 4, 'star'); }
+  } else if (kind === 'gold') {
+    const take = Math.min(Math.floor(G.gold), 40);
+    G.gold -= take; G.ai.gold += take; G.stats.aiEarn += take; n = take;
+    addText(VIVI.x + 30, VIVI.y - 130, '糖晶被吸走了 -' + take, '#c9b0ff', 20);
+  } else for (const u of G.units) {
+    if (u.dead || dist2(u, { x, y }) > r2) continue;
+    if (u.warded) { warded++; continue; }
+    if (kind !== 'freeze') { u.hasteT = 0; u.rallyT = 0; if (u.mistT > 0) { u.mistT = 0; if (!UNIT[u.type].phase) u.phased = false; } }
+    if (kind === 'freeze') { u.sleep = Math.max(u.sleep || 0, 2.5); u.shadeT = 2.5; }
+    else if (kind === 'slow') { u.shadeSlowT = 5; u.shadeT = 5; }
+    else { u.back = Math.max(u.back, 130); u.shadeT = 1; }
+    n++;
+  }
+  if (warded) addText(x, y - 100, '鏡盾擋住了影子魔法！', '#bfe8ff', 14);
+  addText(x, y - 80, name + '！' + (kind === 'gold' ? '' : n ? SHADE_WHAT[kind] : '沒有打到'), '#d9c8ff', 18);
+  burst(x, y - 20, 22, '#7a5cff', 180, 4, 'star');
+  SFX.storm();
+}
+function M_fx(x, y, kind, name) { G.mimic.fx = { x, y, kind, name, t: 1 }; }
 
 // ---------- 第十一章：瞌睡泡泡（破掉時，裡面的夥伴睡著 2.5 秒） ----------
 const BUBBLE_R = 85, BUBBLE_WARN = 3, SLEEP_T = 2.5;
@@ -1815,6 +2022,10 @@ function tipsUpdate() {
     else if (L === '12-2') tip('start', 'owl', '岔路口有破魔鏡！加速術、星霧要等夥伴走過鏡子再放咕。');
     else if (L === '12-3') tip('start', 'owl', '重力錨旁邊，星之門和加速術都沒用。換一條魔法，或先把錨凍住咕！');
     else if (L === '12-4') tip('start', 'owl', '諾克斯的虛空之手會抓走跑最前面的 3 隻！被盯上時，用護盾或星霧保護他們咕。');
+    else if (L === '13-1') tip('start', 'owl', '天上的流星會砸在紅圈圈裡！夥伴會受傷，被砸到的塔也會停擺，趁那時候衝咕！');
+    else if (L === '13-2') tip('start', 'owl', '小影會模仿你最後用的魔法！她喊「我學會了」的三秒內，換一個比較不痛的魔法來用咕！');
+    else if (L === '13-3') tip('start', 'owl', '彗星砲會先畫紅圈再砸下來。夥伴不要擠成一團，或用加速術衝出圈圈咕！');
+    else if (L === '13-4') tip('start', 'owl', '小影會一直放影子魔法，還有流星雨。最後用冰霜新星，她就只能凍住幾隻夥伴咕！');
     else tip('start', 'owl', '先派幾個強盜小弟出發！每派一隻，糖晶收入就會增加咕！');
   }
   if (g.towers.some(t => t.type === 'rewinder' && t.build <= 0 && !t.hidden)) tip('rewinder', 'vivi', tname('rewinder') + '蓋好了！先用冰霜新星把它凍住，夥伴就不會被推回去！');
