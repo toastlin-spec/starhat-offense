@@ -238,6 +238,21 @@ function drawSpellIcon(id, x, y, s = 1) {
     ctx.restore();
     circ(0, 0, 4); ctx.fillStyle = '#14102a'; ctx.fill();
     for (const [x, y] of [[-14, -12], [15, -8], [6, 15]]) { circ(x, y, 5); fillStroke('#ffd84d', 2); }
+  } else if (id === 'clone') {                        // 影分身：一個人後面跟著影子
+    ctx.save(); ctx.translate(7, 2); ctx.globalAlpha = 0.85;
+    circ(0, -8, 8); ctx.fillStyle = '#5a3cc0'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-10, 16); ctx.quadraticCurveTo(0, -6, 10, 16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe46b'; circ(-3, -9, 1.6); ctx.fill(); circ(3, -9, 1.6); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.translate(-6, 0);
+    circ(0, -8, 8); fillStroke('#f2e8ff', 2.5); ctx.beginPath(); ctx.moveTo(-11, 16); ctx.quadraticCurveTo(0, -6, 11, 16); ctx.closePath(); fillStroke('#b89cff', 2.5);
+    ctx.fillStyle = OUT; circ(-3, -9, 1.6); ctx.fill(); circ(3, -9, 1.6); ctx.fill();
+    ctx.restore();
+  } else if (id === 'meteorfall') {                   // 流星雨：拖著火尾巴的石頭
+    ctx.lineCap = 'round';
+    for (const [x, y, k] of [[-12, -12, 0.6], [12, -16, 0.5]]) { ctx.strokeStyle = 'rgba(255,180,100,.7)'; ctx.lineWidth = 6 * k; ctx.beginPath(); ctx.moveTo(x + 10, y - 10); ctx.lineTo(x, y); ctx.stroke(); circ(x, y, 4 * k + 1); fillStroke('#c07040', 1.5); }
+    ctx.strokeStyle = 'rgba(255,200,110,.85)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(18, -12); ctx.lineTo(2, 4); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,180,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(2, 4); ctx.stroke();
+    circ(-2, 8, 10); fillStroke('#a0603a', 3); circ(-5, 5, 3); ctx.fillStyle = '#7a4024'; ctx.fill(); circ(1, 11, 2); ctx.fill();
   } else if (id === 'starfall') {
     drawStar(0, 2, 17, '#ffe46b', OUT, 3); drawStar(-15, -14, 5, '#fff', OUT, 1.5); drawStar(15, -15, 6, '#fff', OUT, 1.5);
   }
@@ -322,6 +337,95 @@ function drawShade(x, y, s, t, opt = {}) {
     ctx.save(); ctx.globalAlpha = 0.85 * opt.shield; ctx.translate(x, y - 75 * s); ctx.rotate(t * 1.2);
     circ(0, 0, 95 * s); ctx.fillStyle = 'rgba(90,60,200,.15)'; ctx.fill();
     ctx.setLineDash([18 * s, 10 * s]); ctx.lineWidth = 7 * s; ctx.strokeStyle = '#2a1a60'; ctx.stroke(); ctx.lineWidth = 3 * s; ctx.strokeStyle = '#a98bff'; ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+// 第十四章：雪姬（雪國的小公主，長長的冰藍頭髮、冰晶皇冠）；原點在腳底
+function drawYuki(x, y, s, t, opt = {}) {
+  const happy = !!opt.sad, br = Math.sin(t * 2) * 1.5;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (!opt.noGlow) drawGlow(0, -70, 110, happy ? '#ffe9b8' : '#9fe6ff', happy ? 0.22 : 0.3 + Math.sin(t * 2) * 0.06);
+  // 飄在身邊的雪花
+  for (let i = 0; i < 4; i++) { const a = t * 0.8 + i * 1.57; snowflake(Math.cos(a) * 56, -70 + Math.sin(a * 1.3) * 40, 5, 'rgba(255,255,255,.85)'); }
+  // 長髮（後面）
+  ctx.beginPath(); ctx.moveTo(-26, -98 + br); ctx.quadraticCurveTo(-40, -50, -30, -16); ctx.quadraticCurveTo(0, -24, 30, -16); ctx.quadraticCurveTo(40, -50, 26, -98 + br); ctx.closePath(); fillStroke('#cfeeff', 3.5);
+  // 裙子
+  ctx.beginPath(); ctx.moveTo(-14, -60 + br); ctx.lineTo(14, -60 + br); ctx.lineTo(30, -4); ctx.quadraticCurveTo(0, 4, -30, -4); ctx.closePath(); fillStroke(happy ? '#e8f4ff' : '#bfe4ff', 3.5);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-28, -8); ctx.quadraticCurveTo(0, 0, 28, -8); ctx.stroke();
+  for (const [sx, sy] of [[-12, -24], [10, -34], [2, -14]]) snowflake(sx, sy, 5, '#7ac4f0');
+  // 圍巾（結局時是維維的紅圍巾）
+  if (happy) { rrect(-14, -66 + br, 28, 9, 4); fillStroke('#ff8a8a', 2.5); rrect(6, -60 + br, 8, 20, 3); fillStroke('#ff8a8a', 2.5); }
+  // 手臂
+  ctx.strokeStyle = OUT; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-12, -56 + br); ctx.lineTo(-24, -34); ctx.moveTo(12, -56 + br); ctx.lineTo(24, opt.cast ? -70 : -34); ctx.stroke();
+  ctx.strokeStyle = '#eaf6ff'; ctx.lineWidth = 4; ctx.stroke();
+  // 頭
+  head(0, -86 + br, 23, '#fff1f6');
+  // 瀏海
+  ctx.beginPath(); ctx.moveTo(-24, -86 + br); ctx.quadraticCurveTo(-20, -112 + br, 0, -112 + br); ctx.quadraticCurveTo(20, -112 + br, 24, -86 + br); ctx.quadraticCurveTo(12, -100 + br, 4, -92 + br); ctx.quadraticCurveTo(-6, -102 + br, -24, -86 + br); ctx.closePath(); fillStroke('#cfeeff', 3);
+  // 臉
+  if (happy) { ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(-8, -84 + br, 4, Math.PI * 1.1, Math.PI * 1.9); ctx.moveTo(12, -84 + br); ctx.arc(8, -84 + br, 4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+  else { ctx.fillStyle = '#3a6a9a'; ell(-8, -84 + br, 3.4, 4.6); ctx.fill(); ell(8, -84 + br, 3.4, 4.6); ctx.fill(); ctx.fillStyle = '#fff'; circ(-9, -86 + br, 1.3); ctx.fill(); circ(7, -86 + br, 1.3); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,150,190,.55)'; ell(-14, -76 + br, 4, 2.5); ctx.fill(); ell(14, -76 + br, 4, 2.5); ctx.fill();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath();
+  if (happy) ctx.arc(0, -76 + br, 4, 0.15 * Math.PI, 0.85 * Math.PI); else { ctx.moveTo(-3, -73 + br); ctx.lineTo(3, -73 + br); }
+  ctx.stroke();
+  // 冰晶皇冠
+  ctx.beginPath(); ctx.moveTo(-16, -106 + br); ctx.lineTo(-12, -122 + br); ctx.lineTo(-6, -110 + br); ctx.lineTo(0, -128 + br); ctx.lineTo(6, -110 + br); ctx.lineTo(12, -122 + br); ctx.lineTo(16, -106 + br); ctx.closePath(); fillStroke('#9fe6ff', 2.5);
+  drawGlow(0, -122 + br, 10, '#ffffff', 0.7);
+  ctx.restore();
+  if (opt.shield) {                                     // 冰晶護盾：一圈六角形冰片
+    ctx.save(); ctx.globalAlpha = 0.85 * opt.shield; ctx.translate(x, y - 75 * s); ctx.rotate(t * 0.8);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ctx.save(); ctx.translate(Math.cos(a) * 92 * s, Math.sin(a) * 92 * s); ctx.rotate(a);
+      ctx.beginPath(); for (let k = 0; k < 6; k++) { const b = k * Math.PI / 3; ctx.lineTo(Math.cos(b) * 16 * s, Math.sin(b) * 16 * s); } ctx.closePath(); fillStroke('rgba(191,232,255,.75)', 2.5 * s); ctx.restore(); }
+    ctx.restore();
+  }
+}
+// 第十五章：月貓王（以為月亮是一塊牛奶餅乾的大黑貓）；原點在腳底，坐著
+function drawMoonCat(x, y, s, t, opt = {}) {
+  const happy = !!opt.sad, br = Math.sin(t * 1.6) * 2, blink = (t % 4.2) > 4.05;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (!opt.noGlow) drawGlow(0, -100, 130, happy ? '#fff0b8' : '#c9a8ff', happy ? 0.25 : 0.28 + Math.sin(t * 2) * 0.06);
+  // 尾巴
+  const tw = Math.sin(t * 2.2) * 0.25;
+  ctx.save(); ctx.translate(40, -16); ctx.rotate(tw);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(60, -10, 56, -70); ctx.quadraticCurveTo(54, -96, 70, -100); ctx.lineWidth = 20; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 13; ctx.strokeStyle = '#2a2244'; ctx.stroke();
+  ctx.restore();
+  // 身體
+  ctx.beginPath(); ctx.moveTo(-50, -4); ctx.quadraticCurveTo(-62, -80, -30, -112 + br); ctx.lineTo(30, -112 + br); ctx.quadraticCurveTo(62, -80, 50, -4); ctx.closePath(); fillStroke('#2a2244', 4);
+  ell(0, -50, 24, 34); ctx.fillStyle = '#3e3466'; ctx.fill();
+  // 前腳
+  for (const sx of [-20, 20]) { ell(sx, -8, 13, 10); fillStroke('#2a2244', 3.5); ctx.fillStyle = '#ffb8d8'; circ(sx, -6, 3); ctx.fill(); }
+  // 頭
+  const hy = -132 + br;
+  ctx.beginPath(); ctx.moveTo(-46, hy - 6); ctx.lineTo(-40, hy - 52); ctx.lineTo(-16, hy - 30); ctx.lineTo(16, hy - 30); ctx.lineTo(40, hy - 52); ctx.lineTo(46, hy - 6); ctx.closePath(); fillStroke('#2a2244', 4);
+  ell(0, hy, 48, 38); fillStroke('#2a2244', 4);
+  ctx.fillStyle = '#ffb8d8'; ctx.beginPath(); ctx.moveTo(-36, hy - 34); ctx.lineTo(-34, hy - 44); ctx.lineTo(-24, hy - 32); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(36, hy - 34); ctx.lineTo(34, hy - 44); ctx.lineTo(24, hy - 32); ctx.closePath(); ctx.fill();
+  // 月亮王冠
+  ctx.beginPath(); ctx.arc(0, hy - 44, 13, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(5, hy - 44, 11, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); fillStroke('#ffe46b', 3);
+  // 眼睛
+  if (blink || happy) {
+    ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 4;
+    for (const sx of [-18, 18]) { ctx.beginPath(); ctx.arc(sx, hy - 2, 8, happy ? Math.PI * 1.1 : 0.1 * Math.PI, happy ? Math.PI * 1.9 : 0.9 * Math.PI); ctx.stroke(); }
+  } else for (const sx of [-18, 18]) {
+    drawGlow(sx, hy - 2, 18, '#ffe46b', 0.5);
+    ell(sx, hy - 2, 11, 12); fillStroke('#ffe46b', 3);
+    ctx.fillStyle = OUT; ell(sx + 1, hy - 2, 3.2, 9); ctx.fill();
+    ctx.fillStyle = '#fff'; circ(sx - 3, hy - 6, 2); ctx.fill();
+  }
+  // 鼻子、嘴巴、鬍鬚
+  ctx.fillStyle = '#ff9fc8'; ctx.beginPath(); ctx.moveTo(-5, hy + 12); ctx.lineTo(5, hy + 12); ctx.lineTo(0, hy + 17); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#e8e0ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, hy + 17); ctx.quadraticCurveTo(-6, hy + 24, -11, hy + 19); ctx.moveTo(0, hy + 17); ctx.quadraticCurveTo(6, hy + 24, 11, hy + 19); ctx.stroke();
+  ctx.lineWidth = 2;
+  for (const sd of [-1, 1]) for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(sd * 22, hy + 14 + k * 4); ctx.lineTo(sd * 54, hy + 8 + k * 9); ctx.stroke(); }
+  if (happy) { ctx.fillStyle = 'rgba(255,150,200,.6)'; ell(-32, hy + 12, 7, 4); ctx.fill(); ell(32, hy + 12, 7, 4); ctx.fill(); }
+  // 舉起來的貓掌
+  if (opt.paw) { ctx.save(); ctx.translate(-56, -80); ctx.rotate(-0.6); ell(0, -20, 14, 24); fillStroke('#2a2244', 3.5); ctx.fillStyle = '#ffb8d8'; circ(0, -30, 6); ctx.fill(); for (const k of [-8, 0, 8]) { circ(k, -44, 3); ctx.fill(); } ctx.restore(); }
+  ctx.restore();
+  if (opt.shield) {                                     // 月光護盾：一圈小月亮
+    ctx.save(); ctx.globalAlpha = 0.85 * opt.shield; ctx.translate(x, y - 100 * s); ctx.rotate(-t * 0.9);
+    circ(0, 0, 118 * s); ctx.fillStyle = 'rgba(255,240,184,.1)'; ctx.fill(); ctx.lineWidth = 3 * s; ctx.strokeStyle = 'rgba(255,240,184,.6)'; ctx.stroke();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, mx = Math.cos(a) * 118 * s, my = Math.sin(a) * 118 * s;
+      ctx.beginPath(); ctx.arc(mx, my, 10 * s, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(mx + 4 * s, my, 8 * s, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); fillStroke('#fff0b8', 2 * s); }
     ctx.restore();
   }
 }
@@ -661,6 +765,29 @@ function drawMoth(e, s = 1) {
   ctx.fillStyle = '#ff9fd0'; circ(-3, -32, 1.8); ctx.fill(); circ(3, -32, 1.8); ctx.fill();
   ctx.restore();
 }
+// 星殼龜：背著流星碎片殼的老烏龜（原點在腳底、面向左）
+function drawTurtle(e) {
+  const w = e.moving === false ? 0 : Math.sin((e.walk || 0) * 0.2);
+  for (const [x, ph] of [[-22, 0], [-6, 1], [12, 0], [26, 1]]) { const k = ph ? -w : w; ell(x + k * 3, -6, 7, 9); fillStroke('#7cc08a', 2.5); }
+  ctx.save(); ctx.translate(-38, -26 + Math.abs(w) * 2);
+  ell(0, 0, 13, 11); fillStroke('#8fd09c', 3);
+  ctx.fillStyle = OUT; circ(-5, -3, 2.6); ctx.fill(); ctx.fillStyle = '#fff'; circ(-5.6, -3.8, 1); ctx.fill();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-6, 3, 4, 0.2, 1.4); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,140,160,.6)'; circ(2, 3, 3); ctx.fill();
+  ctx.restore();
+  ell(28, -14, 7, 4); fillStroke('#7cc08a', 2.5);
+  ctx.beginPath(); ctx.moveTo(-30, -14); ctx.quadraticCurveTo(-28, -52, 2, -54); ctx.quadraticCurveTo(32, -52, 34, -14); ctx.closePath(); fillStroke('#3a4a8a', 3.5);
+  ctx.save(); ctx.clip();
+  for (const [x, y, r, c] of [[-14, -30, 10, '#5a6ad0'], [6, -40, 11, '#6a5ac8'], [22, -26, 9, '#4a7ac8'], [2, -20, 8, '#5a6ad0']]) {
+    ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8); } ctx.closePath();
+    ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,20,60,.6)'; ctx.stroke();
+  }
+  ctx.restore();
+  ctx.beginPath(); ctx.moveTo(-32, -14); ctx.lineTo(36, -14); ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#e8c870'; ctx.stroke();
+  const tw = 0.6 + Math.sin((e.age || 0) * 4 + (e.id || 0)) * 0.4;
+  drawGlow(6, -40, 22, '#ffe46b', 0.35 * tw);
+  drawStar(6, -40, 6, '#fff6c0', OUT, 1.5); drawStar(-14, -30, 4, '#ffe46b', OUT, 1.2); drawStar(22, -26, 3.5, '#ffe46b', OUT, 1);
+}
 function drawMoen(x, y, s, t) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
   drawGlow(0, -80, 110, '#7af0ff', 0.2 + Math.sin(t * 3) * 0.06);
@@ -965,12 +1092,16 @@ const UNIT = {
              desc: () => `鏡盾護住身邊的夥伴：不怕${tname('mirror')}、${tname('anchor')}、黑洞塔和虛空之手。`, th: { swarm: 0.6, armor: 0.4 } },
   moth:    { name: '星光飛蛾',   from: '吸魔漩渦的飛蛾', cost: 40, hp: 90, speed: 64, eco: 1.3, breach: 1, gap: 0.2, unlock: 15, r: 12, h: 30, air: true, mana: 0.6,
              desc: () => `會飛；在場上時維維每秒多回 0.6 魔力，撞到核心再 +12 魔力。`, th: { air: 0.6 } },
+  turtle:  { name: '星殼龜',     from: '流星山的老烏龜', cost: 65, hp: 520, speed: 34, eco: 1.8, breach: 4, gap: 0.3, unlock: 30, r: 20, h: 40, armor: true, starproof: true,
+             desc: () => `背著流星碎片做的殼：流星雨和${tname('comet')}只打得出兩成傷害；${tname('gear')}和${tname('pendulum')}也只打得出一半。`, th: { armor: 0.8 } },
+  shadow:  { name: '小影',       from: '維維的影子',   cost: 70, hp: 100, speed: 50, eco: 1.5, breach: 2, gap: 0.3, unlock: 40, r: 15, h: 56, copy: true,
+             desc: '變成你「上一次派出的夥伴」的影子，用 6 成的血再衝一次（先派出強壯的夥伴，再派小影最划算）。', th: { swarm: 0.5 } },
   mini:    { name: '小史萊姆', hp: 75, speed: 66, breach: 1, r: 10, h: 18, child: true },
   bat:     { name: '蝙蝠', hp: 70, speed: 82, breach: 1, r: 12, h: 26, air: true, child: true },
 };
 const BASE_UNITS = ['bandit', 'slime', 'crab', 'giant', 'dragon'];
 const SHOP_UNITS = ['wolf', 'shield', 'fairy', 'bats', 'ghost', 'ram'];
-const REWARD_UNITS = ['windup', 'imp', 'bomber', 'golem', 'treant', 'knight', 'mknight', 'moth'];
+const REWARD_UNITS = ['windup', 'imp', 'bomber', 'golem', 'treant', 'knight', 'mknight', 'moth', 'turtle', 'shadow'];
 const ALL_UNITS = [...BASE_UNITS, ...SHOP_UNITS, ...REWARD_UNITS], TEAM_MAX = 6;
 // 每過一關，輪流加入一位新夥伴或學會一種新魔法（第一次過關就算，哪個難度都可以）
 const REWARDS = [
@@ -978,6 +1109,7 @@ const REWARDS = [
   { at: '9-5', spell: 'portal' }, { at: '10-1', unit: 'bomber' }, { at: '10-2', spell: 'quake' },  { at: '10-3', unit: 'golem' },
   { at: '10-4', spell: 'mist' },  { at: '11-1', unit: 'treant' }, { at: '11-2', spell: 'rally' },  { at: '11-3', unit: 'knight' },
   { at: '12-1', unit: 'mknight' }, { at: '12-2', spell: 'starlock' }, { at: '12-3', unit: 'moth' }, { at: '12-4', spell: 'siphon' },
+  { at: '13-1', unit: 'turtle' }, { at: '13-2', spell: 'clone' }, { at: '13-3', spell: 'meteor' }, { at: '13-4', unit: 'shadow' },
 ];
 function clearedLevel(id) { return Object.values(save.best[id] || {}).some(v => v > 0); }
 function rewardOf(kind, id) { return REWARDS.find(r => r[kind] === id); }
@@ -1006,6 +1138,8 @@ const STAR_SKILL = {
   mknight: { name: '鏡之結界', desc: '守護的範圍變大（90 → 130）。' },
   moth:    { name: '月光鱗粉', desc: '每秒多回 1 魔力，撞到核心 +20 魔力。' },
   knight:  { name: '流星衝鋒', desc: '每次衝鋒變成 3 秒。' },
+  turtle:  { name: '星殼守護', desc: '身邊的夥伴被流星雨和彗星砲打到，也只受一半傷害。' },
+  shadow:  { name: '真影',     desc: '影子的血變成 85%。' },
 };
 const KID_OF = { mini: 'slime', bat: 'bats' };
 function sdesc(type) { const d = STAR_SKILL[type].desc; return typeof d === 'function' ? d() : d; }
@@ -1062,6 +1196,11 @@ const TOWER = {
   // ---- 第十三章：小影的彗星砲（先畫紅圈，再砸下彗星） ----
   comet:    { name: '彗星砲',   cost: 110, range: 230, dmg: 25, rate: 4, air: true, pierce: true, splash: 72, hit: 6, delay: 1.4,
               desc: '先在地上畫一個紅圈，1.4 秒後彗星砸下來；地上和天上的夥伴都躲不掉。', hits: '地面和空中', shell: '打得穿硬殼', color: '#ff9a5a' },
+  // ---- 第十四章：雪姬的冰柱塔；第十五章：月貓王的毛線球塔 ----
+  icicle:   { name: '冰柱塔',   cost: 90,  range: 140, dmg: 16, rate: 3, pierce: true, freeze: 1.3,
+              desc: '每 3 秒從天上掉下冰柱，凍住跑最前面的一個地面夥伴 1.3 秒（巨大的夥伴只凍一半）。', hits: '只打地面', shell: '打得穿硬殼', color: '#9fe6ff' },
+  yarn:     { name: '毛線球塔', cost: 95,  range: 160, dmg: 20, rate: 5, pierce: true, push: 90, hit: 5,
+              desc: '每 5 秒把大毛線球往回滾：一路撞到的地面夥伴都被撞回去一段路。', hits: '只打地面（撞回去）', shell: '打得穿硬殼', color: '#ff8fb8' },
   // ---- 第十一章：夢魘專門用來對付新夥伴的塔 ----
   net:      { name: '捕夢網',   cost: 100, range: 165, dmg: 15, rate: 1.5, air: true, airOnly: true, pierce: true, splash: 70, hit: 4,
               desc: '只網天上飛的夥伴，一次網住好幾隻，還讓它們飛得很慢。', hits: '只打空中', shell: '打得穿硬殼', color: '#ff9fd8' },
@@ -1099,6 +1238,8 @@ const CHAPTERS = {
   11: { n: 11, name: '夢魘之心', sub: '在永夜降臨之前，叫醒整個世界！', hour: 18, end: '永夜', foe: 'night', core: '惡夢水晶', music: 'night' },
   12: { n: 12, name: '虛空裂縫', sub: '在星光被吞噬之前，關上虛空的大門！', hour: 21, end: '星光熄滅', foe: 'nox', core: '虛空之門', music: 'night' },
   13: { n: 13, name: '流星之巔', sub: '在流星雨落完之前，找回維維的影子！', hour: 1, end: '流星落盡', foe: 'shade', core: '影之王座', music: 'night' },
+  14: { n: 14, name: '霜雪之國', sub: '在大雪封山之前，融化雪姬冰冷的心！', hour: 4, end: '大雪封山', foe: 'yuki', core: '冰晶宮', music: 'dream' },
+  15: { n: 15, name: '月蝕之夜', sub: '在月亮被吃掉之前，阻止月貓王！', hour: 22, end: '月亮消失', foe: 'cat', core: '月亮奶盤', music: 'night' },
 };
 let CH = CHAPTERS[9];
 const TOWER_TYPES = Object.keys(TOWER);
@@ -1125,9 +1266,11 @@ const SPELLS = [
   { id: 'rally',   icon: 'rally',   name: '勇氣號角', cost: 40, cd: 18, r: 130, color: '#ff8fb8', desc: '範圍內的夥伴 10 秒內撞到核心的傷害變 2 倍。' },
   { id: 'starlock', icon: 'starlock', name: '星鎖術',  cost: 30, cd: 12, r: 120, color: '#7af0ff', desc: '鎖住範圍內不會攻擊的塔 10 秒：反制塔、黑洞塔、眼睛、霧笛、上鍊塔等。' },
   { id: 'siphon',  icon: 'siphon',  name: '虛空吸金', cost: 40, cd: 22, r: 120, color: '#a98bff', desc: '範圍內每座塔被吸走對手 15 金幣、變成你的 10 糖晶，還會停擺一下。' },
+  { id: 'clone',   icon: 'clone',   name: '影分身',   cost: 45, cd: 20, r: 110, color: '#b89cff', desc: '範圍內最強壯的 3 位夥伴，各變出一個 5 成血的影子分身（破魔鏡會把分身照不見）。' },
+  { id: 'meteor',  icon: 'meteorfall', name: '流星雨', cost: 55, cd: 22, r: 150, color: '#ffb070', desc: '1 秒後流星砸在範圍內最多 3 座塔上，停擺 5 秒；砸到施工中的塔，要多蓋 3 秒。' },
 ];
 const BASE_SPELLS = ['frost', 'shield', 'heal'], SPELL_MAX = 4, SLOT_KEYS = ['Q', 'W', 'E', 'A'];
-const TOWER_SPELLS = ['frost', 'thunder', 'quake', 'starlock', 'siphon'];
+const TOWER_SPELLS = ['frost', 'thunder', 'quake', 'starlock', 'siphon', 'meteor'];
 const LOCK_T = ['rod', 'mirror', 'anchor', 'hole', 'eye', 'horn', 'winder', 'rewinder'];   // 星鎖術鎖得住的塔        // 瞄準塔的魔法（其他的是幫夥伴）
 function spellOwned(id) { const r = rewardOf('spell', id); return BASE_SPELLS.includes(id) || !!r && clearedLevel(r.at); }
 function LOADOUT() { return save.spells; }
@@ -1144,6 +1287,8 @@ const SPELL_STAR = {
   rally:   { name: '英雄號角', desc: '撞到核心的傷害變 3 倍。' },
   starlock: { name: '星之封印', desc: '鎖住 16 秒。' },
   siphon:  { name: '虛空黑洞', desc: '每座塔吸走 25 金幣、變成 18 糖晶。' },
+  clone:   { name: '影子軍團', desc: '一次變出 5 個分身，分身有 7 成血。' },
+  meteor:  { name: '流星暴雨', desc: '一次砸 5 座塔。' },
 };
 function slv(id) { return save.useShop === false ? 1 : Math.max(1, Math.min(3, (save.slv || {})[id] | 0)); }
 function sStar(id) { return slv(id) >= 3; }
@@ -1336,6 +1481,64 @@ const LEVELS = [
     core: [680, 420],
     slots: [[460, 505], [540, 545], [360, 505], [630, 535], [470, 365], [1030, 335], [470, 275], [990, 455], [720, 535], [970, 245], [190, 555], [280, 455]],
     start: [[0, 'gear'], [4, 'gear'], [5, 'comet']] },
+  // ---------- 第十四章「霜雪之國」：雪姬會在路上蓋雪牆、吹起暴風雪 ----------
+  { id: '14-1', ch: 14, name: '雪松小徑', theme: 'snow', skin: 'ice', walls: 18, towers: [...BASE_T, 'net', 'eye', 'rod'], ai: 1, coreMul: 1,
+    special: '雪姬會在路上蓋雪牆！地上的夥伴要敲破它，會飛的可以直接飛過去。',
+    ways: [[[40, 500], [210, 500], [320, 450], [380, 350], [330, 240], [420, 160], [560, 170], [620, 260], [600, 370], [680, 460], [820, 480], [900, 400],
+            [880, 290], [960, 200], [1090, 200], [1150, 270], [1166, 320]]],
+    core: [1204, 350],
+    slots: [[450, 225], [780, 415], [990, 265], [280, 385], [540, 225], [680, 375], [830, 345], [950, 345], [1080, 265], [290, 295], [430, 315], [540, 315]],
+    start: [[0, 'gear'], [4, 'gear']] },
+  { id: '14-2', ch: 14, name: '冰湖', theme: 'lake', skin: 'ice', blizzard: 24, towers: [...BASE_T, 'net', 'eye', 'rewinder', 'mirror'], ai: 1.4, coreMul: 1.45,
+    special: '暴風雪一吹，夥伴就走得很慢！用加速術就不怕風雪，也可以換條路走。',
+    ways: [[[40, 500], [210, 500], [300, 440], [340, 330], [440, 250], [580, 220], [720, 240], [820, 180], [960, 170], [1080, 230], [1140, 300], [1166, 340]],
+           [[40, 500], [210, 500], [300, 540], [440, 580], [600, 560], [700, 480], [820, 520], [960, 540], [1080, 470], [1140, 390], [1166, 340]]],
+    core: [1204, 370], sign: [262, 432],
+    slots: [[200, 555], [330, 495], [240, 395], [1060, 305], [1050, 395], [380, 425], [690, 565], [410, 335], [420, 505], [510, 525], [660, 175], [780, 565]],
+    start: [[1, 'gear'], [3, 'gear']] },
+  { id: '14-3', ch: 14, name: '冰柱洞窟', theme: 'cave', skin: 'ice', walls: 20, towers: [...BASE_T, 'net', 'eye', 'icicle', 'winder', 'anchor'], ai: 0.95, coreMul: 0.9,
+    special: '新塔「冰柱塔」會凍住跑最前面的地面夥伴；雪牆也還在。巨人和攻城槌敲牆最快！',
+    ways: [[[40, 500], [210, 500], [330, 560], [480, 560], [540, 470], [460, 380], [360, 300], [400, 200], [540, 160], [680, 200], [700, 310], [800, 400],
+            [940, 420], [1000, 320], [960, 220], [1060, 160], [1150, 200], [1166, 280]]],
+    core: [1204, 310],
+    slots: [[1050, 295], [410, 495], [460, 245], [870, 345], [560, 225], [630, 275], [750, 275], [200, 555], [920, 275], [300, 485], [390, 395], [490, 335]],
+    start: [[0, 'gear'], [1, 'gear'], [2, 'icicle']] },
+  { id: '14-4', ch: 14, name: '冰晶宮', theme: 'palace', skin: 'ice', boss: 'yuki', walls: 22, blizzard: 30, towers: [...BASE_T, 'net', 'eye', 'icicle', 'rewinder', 'winder', 'mirror', 'rod'], ai: 0.8, coreMul: 0.62,
+    special: '雪姬親自上陣：雪牆、暴風雪一起來，血少時張開冰晶護盾。',
+    ways: [[[40, 500], [210, 500], [300, 580], [460, 600], [660, 600], [860, 590], [1020, 540], [1110, 430], [1100, 300], [1000, 200], [820, 150], [620, 150],
+            [460, 190], [370, 290], [390, 390], [480, 450], [600, 462], [640, 452]]],
+    core: [680, 430],
+    slots: [[520, 515], [370, 475], [420, 545], [610, 545], [440, 325], [1040, 345], [490, 395], [720, 545], [1010, 465], [190, 555], [280, 455], [480, 245]],
+    start: [[0, 'gear'], [3, 'gear'], [4, 'icicle']] },
+  // ---------- 第十五章「月蝕之夜」：月蝕時塔會躲進黑暗偷襲（咕咕可以照亮），月貓王的毛線球塔 ----------
+  { id: '15-1', ch: 15, name: '月光屋頂', theme: 'roof', skin: 'moon', eclipse: 26, owl: true, towers: [...BASE_T, 'net', 'eye', 'rod'], ai: 1, coreMul: 1,
+    special: '月蝕的時候，天會整個暗下來：塔看不見，還會偷襲！按 G 讓咕咕飛過去照亮。',
+    ways: [[[40, 500], [210, 500], [300, 420], [300, 300], [400, 220], [520, 260], [560, 380], [660, 460], [780, 420], [800, 300], [880, 200], [1000, 180],
+            [1060, 280], [1020, 400], [1100, 470], [1166, 430]]],
+    core: [1204, 450],
+    slots: [[930, 295], [410, 295], [670, 385], [1100, 335], [230, 395], [740, 335], [360, 365], [490, 335], [850, 335], [600, 325], [240, 305], [240, 545]],
+    start: [[0, 'gear'], [1, 'gear']] },
+  { id: '15-2', ch: 15, name: '毛線迷宮', theme: 'yarnland', skin: 'moon', towers: [...BASE_T, 'net', 'eye', 'yarn', 'mirror'], ai: 1.4, coreMul: 1.45,
+    special: '新塔「毛線球塔」會滾回大毛線球，把一整排夥伴撞回去！派飛的或換條路。',
+    ways: [[[40, 500], [210, 500], [290, 420], [330, 300], [440, 220], [580, 190], [700, 250], [760, 170], [900, 150], [1020, 210], [1100, 300], [1166, 340]],
+           [[40, 500], [210, 500], [310, 560], [450, 590], [580, 540], [640, 440], [760, 470], [860, 560], [990, 540], [1080, 440], [1166, 340]]],
+    core: [1204, 365], sign: [262, 432],
+    slots: [[210, 555], [320, 485], [230, 405], [1030, 325], [670, 535], [660, 165], [910, 495], [800, 215], [1130, 255], [390, 315], [490, 505], [1030, 415]],
+    start: [[1, 'gear'], [3, 'gear'], [4, 'yarn']] },
+  { id: '15-3', ch: 15, name: '銀河牛奶河', theme: 'milky', skin: 'moon', eclipse: 30, owl: true, belts: [[0.2, 0.36], [0.6, 0.76]], towers: [...BASE_T, 'net', 'eye', 'yarn', 'comet', 'winder', 'anchor'], ai: 0.95, coreMul: 0.9,
+    special: '牛奶河的水流一下往前、一下倒流；還有月蝕。順流的時候一口氣衝過去！',
+    ways: [[[40, 500], [210, 500], [340, 550], [500, 570], [640, 530], [720, 430], [690, 320], [580, 260], [540, 170], [660, 140], [800, 170], [880, 260],
+            [900, 380], [980, 470], [1100, 450], [1150, 360], [1166, 300]]],
+    core: [1204, 320],
+    slots: [[670, 215], [740, 265], [780, 345], [1010, 405], [650, 395], [610, 475], [790, 435], [950, 335], [230, 565], [380, 495], [470, 505], [1080, 355]],
+    start: [[0, 'gear'], [1, 'gear'], [4, 'yarn']] },
+  { id: '15-4', ch: 15, name: '月亮奶盤', theme: 'moonplate', skin: 'moon', boss: 'cat', eclipse: 28, owl: true, towers: [...BASE_T, 'net', 'eye', 'yarn', 'icicle', 'comet', 'rewinder', 'mirror', 'rod'], ai: 0.7, coreMul: 0.55,
+    special: '月貓王親自上陣：月蝕、貓掌把夥伴撥回去，血少時張開月光護盾。',
+    ways: [[[40, 500], [210, 500], [290, 400], [300, 280], [400, 180], [560, 140], [760, 140], [920, 180], [1060, 260], [1110, 380], [1060, 500], [920, 580],
+            [720, 600], [520, 580], [420, 500], [460, 430], [560, 420], [630, 440]]],
+    core: [680, 420],
+    slots: [[540, 525], [350, 405], [320, 495], [630, 535], [1040, 375], [220, 385], [360, 295], [1010, 285], [1010, 475], [430, 245], [800, 545], [810, 205]],
+    start: [[0, 'gear'], [1, 'gear'], [3, 'yarn']] },
 ];
 // 螺旋路線：從營地走進鐘面，繞一圈半到中央的鐘錶匠
 for (const L of LEVELS) if (L.spiral) {
@@ -1444,7 +1647,7 @@ const WIZ_BASE = Object.assign({}, WIZ_PAL);
 // best：每一關、每個難度的最佳星數；unlocked：開放到第幾層；seen：看過開場對話的關卡
 const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
-  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, diff: 'normal',
+  return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, seenIntro14: false, seenEnd14: false, seenIntro15: false, seenEnd15: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
            spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {} };
 }
@@ -1492,7 +1695,7 @@ function normalizeSave(s) {
   if (Object.values(d.best['9-5'] || {}).some(v => v > 0)) d.unlocked = Math.max(d.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
   d.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
   d.sel = Math.max(0, Math.min(d.unlocked - 1, d.sel | 0));
-  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11', 'seenIntro12', 'seenEnd12', 'seenIntro13', 'seenEnd13']) d[k] = !!d[k];
+  for (const k of ['muted', 'musicOff', 'seenIntro', 'seenEnd', 'seenIntro10', 'seenEnd10', 'seenIntro11', 'seenEnd11', 'seenIntro12', 'seenEnd12', 'seenIntro13', 'seenEnd13', 'seenIntro14', 'seenEnd14', 'seenIntro15', 'seenEnd15']) d[k] = !!d[k];
   grantRewards(d);
   return d;
 }
@@ -1595,7 +1798,7 @@ function newGame(level, diff) {
     ai: { gold: BAL.aiGold, tick: 0, incomeT: 3, think: 2, threat: { air: 0, armor: 0, swarm: 0, big: 0, leak: 0, jam: 0, scout: 0, phase: 0, heal: 0, zap: 0, buff: 0, port: 0 },
           routeUse: ROUTES.map(() => 1), built: LV.start.length, lastSay: -99, said: {} },
     cd: Object.fromEntries(SPELLS.map(S => [S.id, 0])),
-    queue: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
+    queue: [], shadeQ: [], lastSent: null, pmet: [], spawnT: 0, uid: 1, cast: 0, route: 0, routeFlash: 0,
     stats: { sent: 0, maxEco: 0, lost: 0, spells: 0, breach: 0, bounty: 0, earn: 100 + BAL.pGold * perk('gold'), aiEarn: BAL.aiGold, by: {}, scouts: 0, stolen: 0, owlGold: 0 },
     rewind: { list: [80, 140], warned: false, wave: 0 },
     belt: BELTS.length ? { dir: 1, t: 16, warned: false, flip: 0 } : null,
@@ -1603,7 +1806,12 @@ function newGame(level, diff) {
         : LV.boss === 'raven' ? { kind: 'raven', stormT: 24, warned: false, storm: 0, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
         : LV.boss === 'night' ? { kind: 'night', sealT: 30, warned: false, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
         : LV.boss === 'nox' ? { kind: 'nox', handT: 30, warned: false, hand: null, phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
-        : LV.boss === 'shade' ? { kind: 'shade', phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+        : LV.boss === 'shade' ? { kind: 'shade', phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
+        : LV.boss === 'yuki' ? { kind: 'yuki', phases: [0.66, 0.33], shield: 0, shieldMax: 6 }
+        : LV.boss === 'cat' ? { kind: 'cat', pawT: 22, pawIv: 24, paw: null, fx: null, phases: [0.66, 0.33], shield: 0, shieldMax: 6 } : null,
+    walls: LV.walls ? { t: LV.walls - 6, iv: LV.walls, list: [] } : null,
+    bliz: LV.blizzard ? { t: LV.blizzard - 6, iv: LV.blizzard, on: 0, warned: false } : null,
+    ecl: LV.eclipse ? { t: LV.eclipse - 6, iv: LV.eclipse, on: 0, warned: false } : null,
     meteor: LV.meteor ? { t: LV.meteor - 8, iv: LV.meteor, list: [] } : null,
     mimic: LV.mimic ? { t: LV.mimic, iv: LV.mimic, last: null, cast: null, fx: null } : null,
     drain: LV.drain ? { t: LV.drain - 6, iv: LV.drain, warned: false, fx: 0, took: 0 } : null,
@@ -1646,6 +1854,7 @@ function send(type) {
   G.gold -= D.cost; G.eco += D.eco;
   G.stats.sent++; G.stats.maxEco = Math.max(G.stats.maxEco, G.eco);
   G.queue.push(type);
+  if (D.copy) G.shadeQ.push(G.lastSent || 'bandit'); else G.lastSent = type;   // 小影：變成上一次派出的夥伴
   const th = G.ai.threat;
   if (type === 'bandit') th.swarm += 1;
   else if (type === 'slime') th.swarm += 1.5;
@@ -1682,6 +1891,7 @@ function castSpell(id, x, y) {
   if (id === 'ult') {
     G.ult = false;
     for (const t of G.towers) jamTower(t, 4, 'star');
+    hitWalls(640, 400, 2000, 99999);
     for (const u of G.units) { u.hp = Math.min(u.max, u.hp + u.max * 0.3); u.sleep = 0; }
     for (let i = 0; i < 40; i++) G.beams.push({ x0: tip.x, y0: tip.y, x1: 300 + Math.random() * 900, y1: 120 + Math.random() * 440, t: -i * 0.02, dur: 0.5, color: '#ffe46b', star: true });
     G.flashAll = 0.6;
@@ -1700,6 +1910,7 @@ function castSpell(id, x, y) {
   if (id === 'thunder') th.zap += 1; else if (id === 'quake') th.zap += 1.2; else if (id === 'starlock') th.jam += 1;
   else if (id === 'haste' || id === 'mist' || id === 'rally') th.buff += 1;
   if (id === 'portal') th.port += 1.2; else if (id === 'haste') th.port += 0.3;
+  if (id === 'clone') th.swarm += 1.5;
   if (id === 'frost') {
     for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) jamTower(t, star ? 5 : 3.5, 'ice');
     burst(x, y, 26, '#e8faff', 220, 4, 'star');
@@ -1724,6 +1935,7 @@ function castSpell(id, x, y) {
       else jamTower(best, 6, 'bolt');
     }
     burst(tx, ty - 40, 22, '#fff8a0', 200, 4, 'star');
+    if (!best && !rod) hitWalls(tx, ty, R + 30, 260);
     }
     G.flashAll = Math.max(G.flashAll || 0, 0.15);
     SFX.boom();
@@ -1752,12 +1964,30 @@ function castSpell(id, x, y) {
     } else addText(x, y - 40, '範圍裡沒有塔', '#d9c8ff', 15);
     burst(x, y, 20, '#a98bff', 160, 4, 'star');
     SFX.coin();
+  } else if (id === 'meteor') {                         // 流星雨：1 秒後砸在最多 3 座塔上（Lv3 流星暴雨：5 座）
+    const list = G.towers.filter(t => dist2(t, { x, y }) <= (R + 20) * (R + 20)).sort((a, b) => dist2(a, { x, y }) - dist2(b, { x, y })).slice(0, star ? 5 : 3);
+    list.forEach((t, i) => G.pmet.push({ x: t.x, y: t.y, tgt: t, t: 1.1 + i * 0.15, dur: 1.1 + i * 0.15, boom: 0 }));
+    const walls = G.walls ? G.walls.list.filter(w => w.hp > 0 && dist2(w, { x, y }) <= (R + 20) * (R + 20)) : [];
+    walls.forEach((w, i) => G.pmet.push({ x: w.x, y: w.y, tgt: null, t: 1.1 + (list.length + i) * 0.15, dur: 1.1 + (list.length + i) * 0.15, boom: 0 }));
+    if (!list.length && !walls.length) { G.pmet.push({ x, y, tgt: null, t: 1.1, dur: 1.1, boom: 0 }); addText(x, y - 40, '範圍裡沒有塔', '#ffd0a0', 15); }
+    SFX.warn();
+  } else if (id === 'clone') {                          // 影分身：最強壯的幾位夥伴各變出一個影子
+    const pick = G.units.filter(u => !u.dead && !u.clone && !UNIT[u.type].child && (u.x - x) ** 2 + (u.y - y) ** 2 <= r2).sort((a, b) => b.max - a.max).slice(0, star ? 5 : 3);
+    for (const o of pick) {
+      const c = makeUnit(o.type, Math.max(0, o.d - 34), o.route);
+      c.hp = c.max = Math.max(1, Math.round(o.max * (star ? 0.7 : 0.5))); c.clone = true; c.shade = true; c.lane = o.lane + (Math.random() - 0.5) * 12;
+      G.beams.push({ x0: o.x, y0: o.y - 20, x1: c.x, y1: c.y - 20, t: 0, dur: 0.4, color: '#b89cff' });
+      burst(c.x, c.y - 20, 8, '#c9b0ff', 90, 3, 'star');
+    }
+    addText(x, y - 50, pick.length ? '影分身 ×' + pick.length + '！' : '範圍裡沒有夥伴', '#d9c8ff', 17);
+    SFX.star();
   } else if (id === 'quake') {                          // 大地震：範圍內的塔變慢
     for (const t of G.towers) if (dist2(t, { x, y }) <= (R + 20) * (R + 20)) {
       if (coveredBy('rod', t)) { addText(t.x, t.y - 74, '穩住了！', '#fff36b', 14); continue; }   // 避雷針旁邊的塔不怕地震
       t.quakeT = star ? 9 : 7; t.quakeK = star ? 0.3 : 0.5; addText(t.x, t.y - 74, '搖搖晃晃！', '#e8c08a', 15);
     }
     G.quake = 0.8;
+    hitWalls(x, y, R, 320);
     burst(x, y, 30, '#d9a066', 240, 5);
     SFX.boom();
   } else {
@@ -1795,14 +2025,18 @@ function jamTower(t, dur, kind) {
   if (t.shadeT > 0 && kind !== 'star') { addText(t.x, t.y - 74, '影子擋住了！', '#c9b0ff', 14); return; }   // 小影的影子護盾
   if (G.ai && !G.over && kind !== 'owl' && kind !== 'meteor') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
-  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'], meteor: ['被流星砸到！', '#ffb070'] };
+  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'], meteor: ['被流星砸到！', '#ffb070'], star_m: ['流星命中！', '#ffd08a'] };
   if (kind !== 'star') { const [w, c] = TXT[kind] || ['停擺！', '#ffe46b']; addText(t.x, t.y - 74, w, c, 16); }
 }
 
 // ---------- 傷害 ----------
-function hurt(u, dmg, pierce) {
+function hurt(u, dmg, pierce, src) {
   if (u.dead || u.phased || u.rew > 0) return;          // 透明的幽靈、正在上發條的發條兵：打不到
   const D = UNIT[u.type];
+  if (src === 'star') {                                 // 流星、彗星：星殼龜不怕（Lv3 星殼守護：身邊的夥伴也少一半）
+    if (D.starproof) { dmg *= 0.2; if (Math.random() < 0.25) addText(u.x + 10, u.y - 50, '星殼擋住了！', '#ffe0a0', 13); }
+    else if (G.turtles && starOn('turtle')) for (const s of G.turtles) if (dist2(s, u) <= 90 * 90) { dmg *= 0.5; break; }
+  }
   if (u.dash > 0) dmg *= 0.5;                            // 水晶騎士衝鋒中
   if (u.type === 'golem' && starOn('golem')) dmg *= 0.8; // 水晶核心
   if (G.guards && u.type !== 'shield') {                // 盾牌兵擋在旁邊（Lv3 大盾陣：40%、範圍更大）
@@ -1821,7 +2055,7 @@ function hurt(u, dmg, pierce) {
 }
 function killUnit(u) {
   const D = UNIT[u.type];
-  if (D.revive && !u.revived) {                         // 發條兵：上緊發條再站起來
+  if (D.revive && !u.revived && !u.clone) {                         // 發條兵：上緊發條再站起來
     u.revived = true; u.hp = u.max * (starOn(u.type) ? 1 : 0.5); u.rew = 1.2; u.shield = 0;
     addText(u.x, u.y - D.h - 10, '上發條！', '#ffd84d', 15);
     SFX.tick();
@@ -1831,18 +2065,19 @@ function killUnit(u) {
   if (D.blast) {                                        // 炸彈哥布林：爆炸讓附近的塔停擺
     const star = starOn(u.type), r = star ? 130 : 100;
     for (const t of G.towers) if (dist2(t, u) <= r * r) jamTower(t, star ? 3.5 : 2.5, 'bomb');
+    hitWalls(u.x, u.y, r, 220);
     ring(u.x, u.y, r, '#ffb03d', 0.45, 0.3);
     burst(u.x, u.y - 30, 28, '#ffb03d', 230, 6);
     G.quake = Math.max(G.quake || 0, 0.3);
   }
-  let bounty = D.child || u.summoned ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
+  let bounty = u.clone ? 3 : u.shadeCost ? Math.round(u.shadeCost * BAL.bounty) : D.child || u.summoned ? 2 : u.dropped ? 3 : Math.round(D.cost * BAL.bounty);
   if (u.type === 'bandit' && starOn('bandit')) bounty = Math.ceil(bounty / 2);   // 溜得快
   G.ai.gold += bounty; G.stats.lost++; G.stats.bounty += bounty;
   const ay = u.y - (D.air ? FLY : 0);
   addText(u.x, ay - D.h - 6, '+' + bounty, '#d9b8ff', 14, 'coin');
   burst(u.x, ay - D.h * 0.4, D.big ? 20 : 9, D.air ? '#ff8a8a' : '#ffffff', D.big ? 160 : 90, D.big ? 6 : 4);
-  if (D.split) for (let i = 0, n = D.split + (starOn(u.type) ? 1 : 0); i < n; i++) makeUnit('mini', Math.max(0, u.d - 4 - i * 14), u.route);
-  if (D.drop) for (let i = 0, n = D.drop + (starOn(u.type) ? 2 : 0); i < n; i++) { const b = makeUnit('bandit', Math.max(0, u.d - i * 16), u.route); b.dropped = true; }
+  if (D.split && !u.clone) for (let i = 0, n = D.split + (starOn(u.type) ? 1 : 0); i < n; i++) makeUnit('mini', Math.max(0, u.d - 4 - i * 14), u.route);
+  if (D.drop && !u.clone) for (let i = 0, n = D.drop + (starOn(u.type) ? 2 : 0); i < n; i++) { const b = makeUnit('bandit', Math.max(0, u.d - i * 16), u.route); b.dropped = true; }
   SFX[D.big ? 'boom' : 'pop']();
 }
 function breach(u) {
@@ -1881,7 +2116,13 @@ function breach(u) {
     if (B.kind === 'clock') say('clock', B.phases.length ? '齒輪護盾，展開！我還沒輸呢！' : '最後的護盾……全部的發條，轉起來！', 3.6);
     else if (B.kind === 'raven') say('raven', B.phases.length ? '夜帆，升起來！嘎——我還沒輸！' : '最後的夜帆……風啊，把他們吹回去！', 3.6);
     else if (B.kind === 'nox') say('nox', B.phases.length ? '虛空護盾……星光，照不進虛空！' : '不可能……虛空之門，全部打開吧！', 3.6);
-    else if (B.kind === 'shade') {
+    else if (B.kind === 'yuki') {
+      say('yuki', B.phases.length ? '冰晶護盾！春天……不准過來！' : '全部、全部凍起來！雪人們才不會融化！', 3.6);
+      if (G.walls) G.walls.iv = Math.max(14, G.walls.iv - 4);
+      if (G.bliz) G.bliz.iv = Math.max(20, G.bliz.iv - 5);
+    } else if (B.kind === 'cat') {
+      catHelp(B);
+    } else if (B.kind === 'shade') {
       say('shade', B.phases.length ? '影子護盾！光照不到的地方，就是我的地盤！' : '流星，全部掉下來！把光通通打碎！', 3.6);
       if (G.mimic) G.mimic.iv = Math.max(14, G.mimic.iv - 4);
       if (G.meteor) G.meteor.iv = Math.max(18, G.meteor.iv - 5);
@@ -1911,9 +2152,13 @@ function update(dt) {
   g.cast = Math.max(0, g.cast - dt);
   g.spawnT -= dt;
   if (g.queue.length && g.spawnT <= 0) {
-    const type = g.queue.shift(), QD = UNIT[type];
-    if (QD.group) for (let k = 0, n = QD.group; k < n; k++) { const b = makeUnit(QD.kid, k * 10, g.route); b.lane = (k - (n - 1) / 2) * 16; }
-    else makeUnit(type, 0, g.route);
+    const type = g.queue.shift();
+    let st = type, shade = 0;
+    if (UNIT[type].copy) { st = g.shadeQ.shift() || 'bandit'; shade = starOn(type) ? 0.85 : 0.6; }
+    const QD = UNIT[st], made = [];
+    if (QD.group) for (let k = 0, n = QD.group; k < n; k++) { const b = makeUnit(QD.kid, k * 10, g.route); b.lane = (k - (n - 1) / 2) * 16; made.push(b); }
+    else made.push(makeUnit(st, 0, g.route));
+    if (shade) for (const b of made) { b.hp = b.max = Math.max(1, Math.round(b.max * shade)); b.shade = true; b.shadeCost = Math.round(UNIT[type].cost / made.length); }
     g.ai.routeUse[g.route] += UNIT[type].cost / 30;
     g.spawnT = UNIT[type].gap * BAL.spawnIv;
     ring(PORTAL.x, PORTAL.y, 34, '#ff9fd8', 0.35, 0.3);
@@ -1931,6 +2176,9 @@ function update(dt) {
   drainUpdate(dt);
   meteorUpdate(dt);
   mimicUpdate(dt);
+  wallUpdate(dt);
+  blizUpdate(dt);
+  eclipseUpdate(dt);
   moenUpdate(dt);
   G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
@@ -1947,6 +2195,9 @@ function updateUnits(dt) {
   const g = G;
   g.guards = g.units.filter(u => u.type === 'shield' && !u.dead);
   if (!g.guards.length) g.guards = null;
+  g.turtles = g.units.filter(u => u.type === 'turtle' && !u.dead);
+  if (!g.turtles.length) g.turtles = null;
+  pmetUpdate(dt);
   // 惡夢之眼：盯著的地方，幽靈變不了透明、治療只剩一半
   const eyes = g.towers.filter(t => t.type === 'eye' && t.build <= 0 && t.jam <= 0);
   const eyed = u => { for (const e of eyes) { const r = tstat(e).range; if (dist2(e, u) <= r * r) return true; } return false; };
@@ -1970,6 +2221,8 @@ function updateUnits(dt) {
     if (u.netT > 0) { u.netT -= dt; slow = Math.max(slow, 0.45); }          // 被捕夢網網住
     if (u.shadeSlowT > 0) { u.shadeSlowT -= dt; slow = Math.max(slow, 0.5); } // 影子地震、影子迷霧
     if (u.shadeT > 0) u.shadeT -= dt;
+    if (u.iceT > 0) u.iceT -= dt;
+    if (g.bliz && g.bliz.on > 0) slow = Math.max(slow, D.air ? 0.45 : 0.35);   // 暴風雪
     if (u.hasteT > 0) u.hasteT -= dt;
     if (u.rallyT > 0) u.rallyT -= dt;
     if (u.mistT > 0) { u.mistT -= dt; u.phased = true; if (u.mistT <= 0 && !D.phase) u.phased = false; }
@@ -2015,6 +2268,14 @@ function updateUnits(dt) {
       u.belt = 0;
       if (u.lane0 != null) { u.lane += (u.lane0 - u.lane) * Math.min(1, dt * 0.8); if (Math.abs(u.lane0 - u.lane) < 0.5) u.lane0 = null; }   // 被黑洞吸完，慢慢散開
       if (g.belt && !D.air && u.route === 0) for (const b of BELTS) if (u.d >= b.d0 && u.d <= b.d1) { u.belt = g.belt.dir; v *= g.belt.dir > 0 ? 1.6 : 0.45; }
+      if (g.walls && !D.air && !(D.phase && u.phased)) for (const w of g.walls.list) {   // 雪牆：地上的夥伴要先把牆敲破
+        const stop = w.d - 16 - (u.id % 3) * 7;
+        if (w.rise > 0 || w.hp <= 0 || w.route !== u.route || u.d > w.d - 10 || u.d + v * dt < stop) continue;
+        u.d = Math.max(u.d, stop); v = 0; u.moving = false;
+        w.hp -= (14 + D.breach * 6) * (u.rallyT > 0 ? 1.5 : 1) * dt; w.hitT = 0.12;
+        if (Math.random() < dt * 3) burst(w.x, w.y - 30, 2, '#e8f6ff', 70, 3);
+        break;
+      }
       u.d += v * dt; u.walk += v * dt;
     }
     const p = pathAt(u.d, u.route);
@@ -2086,7 +2347,8 @@ function updateTowers(dt) {
   const wind = G.boss && G.boss.wind > 0 ? 1.7 : 1;
   // 藏在霧裡（或黑羽風暴中）而且沒被咕咕照到的塔：看不見，而且會偷襲
   const storm = G.boss && G.boss.storm > 0;
-  for (const t of G.towers) t.hidden = (storm || t.fog || (LV.towers.includes('horn') && hornAt(t))) && !litAt(t);
+  const dark = G.ecl && G.ecl.on > 0;
+  for (const t of G.towers) t.hidden = (storm || dark || t.fog || (LV.towers.includes('horn') && hornAt(t))) && !litAt(t);
   for (const t of G.towers) {
     if (t.holeT > 0) t.holeT -= dt;
     t.swing = Math.max(0, t.swing - dt); t.fire = Math.max(0, t.fire - dt); t.spin += dt * (t.boost ? 1.6 : 1) * wind;
@@ -2103,9 +2365,10 @@ function updateTowers(dt) {
     const D = TOWER[t.type], st = tstat(t), amb = t.hidden ? BAL.ambush : 1;
     if (t.type === 'mirror') {                            // 破魔鏡：解除夥伴身上的魔法
       const r2 = st.range * st.range;
-      const hits = G.units.filter(u => !u.dead && !u.warded && (u.hasteT > 0 || u.mistT > 0 || u.rallyT > 0) && dist2(t, u) <= r2);
+      const hits = G.units.filter(u => !u.dead && !u.warded && (u.hasteT > 0 || u.mistT > 0 || u.rallyT > 0 || u.clone) && dist2(t, u) <= r2);
       if (hits.length) {
         for (const u of hits) {
+          if (u.clone) { u.dead = true; burst(u.x, u.y - 24, 10, '#b89cff', 100, 3, 'star'); continue; }   // 影分身被照不見了
           u.hasteT = 0; u.rallyT = 0;
           if (u.mistT > 0) { u.mistT = 0; if (!UNIT[u.type].phase) u.phased = false; }
           burst(u.x, u.y - 24, 5, '#bfe8ff', 80, 3, 'star');
@@ -2133,6 +2396,18 @@ function updateTowers(dt) {
         SFX.rewind();
         if (G.units.some(u => u.warded && dist2(t, u) <= r2)) addText(t.x, t.y - 100, '鏡盾擋住了黑洞！', '#bfe8ff', 13);
       }
+      continue;
+    }
+    if (t.type === 'icicle' || t.type === 'yarn') {       // 冰柱塔、毛線球塔：都挑跑最前面的地面夥伴
+      const r2 = st.range * st.range, prog = u => u.d / routeLen(u.route);
+      const c = G.units.filter(u => !u.dead && !u.phased && !UNIT[u.type].air && dist2(t, u) <= r2 && (t.type === 'icicle' ? !(u.iceT > 0) : u.back <= 0))
+        .sort((a, b) => prog(b) - prog(a)).sort(tauntFirst)[0];
+      if (!c) continue;
+      if (t.type === 'icicle') G.shots.push({ kind: 'icicle', tgt: c, t: 0, dur: 0.35, dmg: st.dmg * amb, frz: (D.freeze + (t.lv - 1) * 0.2) * (UNIT[c.type].big ? 0.5 : 1) });
+      else G.shots.push({ kind: 'yarn', route: c.route, d: Math.min(routeLen(c.route) - 20, c.d + 50), end: Math.max(0, c.d - 280), sp: 330, dmg: st.dmg * amb, push: st.push, hit: st.hit, ids: [], spin: 0, x: t.x, y: t.y });
+      if (t.hidden) G.ambushed = 1;
+      t.fire = 0.5; t.cd = st.rate;
+      SFX.thump();
       continue;
     }
     if (t.type === 'comet') {                             // 彗星砲：瞄準夥伴最擠的地方，先畫紅圈再砸下來
@@ -2197,13 +2472,39 @@ function updateTowers(dt) {
 }
 function updateShots(dt) {
   for (const s of G.shots) {
+    if (s.kind === 'icicle') {
+      s.t += dt;
+      if (s.t >= s.dur) {
+        s.done = true;
+        const u = s.tgt;
+        if (u && !u.dead && !u.phased) {
+          hurt(u, s.dmg, true);
+          if (!u.dead) { u.sleep = Math.max(u.sleep || 0, s.frz); u.iceT = s.frz; addText(u.x, u.y - UNIT[u.type].h - 16, '凍住了！', '#bff0ff', 13); }
+          burst(u.x, u.y - 30, 10, '#e8faff', 120, 3, 'star');
+        }
+      }
+      continue;
+    }
+    if (s.kind === 'yarn') {                              // 毛線球沿著路往回滾
+      s.d -= s.sp * dt; s.spin += dt * 9;
+      const p = pathAt(Math.max(0, s.d), s.route); s.x = p.x; s.y = p.y;
+      for (const u of G.units) {
+        if (u.dead || u.phased || UNIT[u.type].air || s.ids.includes(u.id) || Math.abs(u.d - s.d) > 22 || (u.route !== s.route && u.d > 175)) continue;
+        hurt(u, s.dmg, true); s.ids.push(u.id);
+        if (!u.dead) u.back = Math.max(u.back, s.push * (UNIT[u.type].big ? 0.5 : 1));
+        burst(u.x, u.y - 20, 4, '#ff9fc8', 80, 3);
+        if (s.ids.length >= s.hit) break;
+      }
+      if (s.d <= s.end || s.d <= 0 || s.ids.length >= s.hit) { s.done = true; burst(s.x, s.y - 16, 10, '#ffc0dc', 110, 3); }
+      continue;
+    }
     if (s.kind === 'comet') {
       s.t += dt;
       if (s.t >= s.dur) {
         s.done = true;
         const c = { x: s.x1, y: s.y1 };
         const hits = G.units.filter(u => !u.dead && !u.phased && dist2(u, c) <= s.r * s.r).sort((a, b) => dist2(a, c) - dist2(b, c)).slice(0, s.hit);
-        for (const u of hits) hurt(u, s.dmg, true);
+        for (const u of hits) hurt(u, s.dmg, true, 'star');
         burst(s.x1, s.y1 - 10, 20, '#ffb070', 190, 5, 'star');
         ring(s.x1, s.y1, s.r, '#ff9a5a', 0.4, 0.3);
         SFX.boom();
@@ -2346,6 +2647,41 @@ const AI_LINES = { clock: {
   rod: ['又是落雷？我早就看你用過好多次了！'],
   mirror: ['加速、星霧……照一下就沒了喔！'],
   anchor: ['想用星之門跳過去？才不讓你跳！'],
+}, yuki: {
+  bolt: ['飛得那麼高，會凍成冰棒喔。', '好大的傢伙……弩炮，瞄準！'],
+  net: ['天上的小鳥，網子張開了。'],
+  eye: ['躲起來也沒用，雪地上都是腳印。'],
+  bomb: ['硬殼？雪球炸彈砸下去！'],
+  sand: ['慢慢走吧，雪地本來就很滑。'],
+  pendulum: ['一大群？冰柱掃過去！'],
+  rewinder: ['滑回去、滑回去！'],
+  winder: ['冰車轉快一點！'],
+  icicle: ['冰柱塔！跑最前面的，先凍起來。', '凍住你，雪人們就安全了。'],
+  comet: ['冰彗星，砸下去！'],
+  swap: ['這座塔不夠冷，換掉。'],
+  bank: ['我聽得到……糖晶在口袋裡叮叮響。'],
+  up: ['冰，變得更厚了。', '雪，下得更大了！'],
+  rod: ['落雷會把雪牆劈碎……那就把雷引走！'],
+  mirror: ['加速？在冰鏡前面什麼都沒用。'],
+  anchor: ['想跳過雪牆？重力把你拉下來！'],
+}, cat: {
+  bolt: ['會飛的？喵！最喜歡抓鳥了！', '大隻的，貓爪弩炮瞄準喵！'],
+  net: ['毛線網～天上的抓起來喵！'],
+  eye: ['貓咪的眼睛，在黑暗裡看得最清楚喵。'],
+  bomb: ['硬殼？用力拍下去喵！'],
+  sand: ['慢慢走～貓咪最喜歡慢吞吞的老鼠了。'],
+  pendulum: ['一大群？逗貓棒掃過去喵！'],
+  rewinder: ['回去回去，喵～'],
+  winder: ['轉快一點喵！'],
+  yarn: ['毛線球滾過去喵！一整排撞回去！', '排成一條？毛線球最喜歡了喵！'],
+  icicle: ['冰柱借我用一下喵。'],
+  comet: ['星星砸下去喵！'],
+  swap: ['這個玩膩了，換一個喵。'],
+  bank: ['喵？我聽到糖晶叮叮噹噹的聲音。'],
+  up: ['塔變大了喵！', '月光更亮了喵～'],
+  rod: ['又是落雷？嚇到貓咪了啦！'],
+  mirror: ['魔法？照一下就沒了喵。'],
+  anchor: ['想跳過去？貓咪最會撲了喵！'],
 } };
 function aiSay(key, force) {
   const A = G.ai;
@@ -2400,7 +2736,9 @@ function aiBuild(slot, type, counter, line) {
                 mirror: '那是破魔鏡！它會解除加速、星霧和號角。等它閃完一下再施法，或用落雷讓它停擺咕！',
                 anchor: '重力錨的紫色圈圈裡，星之門傳不過去、加速也沒效。在圈圈外面開門咕！',
                 hole: '黑洞塔會把夥伴吸成一團，再讓炸彈一起炸！用冰霜新星凍住它，或讓鏡盾騎士保護大家咕！',
-                comet: '彗星砲會先在地上畫紅圈！用加速術衝出圈圈、護盾擋住，或不要讓夥伴擠成一團咕！' };
+                comet: '彗星砲會先在地上畫紅圈！用加速術衝出圈圈、護盾擋住，或不要讓夥伴擠成一團咕！',
+                icicle: '冰柱塔會凍住跑最前面的夥伴！讓血厚的夥伴走最前面，或用冰霜新星先凍住它咕！',
+                yarn: '毛線球塔會把一整排夥伴撞回去！派飛的夥伴，或分兩條路、別排成一長條咕！' };
   if (HOW[type]) tip('c_' + type, 'owl', HOW[type]);
 }
 function aiUpgrade(t) {
@@ -2437,6 +2775,8 @@ function aiNeeds() {
     need.hole = swarm > 4 && splash >= 2 ? Math.min(2, 0.6 + swarm / 12) : 0;
   }
   if (LV.towers.includes('comet')) need.comet = swarm > 3 || air > 1.5 ? Math.min(4, 1 + swarm / 8 + air * 0.4) : 0;   // 擠成一團、天上飛的：彗星一起砸
+  if (LV.towers.includes('icicle')) need.icicle = big > 0.5 || swarm > 3 ? Math.min(4, 1 + big * 0.5 + swarm / 10) : 0;   // 冰柱：凍住跑最前面的
+  if (LV.towers.includes('yarn')) need.yarn = th.leak > 1 || swarm > 3 ? Math.min(4, 1 + th.leak * 0.3 + swarm / 10) : 0;    // 毛線球：一整排撞回去
   if (LV.towers.includes('winder')) need.winder = th.jam > 2 ? Math.min(6, 1 + th.jam * 0.4) : 0;
   // 反制塔：看到維維一直用新魔法，就蓋專門對付的塔（第一關不會）
   if (G.level >= 1) {
@@ -2458,7 +2798,7 @@ function aiNeeds() {
   }
   return need;
 }
-const AI_PRIO = { comet: 1, hole: 0.8, bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
+const AI_PRIO = { icicle: 1, yarn: 1, comet: 1, hole: 0.8, bolt: 1.3, bomb: 1, pendulum: 0.9, sand: 0.7, rewinder: 0.9, winder: 0.8, horn: 0.8, net: 1.25, eye: 0.9, rod: 1.1, mirror: 1.1, anchor: 1.1 };
 function aiThink() {
   const A = G.ai;
   if (G.towers.some(t => t.build > 0)) return;          // 一次只蓋一座
@@ -2517,7 +2857,7 @@ function rewindUpdate() {
   const r = G.rewind;
   if (!r.list.length) return;
   const at = r.list[0];
-  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : CH.n === 12 ? '虛空的潮水，把他們捲回去！' : CH.n === 13 ? '影子們，把他們拉回來！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
+  if (!r.warned && G.min >= at - 2.5) { r.warned = true; say(CH.foe, CH.n === 10 ? '夜潮，漲起來！把他們沖回去！' : CH.n === 11 ? '回去吧……回到惡夢的起點！' : CH.n === 12 ? '虛空的潮水，把他們捲回去！' : CH.n === 13 ? '影子們，把他們拉回來！' : CH.n === 14 ? '雪崩囉！通通滑回去！' : CH.n === 15 ? '喵～倒退嚕，回去回去！' : '夢魘大人，請倒轉時間！', 3.2); SFX.warn(); }
   if (G.min >= at) {
     r.list.shift(); r.warned = false; r.wave = 1.2;
     for (const u of G.units) { u.back = 100; burst(u.x, u.y - 20, 4, '#c9a0ff', 80, 4); }
@@ -2532,7 +2872,7 @@ function beltUpdate(dt) {
   b.t -= dt; b.flip = Math.max(0, b.flip - dt);
   if (!b.warned && b.t <= 2.5) {
     b.warned = true;
-    if (b.dir > 0) { say('clock', '輸送帶，倒轉！', 2.6); SFX.warn(); }
+    if (b.dir > 0) { say(CH.n === 15 ? 'cat' : 'clock', CH.n === 15 ? '喵——牛奶河，倒著流！' : '輸送帶，倒轉！', 2.6); SFX.warn(); }
   }
   if (b.t <= 0) {
     b.dir = -b.dir; b.warned = false; b.flip = 1;
@@ -2549,7 +2889,8 @@ function bossUpdate(dt) {
   if (B.kind === 'raven') return ravenUpdate(B, dt);
   if (B.kind === 'night') return nightUpdate(B, dt);
   if (B.kind === 'nox') return noxUpdate(B, dt);
-  if (B.kind === 'shade') return;                       // 小影的招式都在流星雨和影子魔法裡
+  if (B.kind === 'shade' || B.kind === 'yuki') return;   // 小影、雪姬的招式都在場地機關裡
+  if (B.kind === 'cat') return catUpdate(B, dt);                       // 小影的招式都在流星雨和影子魔法裡
   if (B.wind > 0) { B.wind -= dt; return; }
   B.windT -= dt;
   if (!B.warned && B.windT <= 2.5) { B.warned = true; say('clock', '上緊發條！全部的塔，加速！', 2.6); SFX.warn(); }
@@ -2681,7 +3022,7 @@ function meteorUpdate(dt) {
       let hitU = 0, hitT = 0;
       for (const u of G.units) {
         if (u.dead || dist2(u, m) > METEOR_R * METEOR_R) continue;
-        hurt(u, 45 + u.max * 0.1, true); hitU++;
+        hurt(u, 45 + u.max * 0.1, true, 'star'); hitU++;
       }
       for (const t of G.towers) if (dist2(t, m) <= (METEOR_R + 12) ** 2 && t.build <= 0) { jamTower(t, 3.5, 'meteor'); hitT++; }
       burst(m.x, m.y - 10, 18, '#ffd08a', 200, 5, 'star');
@@ -2693,6 +3034,148 @@ function meteorUpdate(dt) {
   M.list = M.list.filter(m => m.t > 0 || m.boom > 0);
 }
 
+// ---------- 第十四章：雪牆（擋住地上的夥伴，要敲破才過得去） ----------
+function hitWalls(x, y, r, dmg) {
+  if (!G.walls) return;
+  for (const w of G.walls.list) if (w.hp > 0 && dist2(w, { x, y }) <= (r + 30) * (r + 30)) { w.hp -= dmg; w.hitT = 0.2; burst(w.x, w.y - 30, 8, '#e8f6ff', 120, 4); }
+}
+function wallUpdate(dt) {
+  const Wl = G.walls;
+  if (!Wl) return;
+  Wl.t -= dt;
+  if (Wl.t <= 0) {
+    Wl.t = Wl.iv;
+    const n = G.boss && G.boss.kind === 'yuki' && G.boss.phases.length < 2 ? 2 : 1, used = [];
+    const front = G.units.filter(u => !u.dead && !UNIT[u.type].air).sort((a, b) => b.d / routeLen(b.route) - a.d / routeLen(a.route));
+    for (let k = 0; k < n; k++) {
+      const u = front.find(o => !used.includes(o.route));
+      const r = u ? u.route : G.route, len = routeLen(r);
+      let d = u ? u.d + 150 : len * (0.35 + Math.random() * 0.35);
+      d = Math.max(220, Math.min(len - 100, d));
+      if (Wl.list.some(w => w.route === r && Math.abs(w.d - d) < 140)) continue;
+      used.push(r);
+      const p = pathAt(d, r), hp = Math.round((220 + G.min * 1.4) * DIFF[G.diff].ai / 0.9);
+      Wl.list.push({ route: r, d, x: p.x, y: p.y, dx: p.dx, dy: p.dy, hp, max: hp, rise: 0.9, t: 16, hitT: 0 });
+      burst(p.x, p.y - 20, 14, '#e8f6ff', 140, 4, 'star');
+    }
+    if (used.length) {
+      say('yuki', Math.random() < 0.5 ? '雪牆，長出來！' : '不准再往前走了！', 2.4);
+      if (!G.tips.wall) { G.tips.wall = 1; say('owl', '雪牆擋住路了！地上的夥伴要敲破它，巨人和攻城槌敲最快。落雷、大地震、炸彈哥布林也打得壞咕！', 5); }
+      SFX.build();
+    }
+  }
+  for (const w of Wl.list) {
+    w.rise = Math.max(0, w.rise - dt); w.t -= dt; w.hitT = Math.max(0, w.hitT - dt);
+    if (w.hp <= 0 && !w.broken) { w.broken = true; addText(w.x, w.y - 70, '雪牆碎了！', '#e8f6ff', 16); burst(w.x, w.y - 30, 24, '#ffffff', 200, 5, 'star'); SFX.pop(); }
+    else if (w.t <= 0 && !w.broken) { w.broken = true; burst(w.x, w.y - 20, 10, '#bfe8ff', 80, 3); }
+  }
+  Wl.list = Wl.list.filter(w => !w.broken);
+}
+// ---------- 第十四章：暴風雪（6 秒內夥伴走很慢，加速術不怕） ----------
+const BLIZ_T = 6;
+function blizUpdate(dt) {
+  const B = G.bliz;
+  if (!B) return;
+  if (B.on > 0) { B.on -= dt; return; }
+  B.t -= dt;
+  if (!B.warned && B.t <= 3) {
+    B.warned = true;
+    say('yuki', '呼——暴風雪，吹起來吧！', 2.6); SFX.warn();
+    if (!G.tips.bliz) { G.tips.bliz = 1; say('owl', '暴風雪要來了！夥伴會走得很慢，天上飛的更慢。用加速術就不怕風雪咕！', 4.5); }
+  }
+  if (B.t <= 0) { B.on = BLIZ_T; B.t = B.iv; B.warned = false; SFX.storm(); }
+}
+// ---------- 第十五章：月蝕（8 秒內塔躲進黑暗、會偷襲；咕咕照得亮） ----------
+const ECL_T = 8;
+function eclipseUpdate(dt) {
+  const E = G.ecl;
+  if (!E) return;
+  if (E.on > 0) { E.on -= dt; if (E.on <= 0) addText(640, 140, '月亮回來了！', '#fff0b8', 20); return; }
+  E.t -= dt;
+  if (!E.warned && E.t <= 3) {
+    E.warned = true;
+    say('cat', '喵～月亮，先躲起來一下吧……', 2.6); SFX.warn();
+    if (!G.tips.ecl) { G.tips.ecl = 1; say('owl', '月蝕要來了！天黑以後塔會看不見、還會偷襲。按 G 讓我飛過去照亮咕！', 4.5); }
+  }
+  if (E.t <= 0) { E.on = ECL_T; E.t = E.iv; E.warned = false; SFX.storm(); }
+}
+// ---------- 第十五章頭目：月貓王的貓掌，把一群夥伴撥回去 ----------
+const PAW_WARN = 2.5, PAW_R = 110;
+function catUpdate(B, dt) {
+  if (B.fx) { B.fx.t -= dt; if (B.fx.t <= 0) B.fx = null; }
+  if (B.help) {
+    B.help.t -= dt;
+    if (B.help.t <= 0) {
+      const y = B.help.who === 'yuki';
+      say(B.help.who, y ? '這次換我了！大家的塔，冷靜一下！' : '維維，我來幫忙了！影子們，纏住那些塔！', 3.2);
+      for (const t of G.towers) jamTower(t, y ? 3.5 : 3, 'star');
+      G.friend = { who: B.help.who, t: 2.5 };
+      burst(640, 300, 30, y ? '#bfe8ff' : '#a98bff', 260, 5, 'star');
+      B.help = null;
+    }
+  }
+  if (G.friend) { G.friend.t -= dt; if (G.friend.t <= 0) G.friend = null; }
+  if (B.paw) {
+    B.paw.t -= dt;
+    if (B.paw.t <= 0) {
+      const P = B.paw; B.paw = null; B.pawT = B.pawIv;
+      let n = 0, warded = 0;
+      for (const u of G.units) {
+        if (u.dead || dist2(u, P) > PAW_R * PAW_R) continue;
+        if (u.warded) { warded++; continue; }
+        if (u.phased || u.mistT > 0) continue;
+        u.back = Math.max(u.back, UNIT[u.type].big ? 110 : 170); n++;
+      }
+      if (warded) addText(P.x, P.y - 100, '鏡盾擋住了貓掌！', '#bfe8ff', 14);
+      addText(P.x, P.y - 80, n ? '喵！撥回去！' : '撥空了喵……', '#ffd0f0', 18);
+      B.fx = { x: P.x, y: P.y, t: 0.6 };
+      G.quake = Math.max(G.quake, 0.3);
+      SFX.punch();
+    }
+    return;
+  }
+  B.pawT -= dt;
+  if (B.pawT > 0) return;
+  const p = mimicSpot();
+  if (!p) { B.pawT = 4; return; }
+  B.paw = { x: p.x, y: p.y, t: PAW_WARN };
+  say('cat', '喵嗚——貓貓拳！', 2.2); SFX.warn();
+  if (!G.tips.paw) { G.tips.paw = 1; say('owl', '粉紅色的貓掌印要拍下來了！用加速術衝出去，或用星霧隱身躲起來咕！', 4.5); }
+}
+// 月貓王張開護盾時，被維維救過的朋友們趕來幫忙
+function catHelp(B) {
+  if (B.phases.length) {
+    say('cat', '月光護盾！喵～還有星星雨，通通掉下來！', 3.2);
+    G.meteor = { t: 8, iv: 26, list: [] };
+    B.help = { who: 'shade', t: 1.6 };
+  } else {
+    say('cat', '喵嗚嗚！月亮是我的！誰都不准搶！', 3.2);
+    B.pawIv = 16; B.pawT = Math.min(B.pawT, 8);
+    B.help = { who: 'yuki', t: 1.6 };
+  }
+}
+
+// 維維的流星雨魔法：落地時讓塔停擺
+function pmetUpdate(dt) {
+  for (const m of G.pmet) {
+    if (m.boom > 0) { m.boom -= dt; continue; }
+    m.t -= dt;
+    if (m.t > 0) continue;
+    m.boom = 0.5;
+    const t = m.tgt;
+    if (t && G.towers.includes(t)) {
+      if (t.build > 0 && !t.upgrading) { t.build += 3; t.buildMax += 3; addText(t.x, t.y - 74, '工程延誤！', '#ffb070', 16); }
+      else jamTower(t, 5, 'star_m');
+    }
+    hitWalls(m.x, m.y, 60, 260);
+    burst(m.x, m.y - 20, 18, '#ffd08a', 200, 5, 'star');
+    ring(m.x, m.y, 50, '#ffb070', 0.4, 0.25);
+    G.quake = Math.max(G.quake, 0.2);
+    SFX.boom();
+  }
+  G.pmet = G.pmet.filter(m => m.t > 0 || m.boom > 0);
+}
+
 // ---------- 第十三章：影子魔法（小影模仿維維「最後一次」用的魔法，反過來用） ----------
 const MIMIC_WARN = 3, MIMIC_R = 120;
 const SHADE_FX = {
@@ -2700,7 +3183,7 @@ const SHADE_FX = {
   quake: ['slow', '影子地震'], mist: ['slow', '影子迷霧'],
   haste: ['back', '影子倒退'], portal: ['back', '影子之門'],
   shield: ['tower', '影子護盾'], rally: ['tower', '影子號角'], heal: ['tower', '影子治癒'],
-  siphon: ['gold', '影子吸金'],
+  siphon: ['gold', '影子吸金'], clone: ['back', '影子分身'], meteor: ['freeze', '影子流星'],
 };
 const SHADE_WHAT = { freeze: '夥伴被凍住', slow: '夥伴變慢', back: '夥伴被推回去', tower: '塔不怕魔法、射更快', gold: '糖晶被吸走' };
 function mimicSpot() {
@@ -2945,6 +3428,14 @@ function tipsUpdate() {
     else if (L === '13-1') tip('start', 'owl', '天上的流星會砸在紅圈圈裡！夥伴會受傷，被砸到的塔也會停擺，趁那時候衝咕！');
     else if (L === '13-2') tip('start', 'owl', '小影會模仿你最後用的魔法！她喊「我學會了」的三秒內，換一個比較不痛的魔法來用咕！');
     else if (L === '13-3') tip('start', 'owl', '彗星砲會先畫紅圈再砸下來。夥伴不要擠成一團，或用加速術衝出圈圈咕！');
+    else if (L === '14-1') tip('start', 'owl', '雪姬會在路上蓋雪牆！地上的夥伴要敲破它，會飛的直接飛過去，星之門也能跳過去咕！');
+    else if (L === '14-2') tip('start', 'owl', '暴風雪一來，夥伴就變慢！看到雪花警告就用加速術，或換另一條路咕！');
+    else if (L === '14-3') tip('start', 'owl', '冰柱塔會凍住跑最前面的夥伴！讓血厚的星殼龜、魔像走前面幫大家擋咕！');
+    else if (L === '14-4') tip('start', 'owl', '雪姬又蓋牆又吹風雪！巨人敲牆、加速術頂風雪，落雷可以直接劈碎雪牆咕！');
+    else if (L === '15-1') tip('start', 'owl', '月蝕的時候塔都看不見！按 G 叫我飛過去照亮，我照到的塔就不能偷襲咕！');
+    else if (L === '15-2') tip('start', 'owl', '毛線球塔會沿著路滾回來撞人！夥伴分散一點、派會飛的，或換條路走咕！');
+    else if (L === '15-3') tip('start', 'owl', '牛奶河往前流的時候夥伴跑超快，倒流就變慢。順流的時候多派一點咕！');
+    else if (L === '15-4') tip('start', 'owl', '月貓王會用貓掌把一群夥伴撥回去！看到粉紅掌印就散開或加速，最後一戰了咕！');
     else if (L === '13-4') tip('start', 'owl', '小影會一直放影子魔法，還有流星雨。最後用冰霜新星，她就只能凍住幾隻夥伴咕！');
     else tip('start', 'owl', '先派幾個強盜小弟出發！每派一隻，糖晶收入就會增加咕！');
   }
@@ -3029,7 +3520,36 @@ const THEME = {
   shadow: { bg: '#111a2a', glow: 'rgba(150,120,255,.20)', road: ['#4a5a6a', '#bcc8d4'], cob: ['#9eacbc', '#a8b6c4'] },
   forge:  { bg: '#231a30', glow: 'rgba(255,150,90,.22)', road: ['#6a5a6a', '#d6c6cc'], cob: ['#b8a6b0', '#c2b2ba'] },
   throne: { bg: '#0e0a20', glow: 'rgba(169,139,255,.26)', road: ['#3e3466', '#aa9cda'], cob: ['#8a7cc0', '#9688ca'] },
+  // 第十四章：霜雪之國
+  snow:   { bg: '#24345a', glow: 'rgba(200,235,255,.26)', road: ['#7a90b8', '#f4f9ff'], cob: ['#dce8f6', '#e8f0fa'] },
+  lake:   { bg: '#1c2e56', glow: 'rgba(170,220,255,.24)', road: ['#7a90b8', '#f4f9ff'], cob: ['#d6e4f4', '#e2ecf8'] },
+  cave:   { bg: '#16203c', glow: 'rgba(130,210,255,.22)', road: ['#5a6a90', '#d4e2f2'], cob: ['#b4c6dc', '#c0d0e4'] },
+  palace: { bg: '#1a2c52', glow: 'rgba(190,240,255,.30)', road: ['#6a86b8', '#eef6ff'], cob: ['#cfe0f4', '#dae8f8'] },
+  // 第十五章：月蝕之夜
+  roof:      { bg: '#161634', glow: 'rgba(255,240,184,.16)', road: ['#6a4e6a', '#e2c8d8'], cob: ['#c8a8bc', '#d2b4c6'] },
+  yarnland:  { bg: '#2a1a40', glow: 'rgba(255,160,210,.20)', road: ['#8a5a8a', '#f2d4ea'], cob: ['#dcb4d0', '#e4c0da'] },
+  milky:     { bg: '#0e1030', glow: 'rgba(230,230,255,.20)', road: ['#5a5a8a', '#dcdcf4'], cob: ['#b8b8dc', '#c4c4e4'] },
+  moonplate: { bg: '#100c28', glow: 'rgba(255,240,184,.24)', road: ['#4a3e6a', '#d0c4e8'], cob: ['#a898cc', '#b4a6d4'] },
 };
+// 積雪的松樹
+function snowPine(g, x, y, sc) {
+  g.fillStyle = 'rgba(0,10,40,.3)'; ell(x + 6 * sc, y + 2, 26 * sc, 8 * sc, g); g.fill();
+  g.fillStyle = '#4a3a3a'; g.fillRect(x - 4 * sc, y - 16 * sc, 8 * sc, 16 * sc);
+  for (const [w, top, bot] of [[30, 70, 12], [24, 92, 40], [17, 112, 66]]) {
+    g.beginPath(); g.moveTo(x, y - top * sc); g.lineTo(x + w * sc, y - bot * sc); g.lineTo(x - w * sc, y - bot * sc); g.closePath(); fillStroke('#2e5a5a', 3, OUT, g);
+    g.beginPath(); g.moveTo(x, y - top * sc); g.lineTo(x + w * 0.45 * sc, y - (top - (top - bot) * 0.45) * sc); g.lineTo(x - w * 0.45 * sc, y - (top - (top - bot) * 0.45) * sc); g.closePath(); g.fillStyle = '#f4f9ff'; g.fill();
+  }
+}
+// 雪堆
+function drift(g, x, y, r) { g.fillStyle = 'rgba(0,10,40,.25)'; ell(x, y + 4, r * 1.1, r * 0.3, g); g.fill(); g.beginPath(); g.moveTo(x - r, y); g.quadraticCurveTo(x - r * 0.4, y - r * 0.6, x, y - r * 0.35); g.quadraticCurveTo(x + r * 0.5, y - r * 0.7, x + r, y); g.closePath(); fillStroke('#eef6ff', 2.5, OUT, g); }
+// 屋頂上的煙囪
+function chimney(g, x, y) { rrect(x - 14, y - 40, 28, 42, 4, g); fillStroke('#7a4a4a', 3, OUT, g); rrect(x - 18, y - 46, 36, 10, 3, g); fillStroke('#9a5a5a', 3, OUT, g); }
+// 毛線球（地上的裝飾）
+function yarnBall(g, x, y, r, c) {
+  circ(x, y, r, g); fillStroke(c, 3, OUT, g);
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2;
+  for (let k = -2; k <= 2; k++) { g.beginPath(); g.ellipse(x, y, r * 0.85, r * 0.35, 0.6 + k * 0.35, 0, Math.PI * 2); g.stroke(); }
+}
 // 掉在地上的小星星碎片
 function shard(g, x, y, r, c) {
   g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7); }
@@ -3438,6 +3958,66 @@ function paintBg(g) {
       { const gg = g.createRadialGradient(x, y - 80, 2, x, y - 80, 26); gg.addColorStop(0, 'rgba(169,139,255,.6)'); gg.addColorStop(1, 'rgba(169,139,255,0)'); g.fillStyle = gg; circ(x, y - 80, 26, g); g.fill(); }
       g.beginPath(); g.arc(x, y - 82, 8, 0.5 * Math.PI, 1.5 * Math.PI); g.arc(x + 3, y - 82, 7, 1.5 * Math.PI, 0.5 * Math.PI, true); g.closePath(); g.fillStyle = '#fff0b8'; g.fill();
     }
+  }
+  if (th === 'snow' || th === 'lake' || th === 'cave' || th === 'palace') {
+    // 雪地：白白的雪堆、腳印
+    for (let i = 0; i < 40; i++) { g.fillStyle = i % 3 ? 'rgba(230,242,255,.10)' : 'rgba(255,255,255,.16)'; ell(rnd(i + 2210) * W, HUD_H + rnd(i + 2220) * (H - HUD_H), 30 + rnd(i) * 60, 10 + rnd(i + 2) * 16, g); g.fill(); }
+  }
+  if (th === 'snow') {
+    farPeaks(g, 'rgba(200,225,255,.25)', 2300); farPeaks(g, 'rgba(160,190,235,.3)', 2340);
+    for (const [x, y, sc] of [[160, 220, 0.9], [250, 170, 0.7], [720, 120, 0.8], [1110, 130, 0.9], [1230, 560, 1], [700, 600, 0.8], [480, 470, 0.7], [1000, 590, 0.8], [760, 330, 0.7]]) snowPine(g, x, y, sc);
+    for (const [x, y, r] of [[300, 600, 40], [880, 620, 34], [1190, 220, 30], [560, 110, 26]]) drift(g, x, y, r);
+  } else if (th === 'lake') {
+    // 冰湖：中間一大片結冰的湖，有裂痕和倒影
+    g.save(); g.translate(690, 380); g.scale(1, 0.62);
+    circ(0, 0, 150, g); const lg2 = g.createRadialGradient(-40, -40, 20, 0, 0, 160); lg2.addColorStop(0, '#cfeeff'); lg2.addColorStop(1, '#6aa8d8'); g.fillStyle = lg2; g.fill(); g.lineWidth = 6; g.strokeStyle = '#f4f9ff'; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2;
+    for (const [a, b, c, d] of [[-80, -30, -20, 10], [-20, 10, 40, -20], [40, -20, 100, 30], [-20, 10, 0, 80], [10, -90, -10, -40]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }
+    g.restore();
+    for (const [x, y, sc] of [[150, 200, 0.8], [1120, 120, 0.9], [1230, 580, 0.9], [560, 120, 0.7], [880, 380, 0.6]]) snowPine(g, x, y, sc);
+    for (const [x, y, r] of [[530, 400, 30], [860, 300, 26], [300, 620, 36]]) drift(g, x, y, r);
+  } else if (th === 'cave') {
+    // 冰柱洞窟：上方垂下來的冰柱、發光的冰晶
+    for (let x = 0; x < W; x += 46) { const h = 30 + rnd(x + 2400) * 60; g.beginPath(); g.moveTo(x, HUD_H); g.lineTo(x + 23, HUD_H + h); g.lineTo(x + 46, HUD_H); g.closePath(); fillStroke('#a8d8f4', 2.5, OUT, g); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 18, HUD_H + 4, 4, h * 0.5); }
+    for (const [x, y, sc] of [[180, 230, 1], [1110, 610, 1.2], [620, 620, 0.9], [860, 140, 0.8], [1230, 420, 0.9], [300, 620, 0.8]]) {
+      const gg = g.createRadialGradient(x, y - 20, 2, x, y - 20, 50 * sc); gg.addColorStop(0, 'rgba(160,230,255,.45)'); gg.addColorStop(1, 'rgba(160,230,255,0)'); g.fillStyle = gg; circ(x, y - 20, 50 * sc, g); g.fill();
+      for (const [dx, h, a] of [[-12, 40, -0.3], [0, 56, 0], [12, 36, 0.3]]) { g.save(); g.translate(x + dx * sc, y); g.rotate(a); g.beginPath(); g.moveTo(-7 * sc, 0); g.lineTo(0, -h * sc); g.lineTo(7 * sc, 0); g.closePath(); fillStroke('#bfeaff', 2.5, OUT, g); g.restore(); }
+    }
+  } else if (th === 'palace') {
+    // 冰晶宮：放射狀的冰磚地板、冰柱子
+    g.lineWidth = 2;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(CORE.x, CORE.y - 40); g.lineTo(CORE.x + Math.cos(a) * 900, CORE.y - 40 + Math.sin(a) * 540); g.strokeStyle = 'rgba(255,255,255,.08)'; g.stroke(); }
+    for (const r of [200, 320, 440]) { g.save(); g.translate(CORE.x, CORE.y - 40); g.scale(1, 0.6); circ(0, 0, r, g); g.strokeStyle = 'rgba(191,232,255,.14)'; g.stroke(); g.restore(); }
+    for (const [x, y] of [[180, 200], [1160, 190], [1180, 600], [230, 620], [880, 640], [470, 110]]) {
+      g.fillStyle = 'rgba(0,10,40,.35)'; ell(x, y + 4, 26, 9, g); g.fill();
+      g.beginPath(); g.moveTo(x - 14, y + 2); g.lineTo(x - 10, y - 70); g.lineTo(x, y - 90); g.lineTo(x + 10, y - 70); g.lineTo(x + 14, y + 2); g.closePath(); fillStroke('#bfe8ff', 3, OUT, g);
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(x - 4, y - 66, 3, 56);
+    }
+  } else if (th === 'roof' || th === 'moonplate') {
+    if (th === 'roof') {
+      // 月光屋頂：一排一排的屋瓦、煙囪、晾衣繩
+      for (let y = HUD_H + 20; y < H; y += 36) { g.strokeStyle = 'rgba(255,220,240,.06)'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x <= W; x += 30) g.arc(x + 15, y, 15, Math.PI, 0); g.stroke(); }
+      for (const [x, y] of [[180, 210], [1130, 140], [660, 600], [1000, 610], [420, 130]]) chimney(g, x, y);
+      g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(860, 560); g.quadraticCurveTo(940, 590, 1020, 560); g.stroke();
+      for (const [x, c] of [[890, '#ff9fc8'], [930, '#9fe6ff'], [975, '#ffe46b']]) { rrect(x - 8, 572, 16, 20, 3, g); fillStroke(c, 2, OUT, g); }
+    } else {
+      // 月亮奶盤：一圈一圈的牛奶紋、灑在地上的餅乾屑
+      const hg = g.createRadialGradient(CORE.x, CORE.y - 60, 40, CORE.x, CORE.y - 60, 480);
+      hg.addColorStop(0, 'rgba(255,240,184,.22)'); hg.addColorStop(1, 'rgba(255,240,184,0)'); g.fillStyle = hg; g.fillRect(0, 0, W, H);
+      for (const r of [180, 300, 420, 540]) { g.save(); g.translate(CORE.x, CORE.y - 30); g.scale(1, 0.6); circ(0, 0, r, g); g.lineWidth = 3; g.strokeStyle = 'rgba(255,250,235,.08)'; g.stroke(); g.restore(); }
+      for (let i = 0; i < 16; i++) { const x = rnd(i + 2600) * W, y = HUD_H + 30 + rnd(i + 2610) * 500; g.fillStyle = 'rgba(210,160,100,.35)'; circ(x, y, 3 + rnd(i) * 4, g); g.fill(); }
+    }
+  } else if (th === 'yarnland') {
+    // 毛線迷宮：滿地的毛線球和亂七八糟的毛線
+    g.lineWidth = 3;
+    for (let i = 0; i < 14; i++) { g.strokeStyle = ['rgba(255,150,200,.25)', 'rgba(160,220,255,.22)', 'rgba(255,220,120,.22)'][i % 3]; g.beginPath(); g.moveTo(rnd(i + 2700) * W, HUD_H + rnd(i + 2710) * 520); g.bezierCurveTo(rnd(i + 2720) * W, HUD_H + rnd(i + 2730) * 520, rnd(i + 2740) * W, HUD_H + rnd(i + 2750) * 520, rnd(i + 2760) * W, HUD_H + rnd(i + 2770) * 520); g.stroke(); }
+    for (const [x, y, r, c] of [[160, 220, 26, '#ff9fc8'], [700, 130, 22, '#9fe6ff'], [1180, 560, 30, '#ffe46b'], [560, 380, 20, '#b8a0ff'], [880, 360, 24, '#ff9fc8'], [1240, 190, 18, '#7be38a'], [420, 620, 22, '#9fe6ff']]) yarnBall(g, x, y, r, c);
+  } else if (th === 'milky') {
+    // 銀河牛奶河：天上流下來的星星牛奶
+    g.save(); g.globalAlpha = 0.5;
+    for (let i = 0; i < 120; i++) { g.fillStyle = i % 4 ? 'rgba(255,255,255,.5)' : 'rgba(255,240,184,.8)'; circ(rnd(i + 2800) * W, HUD_H + rnd(i + 2810) * (H - HUD_H), 0.8 + rnd(i) * 1.6, g); g.fill(); }
+    g.restore();
+    for (const [x, y] of [[180, 210], [1150, 150], [1180, 600], [880, 620], [420, 130]]) { circ(x, y, 18, g); fillStroke('#d8a060', 3, OUT, g); g.fillStyle = '#7a4a2a'; for (const [dx, dy] of [[-6, -4], [5, -6], [2, 6]]) { circ(x + dx, y + dy, 2.5, g); g.fill(); } }
   }
   // 營地平台
   ell(VIVI.x - 26, VIVI.y + 2, 76, 21, g); g.fillStyle = '#ffe9f3'; g.fill(); g.lineWidth = 4; g.strokeStyle = OUT; g.stroke();
@@ -3881,6 +4461,123 @@ function warnCircle(x, y, r, k, color, label) {
   ctx.restore();
   if (label) txt(label, x, y + 4, 16, '#ffffff', 'center', 4);
 }
+// 第十四章：雪牆（橫在路上的冰磚）
+function drawSnowWall(w) {
+  const k = 1 - w.rise / 0.9, px = -w.dy, py = w.dx * 0.7;
+  ctx.save(); ctx.translate(w.x, w.y);
+  if (w.hitT > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
+  ctx.fillStyle = 'rgba(0,10,40,.3)'; ell(0, 2, 40, 12); ctx.fill();
+  const hpK = w.hp / w.max;
+  for (let i = -2; i <= 2; i++) {
+    const bx = px * i * 13, by = py * i * 13, h = (i % 2 ? 34 : 42) * k * (hpK < 0.4 && i === 2 ? 0.6 : 1);
+    rrect(bx - 10, by - h, 20, h, 5); fillStroke(i % 2 ? '#dff2ff' : '#f4fbff', 2.5);
+    ctx.fillStyle = 'rgba(150,200,240,.5)'; ctx.fillRect(bx - 6, by - h + 4, 3, h * 0.6);
+  }
+  if (k >= 1) {
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+    if (hpK < 0.66) { ctx.beginPath(); ctx.moveTo(-8, -30); ctx.lineTo(0, -20); ctx.lineTo(-4, -10); ctx.stroke(); }
+    if (hpK < 0.33) { ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(4, -24); ctx.lineTo(12, -14); ctx.stroke(); }
+    rrect(-24, -62, 48, 7, 3); ctx.fillStyle = 'rgba(20,20,50,.7)'; ctx.fill();
+    rrect(-23, -61, 46 * Math.max(0, hpK), 5, 2.5); ctx.fillStyle = '#9fe6ff'; ctx.fill();
+  }
+  ctx.restore();
+}
+// 第十四、十五章：暴風雪、冰柱、毛線球、貓掌、朋友來幫忙
+function drawWinterFx() {
+  const B = G.bliz;
+  if (B && (B.on > 0 || B.warned)) {
+    const k = B.on > 0 ? Math.min(1, B.on * 2, (BLIZ_T - B.on) * 3) : 0.25;
+    ctx.fillStyle = `rgba(220,236,255,${0.16 * k})`; ctx.fillRect(0, HUD_H, W, BAR_Y - HUD_H);
+    ctx.strokeStyle = `rgba(255,255,255,${0.8 * k})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < (B.on > 0 ? 90 : 25); i++) {
+      const q = (T * (0.6 + rnd(i + 3101) * 0.5) + rnd(i + 3111)) % 1, x = (rnd(i + 3121) * (W + 300) - q * 300 + W) % W, y = HUD_H + q * (BAR_Y - HUD_H);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14, y - 6); ctx.stroke();
+    }
+    if (B.warned && B.on <= 0) txt('暴風雪要來了！' + Math.ceil(B.t), 640, 150, 22, '#e8f6ff', 'center', 5);
+    else if (B.on > 0) txt('暴風雪中！夥伴走得好慢…', 640, 150, 18, '#e8f6ff', 'center', 5);
+  }
+  const E = G.ecl;
+  if (E && E.warned && E.on <= 0) txt('月蝕要來了！' + Math.ceil(E.t), 640, 150, 22, '#fff0b8', 'center', 5);
+  for (const s of G.shots) {
+    if (s.kind === 'icicle' && s.tgt) {
+      const k = s.t / s.dur, x = s.tgt.x, y = s.tgt.y - 160 + k * 130;
+      ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.moveTo(-6, -20); ctx.lineTo(0, 14); ctx.lineTo(6, -20); ctx.closePath(); fillStroke('#e8faff', 2); ctx.restore();
+    } else if (s.kind === 'yarn') {
+      ctx.strokeStyle = 'rgba(255,143,184,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x, s.y - 14); ctx.lineTo(s.x + Math.sin(s.spin) * 8, s.y - 4); ctx.stroke();
+      ctx.save(); ctx.translate(s.x, s.y - 15); ctx.rotate(-s.spin);
+      circ(0, 0, 15); fillStroke('#ff8fb8', 3);
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; for (let q = -2; q <= 2; q++) { ctx.beginPath(); ctx.ellipse(0, 0, 12, 5, 0.6 + q * 0.35, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  const C = G.boss && G.boss.kind === 'cat' ? G.boss : null;
+  if (C && C.paw) {
+    const P = C.paw, k = 1 - P.t / PAW_WARN;
+    warnCircle(P.x, P.y, PAW_R, k, 'rgba(255,140,200,A)', String(Math.ceil(P.t)));
+    ctx.save(); ctx.translate(P.x, P.y - 4); ctx.scale(1, 0.5); ctx.globalAlpha = 0.35 + k * 0.4; ctx.fillStyle = '#ff9fd0';
+    ell(0, 10, 38, 30); ctx.fill(); for (const [dx, dy] of [[-40, -30], [-14, -50], [14, -50], [40, -30]]) { ell(dx, dy, 13, 16); ctx.fill(); }
+    ctx.restore();
+    // 從天上壓下來的大貓掌
+    const py = P.y - 260 + k * k * 200;
+    ctx.save(); ctx.globalAlpha = 0.4 + k * 0.6; ctx.translate(P.x, py);
+    ell(0, 0, 46, 38); fillStroke('#2a2244', 4); ctx.fillStyle = '#ffb8d8'; ell(0, 8, 18, 14); ctx.fill(); for (const [dx, dy] of [[-26, -14], [-9, -24], [9, -24], [26, -14]]) { circ(dx, dy, 6); ctx.fill(); }
+    ctx.restore();
+  }
+  if (C && C.fx) { drawGlow(C.fx.x, C.fx.y - 10, 120, '#ff9fd0', C.fx.t / 0.6); }
+  if (G.friend) {                                        // 朋友趕來幫忙：上方出現大大的頭像
+    const F = G.friend, a = Math.min(1, F.t * 2, (2.5 - F.t) * 4);
+    ctx.save(); ctx.globalAlpha = a;
+    drawGlow(640, 210, 110, F.who === 'yuki' ? '#bfe8ff' : '#a98bff', 0.6);
+    drawPortrait(F.who, 640, 200, 50);
+    txt((NAMES[F.who] || '') + '來幫忙了！', 640, 272, 22, '#ffffff', 'center', 5);
+    ctx.restore();
+  }
+}
+// 第十四章的核心：冰晶宮（頭目關時，雪姬站在宮殿前）
+function drawIceCore() {
+  const play = G && state === 'play', c = play ? G.core : null, ratio = c ? c.hp / c.max : 1, B = play ? G.boss : null;
+  const sh = c && c.shake > 0 ? (Math.random() - 0.5) * c.shake : 0, won = play && G.over === 'win', boss = LV.boss === 'yuki';
+  ctx.save(); ctx.translate(CORE.x + sh, CORE.y); ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(0,10,40,.3)'; ell(0, 4, 84, 22); ctx.fill();
+  rrect(-70, -40, 140, 44, 8); fillStroke(won ? '#e8f6ff' : '#bfe0ff', 4);
+  for (const [x, h, w] of [[-52, 110, 16], [52, 110, 16], [-26, 140, 18], [26, 140, 18], [0, 180, 22]]) {
+    const hh = h * (ratio < 0.33 && Math.abs(x) < 30 && x ? 0.7 : 1);
+    ctx.beginPath(); ctx.moveTo(x - w, -38); ctx.lineTo(x - w, -hh + w); ctx.lineTo(x, -hh); ctx.lineTo(x + w, -hh + w); ctx.lineTo(x + w, -38); ctx.closePath(); fillStroke(x ? '#d4eeff' : '#e8f8ff', 3.5);
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(x - w * 0.5, -hh + w + 6, 3, hh - w - 50);
+  }
+  rrect(-16, -34, 32, 34, 14); fillStroke('#7ab8e0', 3);
+  if (!won) drawGlow(0, -170, 30, '#9fe6ff', 0.4 + Math.sin(T * 2) * 0.1);
+  drawStar(0, -168, 7, won ? '#ffe46b' : '#e8faff', OUT, 1.5);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+  if (ratio < 0.7) { ctx.beginPath(); ctx.moveTo(-60, -36); ctx.lineTo(-48, -20); ctx.lineTo(-58, -6); ctx.stroke(); }
+  if (ratio < 0.4) { ctx.beginPath(); ctx.moveTo(40, -90); ctx.lineTo(30, -70); ctx.lineTo(40, -50); ctx.stroke(); }
+  if (boss) drawYuki(-88, 6 + (won ? 0 : Math.sin(T * 1.6) * 3), 0.72, T, { sad: won, cast: G && (G.bliz && G.bliz.warned), shield: B && B.shield > 0 ? Math.min(1, B.shield, (B.shieldMax - B.shield) * 4) : 0, noGlow: false });
+  if (won) for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1; drawStar(Math.cos(a) * 36, -210 + Math.sin(a) * 8, 6, '#ffe46b', OUT, 1.5); }
+  if (c && c.flash > 0) drawGlow(0, -100, 100, '#bfe8ff', Math.min(1, c.flash * 4));
+  ctx.restore();
+}
+// 第十五章的核心：月亮奶盤（頭目關時，月貓王坐在盤子後面）
+function drawMoonCore() {
+  const play = G && state === 'play', c = play ? G.core : null, ratio = c ? c.hp / c.max : 1, B = play ? G.boss : null;
+  const sh = c && c.shake > 0 ? (Math.random() - 0.5) * c.shake : 0, won = play && G.over === 'win', boss = LV.boss === 'cat';
+  ctx.save(); ctx.translate(CORE.x + sh, CORE.y); ctx.lineJoin = 'round';
+  if (boss) drawMoonCat(60, -20, 0.62, T, { sad: won, paw: B && !!B.paw, shield: B && B.shield > 0 ? Math.min(1, B.shield, (B.shieldMax - B.shield) * 4) : 0 });
+  // 盤子
+  ctx.fillStyle = 'rgba(0,0,20,.35)'; ell(0, 6, 86, 22); ctx.fill();
+  ell(0, -6, 82, 24); fillStroke('#e8e4ff', 4); ell(0, -10, 62, 16); fillStroke('#fbfaff', 2.5);
+  // 月亮（像一塊牛奶餅乾），越被打越亮、越被吃越少
+  const bite = (1 - ratio) * 0.8;
+  ctx.save(); ctx.translate(0, -70);
+  if (!won) drawGlow(0, 0, 90, '#fff0b8', 0.35 + Math.sin(T * 2) * 0.08);
+  circ(0, 0, 46); fillStroke('#fff0b8', 4);
+  ctx.fillStyle = 'rgba(220,190,120,.5)'; for (const [x, y, r] of [[-16, -10, 8], [14, 12, 10], [18, -18, 5], [-10, 20, 6]]) { circ(x, y, r); ctx.fill(); }
+  if (!won && bite > 0.05) { circ(46 - bite * 30, -14, 22 + bite * 26); ctx.fillStyle = THEME[LV.theme].bg; ctx.fill(); }
+  if (won) { ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(-14, -4, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.arc(14, -4, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); ctx.beginPath(); ctx.arc(0, 8, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+  ctx.restore();
+  if (won) for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1; drawStar(Math.cos(a) * 46, -150 + Math.sin(a) * 8, 6, '#ffe46b', OUT, 1.5); }
+  if (c && c.flash > 0) drawGlow(0, -70, 100, '#fff0b8', Math.min(1, c.flash * 4));
+  ctx.restore();
+}
 function drawStarFx() {
   // 流星雨
   const M = G.meteor;
@@ -3896,6 +4593,13 @@ function drawStarFx() {
     warnCircle(s.x1, s.y1, s.r, k, 'rgba(255,150,90,A)');
     if (k < 0.35) { ctx.globalAlpha = 1 - k / 0.35; drawGlow(s.x0, s.y0, 30, '#ff9a5a', 1); ctx.globalAlpha = 1; }
     fallingRock(s.x1, s.y1, (k - 0.55) / 0.45, '#ff9a5a', false);
+  }
+  // 維維的流星雨
+  for (const m of G.pmet) {
+    if (m.boom > 0) { drawGlow(m.x, m.y - 10, 80, '#ffd08a', m.boom / 0.5); continue; }
+    const k = 1 - m.t / m.dur;
+    warnCircle(m.x, m.y, 46, k, 'rgba(255,210,120,A)');
+    fallingRock(m.x, m.y, (k - 0.3) / 0.7, '#ffd08a', false);
   }
   // 被影子魔法罩住的夥伴和塔
   for (const u of G.units) if (u.shadeT > 0) { const D = UNIT[u.type]; drawGlow(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.9, '#5a3cc0', Math.min(0.7, u.shadeT)); }
@@ -3982,7 +4686,8 @@ function drawBelts() {
     ctx.beginPath();
     for (let d = B.d0; d <= B.d1; d += 6) { const p = pathAt(d); d === B.d0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
     ctx.lineWidth = 50; ctx.strokeStyle = OUT; ctx.stroke();
-    ctx.lineWidth = 44; ctx.strokeStyle = '#3c3f5e'; ctx.stroke();
+    ctx.lineWidth = 44; ctx.strokeStyle = LV.ch === 15 ? '#e8e4ff' : '#3c3f5e'; ctx.stroke();
+    if (LV.ch === 15) { ctx.setLineDash([2, 16]); ctx.lineDashOffset = -T * 40 * b.dir; ctx.lineWidth = 30; ctx.strokeStyle = 'rgba(255,220,140,.7)'; ctx.stroke(); ctx.setLineDash([]); }
     ctx.setLineDash([4, 10]); ctx.lineDashOffset = -T * 60 * b.dir; ctx.lineWidth = 40; ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.stroke(); ctx.setLineDash([]);
     const warn = b.warned && Math.sin(T * 14) > 0;
     const col = b.dir > 0 ? (warn ? '#ff6a6a' : '#ffd84d') : '#ff6a6a';
@@ -4054,6 +4759,16 @@ function drawThemeFx() {
       const x = (rnd(i + 31) * W + Math.sin(T * 0.5 + i) * 40 + W) % W, y = 120 + rnd(i + 37) * 440 + Math.sin(T * 0.8 + i * 2) * 20;
       drawGlow(x, y, 10, '#d8ff9a', 0.35 + 0.35 * Math.sin(T * 3 + i));
     }
+  } else if (LV.ch === 14) {
+    // 霜雪之國：一直飄著小雪
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 40; i++) { const k = (T * (0.05 + rnd(i + 2901) * 0.05) + rnd(i + 2911)) % 1, x = (rnd(i + 2921) * W + Math.sin(T + i) * 20 + k * 60) % W, y = HUD_H + k * (BAR_Y - HUD_H); circ(x, y, 1.2 + rnd(i) * 1.6); ctx.fill(); }
+  } else if (LV.ch === 15) {
+    // 月蝕之夜：螢火蟲一樣的月光粉
+    for (let i = 0; i < 14; i++) {
+      const x = (rnd(i + 3001) * W + Math.sin(T * 0.4 + i) * 40 + W) % W, y = 120 + rnd(i + 3011) * 440 + Math.sin(T * 0.7 + i * 2) * 20;
+      drawGlow(x, y, 9, '#fff0b8', 0.3 + 0.3 * Math.sin(T * 3 + i));
+    }
   } else if (LV.ch === 13) {
     // 流星之巔：天上一直劃過流星
     ctx.lineCap = 'round';
@@ -4095,9 +4810,9 @@ function fogPuffs(f, n, seed) {
   return out;
 }
 function drawFog() {
-  const O = G.owl, storm = G.boss && G.boss.storm > 0;
+  const O = G.owl, storm = G.boss && G.boss.storm > 0, ecl = G.ecl && G.ecl.on > 0;
   const horns = G.towers.filter(t => t.type === 'horn' && t.build <= 0 && t.jam <= 0);
-  if (!FOG.length && !horns.length && !storm) return;
+  if (!FOG.length && !horns.length && !storm && !ecl) return;
   const w = Math.ceil(W * K), h = Math.ceil(H * K);
   if (!fogLayer || fogLayer.width !== w || fogLayer.height !== h) { fogLayer = document.createElement('canvas'); fogLayer.width = w; fogLayer.height = h; fogG = fogLayer.getContext('2d'); }
   const g = fogG;
@@ -4112,6 +4827,10 @@ function drawFog() {
   if (storm) {
     const k = Math.min(1, G.boss.storm, (7 - G.boss.storm) * 3);
     g.fillStyle = `rgba(22,14,50,${0.6 * k})`; g.fillRect(0, 0, W, H);
+  }
+  if (ecl) {                                              // 月蝕：整片黑下來（只留下路的一點點微光）
+    const k = Math.min(1, G.ecl.on * 2, (ECL_T - G.ecl.on) * 3);
+    g.fillStyle = `rgba(6,4,24,${0.72 * k})`; g.fillRect(0, HUD_H, W, BAR_Y - HUD_H);
   }
   FOG.forEach((f, fi) => {
     if (!f.puffs) f.puffs = fogPuffs(f, 8, fi * 31 + 7);
@@ -4204,18 +4923,21 @@ function drawTide(k) {
 function drawTower(t, info) {
   const building = t.build > 0, newBuild = building && !t.upgrading;
   const active = !building && t.jam <= 0;
-  const skin = t.skin || (LV && LV.skin), dream = skin === 'dream', night = skin === 'night', voidS = skin === 'void' || skin === 'star', starS = skin === 'star', baseA = newBuild ? 0.45 : 1;
+  const skin = t.skin || (LV && LV.skin), dream = skin === 'dream', night = skin === 'night', voidS = skin === 'void' || skin === 'star', starS = skin === 'star', iceS = skin === 'ice', moonS = skin === 'moon', baseA = newBuild ? 0.45 : 1;
   ctx.save(); ctx.translate(t.x, t.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (t.quakeT > 0) ctx.rotate(Math.sin(T * 26 + t.id) * 0.06);          // 大地震：搖搖晃晃
   if (newBuild) ctx.globalAlpha = 0.45;
-  rrect(-27, -18, 54, 18, 6); fillStroke(dream ? '#3f5f8a' : night ? '#4a2a64' : voidS ? '#22264e' : '#7a6aa8', 3.5);
-  ell(0, -18, 27, 9); fillStroke(dream ? '#6a90c0' : night ? '#8a4aa8' : voidS ? '#3a4280' : '#9a8ac8', 3.5);
+  rrect(-27, -18, 54, 18, 6); fillStroke(iceS ? '#5a86b8' : moonS ? '#2e2650' : dream ? '#3f5f8a' : night ? '#4a2a64' : voidS ? '#22264e' : '#7a6aa8', 3.5);
+  ell(0, -18, 27, 9); fillStroke(iceS ? '#cfeaff' : moonS ? '#4a3e7a' : dream ? '#6a90c0' : night ? '#8a4aa8' : voidS ? '#3a4280' : '#9a8ac8', 3.5);
+  if (iceS || moonS) { ctx.strokeStyle = iceS ? 'rgba(255,255,255,.85)' : 'rgba(255,228,140,.7)'; ctx.lineWidth = 2; ell(0, -18, 20, 6); ctx.stroke(); }
   if (night || voidS) { ctx.strokeStyle = starS ? 'rgba(255,216,120,.7)' : voidS ? 'rgba(122,240,255,.65)' : 'rgba(255,140,220,.6)'; ctx.lineWidth = 2; ell(0, -18, 20, 6); ctx.stroke(); }
   for (let i = 0; i < t.lv; i++) drawStar(-(t.lv - 1) * 7 + i * 14, -8, 5, '#ffe46b', OUT, 1.5);
   const spin = active ? t.spin : 0;
   if (COUNTER_T.includes(t.type)) drawCounterTower(t, active);
   else if (t.type === 'hole') drawHoleTower(t, active);
   else if (t.type === 'comet') drawCometTower(t, active);
+  else if (t.type === 'icicle') drawIcicleTower(t, active);
+  else if (t.type === 'yarn') drawYarnTower(t, active);
   else if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
   else if (t.type === 'net') {
     // 捕夢網：長柄上掛著一個大圓網，下面垂著羽毛
@@ -4415,6 +5137,34 @@ function drawCometTower(t, active) {
   ctx.restore();
   circ(0, -40, 7); fillStroke('#8a6a2a', 3);
 }
+// 冰柱塔：冰做的塔身，頂上一朵會轉的大雪花
+function drawIcicleTower(t, active) {
+  ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(-10, -60); ctx.lineTo(10, -60); ctx.lineTo(14, -18); ctx.closePath(); fillStroke('#bfe8ff', 3);
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-6, -56, 3, 34);
+  for (const x of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(x - 4, -60); ctx.lineTo(x, -48 + (x ? 0 : 4)); ctx.lineTo(x + 4, -60); ctx.closePath(); fillStroke('#e8faff', 2); }
+  const fire = t.fire > 0 ? t.fire / 0.5 : 0;
+  ctx.save(); ctx.translate(0, -78 - fire * 4); ctx.rotate(active ? T * 1.2 + t.id : 0);
+  if (active) drawGlow(0, 0, fire ? 40 : 24, '#9fe6ff', fire ? 0.9 : 0.4);
+  circ(0, 0, 14); fillStroke(active ? '#e8faff' : '#9ab0c8', 3); snowflake(0, 0, 11, active ? '#3d9fd0' : '#6a7a90');
+  ctx.restore();
+}
+// 毛線球塔：貓抓板上面一顆大毛線球，旁邊吊著逗貓棒
+function drawYarnTower(t, active) {
+  rrect(-15, -52, 30, 36, 6); fillStroke('#d8a878', 3);
+  ctx.strokeStyle = 'rgba(120,70,40,.5)'; ctx.lineWidth = 2; for (let y = -48; y < -18; y += 6) { ctx.beginPath(); ctx.moveTo(-13, y); ctx.lineTo(13, y); ctx.stroke(); }
+  const fire = t.fire > 0 ? t.fire / 0.5 : 0;
+  ctx.save(); ctx.translate(0, -68);
+  if (fire < 0.6) {
+    ctx.rotate(active ? Math.sin(T * 2 + t.id) * 0.2 : 0);
+    circ(0, 0, 16); fillStroke('#ff8fb8', 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.ellipse(0, 0, 13, 5, 0.6 + k * 0.35, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(14, -50); ctx.quadraticCurveTo(30, -70, 34, -50); ctx.stroke();
+  const sw = active ? Math.sin(T * 3 + t.id) * 6 : 0;
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(34, -50); ctx.lineTo(34 + sw, -30); ctx.stroke();
+  drawStar(34 + sw, -28, 5, '#ffe46b', OUT, 1.5);
+}
 function drawHoleTower(t, active) {
   const on = t.holeT > 0;
   ctx.beginPath(); ctx.moveTo(-12, -18); ctx.lineTo(-8, -48); ctx.lineTo(8, -48); ctx.lineTo(12, -18); ctx.closePath(); fillStroke('#2a2c58', 3);
@@ -4583,6 +5333,8 @@ function drawNewUnit(u, icon) {
   else if (u.type === 'knight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawKnight(u); }
   else if (u.type === 'mknight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawMirrorKnight(Object.assign(u, { mref: 1 })); }
   else if (u.type === 'moth') { ctx.scale(0.9 * f, 0.9 * f); drawMoth(u); }
+  else if (u.type === 'turtle') { ctx.scale(0.62 * f, 0.62 * f); drawTurtle(u); }
+  else if (u.type === 'shadow') drawShade(0, 6, icon ? 0.42 : 0.36, u.age || T);
 }
 function drawUnit(u) {
   const D = UNIT[u.type], fly = D.air ? FLY + Math.sin(u.age * 2 + u.id) * 4 : 0;
@@ -4600,6 +5352,7 @@ function drawUnit(u) {
     ctx.setLineDash([8, 8]); ctx.lineDashOffset = -T * 20; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(191,232,255,.55)'; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
   }
   if (u.dash > 0) drawGlow(0, -D.h * 0.5, D.h, '#ff9fd8', 0.6);
+  if (u.shade) { drawGlow(0, -D.h * 0.5, D.h * 0.9, '#6a4ad0', 0.65); ctx.globalAlpha = 0.72; }   // 影子：小影變的、影分身
   if (u.mistT > 0) { drawGlow(0, -D.h * 0.5, D.h, '#bfe8ff', 0.8); ctx.globalAlpha = 0.35; }
   else if (u.phased && UNIT[u.type].phase !== true) ctx.globalAlpha = 0.35;
   if (u.rew > 0) { ctx.save(); ctx.translate(0, -D.h - 8); ctx.rotate(T * 10); drawGear(0, 0, 9, 6, 0, '#ffd84d', 2); ctx.restore(); }
@@ -4635,7 +5388,12 @@ function drawUnit(u) {
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * (D.h * 0.45 + 4), Math.sin(a) * (D.h * 0.45 + 4)); ctx.stroke(); }
     ctx.restore();
   }
-  if (u.sleep > 0 && !(u.shadeT > 0)) {                 // 睡著了
+  if (u.iceT > 0) {                                     // 被冰柱凍住：包在冰塊裡
+    const iw = D.r * 1.6, ih = D.h + 10;
+    ctx.save(); ctx.globalAlpha = Math.min(1, u.iceT * 3) * 0.75; rrect(u.x - iw / 2, u.y - fly - ih, iw, ih + 4, 6); fillStroke('rgba(200,240,255,.55)', 2.5, '#e8faff');
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(u.x - iw / 2 + 5, u.y - fly - ih + 6, 4, ih * 0.5); ctx.restore();
+  }
+  if (u.sleep > 0 && !(u.shadeT > 0) && !(u.iceT > 0)) { // 睡著了
     for (let i = 0; i < 2; i++) { const z = (T * 0.9 + i * 0.5) % 1; ctx.globalAlpha = 1 - z; txt(i ? 'z' : 'Z', u.x + 10 + z * 12, cy - D.h * 0.5 - 6 - z * 22, 13 + i * -3, '#e0d0ff', 'center', 3); }
     ctx.globalAlpha = 1;
   }
@@ -4795,8 +5553,10 @@ function drawField() {
   list.push({ y: VIVI.y, f: drawCamp });
   list.push({ y: CORE.y, f: LV.boss === 'clock' ? drawBossCore : LV.boss === 'raven' ? drawRavenBoss : LV.boss === 'night' ? drawNightBoss : LV.boss === 'nox' ? drawNoxBoss
     : LV.boss === 'shade' || LV.ch === 13 ? drawThroneCore
+    : LV.ch === 14 ? drawIceCore : LV.ch === 15 ? drawMoonCore
     : LV.ch === 10 ? drawLanternCore : LV.ch === 11 ? drawCrystalCore : LV.ch === 12 ? drawVoidCore : drawCore });
   if (LV.sign) list.push({ y: LV.sign[1], f: drawSignpost });
+  if (G.walls) for (const w of G.walls.list) list.push({ y: w.y, f: () => drawSnowWall(w) });
   list.sort((a, b) => a.y - b.y);
   for (const o of list) o.f();
   for (const u of G.units) if (UNIT[u.type].air) drawUnit(u);
@@ -4804,6 +5564,7 @@ function drawField() {
   drawFx();
   drawVoidFx();
   drawStarFx();
+  drawWinterFx();
   drawFog();
   drawStorm();
   drawOwlFly();
@@ -4843,9 +5604,9 @@ let buttons = [];
 let state = 'title', story = null, demo = null;
 let hold = null, aim = null, info = null, showHelp = false, lastTouch = false;
 const pointer = { x: -999, y: -999, in: false, down: false };
-const NAMES = { owl: '咕咕', vivi: '維維', moen: '莫恩', clock: '鐘錶匠', raven: '渡鴉', master: '師父', night: '夢魘', nox: '諾克斯', shade: '小影' };
-const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2a8', raven: '#c4d4f0', master: '#ffe9b8', night: '#e6c8ff', nox: '#c8f4ff', shade: '#d4c8ff' };
-const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master', 'night', 'nox', 'shade'];
+const NAMES = { owl: '咕咕', vivi: '維維', moen: '莫恩', clock: '鐘錶匠', raven: '渡鴉', master: '師父', night: '夢魘', nox: '諾克斯', shade: '小影', yuki: '雪姬', cat: '月貓王' };
+const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2a8', raven: '#c4d4f0', master: '#ffe9b8', night: '#e6c8ff', nox: '#c8f4ff', shade: '#d4c8ff', yuki: '#d8f2ff', cat: '#e8d8ff' };
+const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master', 'night', 'nox', 'shade', 'yuki', 'cat'];
 const LOSE_TIPS = [
   '鉗子蟹不怕齒輪砲塔，可是很怕鬧鐘炸彈。先點塔看看它打得穿硬殼嗎？',
   '飛龍只有發條弩炮打得到，還會噴火讓塔停擺。弩炮少的時候，就是派飛龍的好時機！',
@@ -4980,7 +5741,31 @@ const WIN_LINES = {
   '13-2': ['vivi', '小影學什麼，我就換什麼！影子森林通過了！'],
   '13-3': ['moen', '彗星砲的紅圈圈，只要不擠在一起就不怕。山頂就在前面了。'],
   '13-4': ['shade', '……原來，站在光旁邊，影子也會變得亮亮的。'],
+  '14-1': ['owl', '巨人一拳就把雪牆敲碎了咕！雪松小徑通過！'],
+  '14-2': ['vivi', '風雪再大，加速術也頂得過去！冰湖過去了！'],
+  '14-3': ['moen', '讓血厚的走前面擋冰柱，後面的就安全了。'],
+  '14-4': ['yuki', '……好暖和。原來，融化不是消失呀。'],
+  '15-1': ['owl', '天再黑，我都照得亮咕！屋頂上的路走完了！'],
+  '15-2': ['vivi', '分兩條路走，毛線球就撞不到大家了！'],
+  '15-3': ['moen', '順著牛奶河流過去，月亮就在前面了。'],
+  '15-4': ['cat', '……喵。原來月亮不是拿來吃的，是拿來一起看的。'],
 };
+const LOSE_TIPS14 = [
+  '雪牆要敲破才過得去：薑餅巨人、攻城槌、星殼龜敲得最快；小隻的夥伴敲很慢。',
+  '落雷、大地震、流星雨魔法、炸彈哥布林爆炸，都能直接打壞雪牆！終極魔法會把雪牆通通震碎。',
+  '會飛的夥伴、變透明的糖晶幽靈，可以直接越過雪牆；星之門也能把夥伴傳到牆的另一邊！',
+  '暴風雪的時候夥伴走得很慢，飛的更慢。看到「暴風雪要來了」就準備加速術。',
+  '冰柱塔只凍跑最前面的地面夥伴。讓血厚的夥伴走最前面，後面的就不會被凍住。',
+  '雙路線的冰湖，雪牆和風雪擋在哪條路，就換另一條路走！',
+];
+const LOSE_TIPS15 = [
+  '月蝕的時候塔看不見，還會偷襲！按 G 讓咕咕飛過去照亮，照到的塔就不能偷襲。',
+  '月蝕前天空會出現倒數。趁月蝕前先派一大隊，月蝕時就讓咕咕照路。',
+  '毛線球塔會沿著路往回滾，把一整排地面夥伴撞回去。派會飛的夥伴，牠就沒辦法了！',
+  '牛奶河往前流的時候夥伴跑超快，倒流的時候就先別派，等它往前流再一起衝。',
+  '月貓王的貓掌會把粉紅掌印裡的夥伴撥回去；星霧隱身躲得過，鏡盾騎士也擋得住。',
+  '月貓王張開護盾的時候，小影和雪姬會來幫忙讓塔停擺——那就是衝鋒的好時機！',
+];
 const LOSE_TIPS13 = [
   '看到地上的紅圈圈，流星 2 秒多後就會砸下來。被砸到的塔會停擺 3.5 秒，趁那時候派大隊衝過去！',
   '小影只模仿你「最後一次」用的魔法。她喊「我學會了」的三秒內，改用冰霜新星，她就只能凍住幾隻夥伴。',
@@ -5131,6 +5916,101 @@ Object.assign(STORIES, {
     ['owl', '小影本人就是核心！她會一直放影子魔法、叫流星雨，血少時張開影子護盾咕！'],
   ],
 });
+// 第十四章開場
+const INTRO14 = [
+  ['owl', '咕嗚……好冷！才一個晚上，整個世界都結冰了咕！'],
+  ['master', '北邊的霜雪之國，有一位雪姬。她讓雪一直下，不肯讓春天來。'],
+  ['yuki', '不准過來！春天一來，我的雪人朋友們就會融化不見了！'],
+  ['shade', '維維，我也一起去！影子在雪地上，看得最清楚了。'],
+  ['vivi', '雪姬，我們不是來搶走冬天的！可是大家都快凍僵了！'],
+  ['owl', '雪姬會在路上蓋雪牆，還會吹暴風雪。大家多穿一點咕！'],
+];
+// 第十五章開場
+const INTRO15 = [
+  ['yuki', '維維！你看天上，月亮……一天比一天小了！'],
+  ['owl', '咕！有一隻好大好大的黑貓，正在舔月亮！'],
+  ['cat', '喵～這塊牛奶餅乾好香喔。吃完了，就再也不用一個人看月亮了。'],
+  ['master', '月亮不見了，大家晚上就再也做不了好夢……這是最後的戰鬥了。'],
+  ['vivi', '大家，一起出發吧！把月亮還給天空！'],
+  ['owl', '月蝕的時候天會黑掉，塔會偷襲！按 G 叫我飛過去照亮咕！'],
+];
+Object.assign(STORIES, {
+  '14-1': [
+    ['owl', '雪松上都是雪……路上怎麼有一道冰牆咕？'],
+    ['yuki', '雪牆，長出來！不准你們再往前走了！'],
+    ['moen', '地上的夥伴要把雪牆敲破才過得去。巨人和攻城槌敲得最快。'],
+    ['vivi', '會飛的夥伴可以直接飛過去！落雷也能把牆劈碎！'],
+  ],
+  '14-2': [
+    ['vivi', '好大的冰湖……路分成兩條了。'],
+    ['yuki', '呼——暴風雪，吹起來吧！'],
+    ['moen', '暴風雪的時候，夥伴會走得很慢，天上飛的更慢。'],
+    ['owl', '看到雪花警告就用加速術，加速的夥伴不怕風雪咕！'],
+  ],
+  '14-3': [
+    ['owl', '洞頂上掛滿了冰柱……好像隨時會掉下來咕。'],
+    ['yuki', '冰柱塔！跑最前面的，先凍起來！'],
+    ['moen', '冰柱塔會凍住跑最前面的地面夥伴，巨大的夥伴只會凍一下下。'],
+    ['vivi', '那就讓星殼龜、魔像走前面，幫大家擋冰柱！'],
+  ],
+  '14-4': [
+    ['vivi', '雪姬！雪人朋友們融化以後，明年冬天還會再回來的！'],
+    ['yuki', '騙人！它們每一次都不見了，只剩下我一個！'],
+    ['shade', '我以前也以為，只有我一個人。可是維維一直都在。'],
+    ['yuki', '……我不要聽！全部、全部凍起來！'],
+    ['owl', '雪姬本人就是核心！雪牆、暴風雪一起來，血少時張開冰晶護盾咕！'],
+  ],
+  '15-1': [
+    ['owl', '月光下的屋頂……咦，月亮怎麼一下子不見了咕？'],
+    ['cat', '喵～月亮先躲起來一下。黑黑的，貓咪最喜歡了。'],
+    ['moen', '月蝕的時候，塔都藏進黑暗裡，還會偷襲。'],
+    ['vivi', '咕咕，看你的了！把塔照出來！'],
+  ],
+  '15-2': [
+    ['vivi', '到處都是毛線……這裡是月貓王的遊樂場！'],
+    ['cat', '毛線球滾過去喵！一整排撞回去！'],
+    ['moen', '毛線球塔會沿著路往回滾，把一整排地面夥伴撞回去。'],
+    ['owl', '夥伴不要排成一長條！派會飛的、或分兩條路走咕！'],
+  ],
+  '15-3': [
+    ['owl', '天上的銀河……流出來變成牛奶河了咕！'],
+    ['cat', '喵——牛奶河，倒著流！'],
+    ['moen', '河水一下往前流、一下倒流，還會有月蝕。'],
+    ['vivi', '順流的時候，大家一口氣衝過去！'],
+  ],
+  '15-4': [
+    ['vivi', '月貓王！月亮不是餅乾，是大家晚上一起看的燈！'],
+    ['cat', '……每天晚上，我都一個人坐在屋頂上看月亮。'],
+    ['cat', '把它吃掉的話，月亮就永遠是我的，我就不會一個人了。'],
+    ['nox', '我也想過把星星都拉進自己的地方。可是那樣，只會更孤單。'],
+    ['owl', '月貓王本人就是核心！貓掌會把一群夥伴撥回去，最後一戰了咕！'],
+  ],
+});
+const ENDING14 = [
+  ['yuki', '……我的雪牆，全部化掉了。'],
+  ['vivi', '雪姬，你看——（維維把自己的紅圍巾，圍在雪姬的脖子上）'],
+  ['yuki', '好暖和……可是，我是雪做的，會融化的。'],
+  ['master', '雪融化成水，水變成雲，雲到了冬天，又會變成雪。它們從來沒有離開過喔。'],
+  ['shade', '就像影子一樣。天黑的時候看不見，可是一直都在。'],
+  ['yuki', '……那，明年冬天，我可以再堆一次雪人嗎？大家一起？'],
+  ['vivi', '當然！我們每年都來陪你堆！'],
+  ['owl', '第十四章　完。春天的風吹來了……咦？天上的月亮，怎麼缺了一大塊咕？'],
+];
+const ENDING15 = [
+  ['cat', '……喵。月亮，好亮。'],
+  ['vivi', '月貓王，你為什麼想把月亮吃掉？'],
+  ['cat', '因為每天晚上，只有月亮陪我。我怕哪天它也不見了。'],
+  ['yuki', '我以前也是這樣，怕雪人朋友們不見。'],
+  ['shade', '我也是，怕永遠只能跟在後面。'],
+  ['nox', '我也是，在虛空裡一個人待了好久。'],
+  ['master', '所以呀，與其把月亮吃掉，不如邀大家一起來看月亮。'],
+  ['vivi', '月貓王，今天晚上，我們在屋頂上開茶會吧！月亮餅乾，大家一起吃！'],
+  ['cat', '喵！……一起？真的可以嗎？'],
+  ['moen', '當然。這裡的每一個人，都曾經是一個人。現在，我們是一起的。'],
+  ['owl', '月亮回到天上，又圓又亮。鐘錶匠、渡鴉、夢魘、諾克斯、小影、雪姬、月貓王……大家都來了咕！'],
+  ['vivi', '星帽小法師的冒險，到這裡就結束了。謝謝你，一路陪我走到這裡！'],
+  ['owl', '第十五章　完。全部的關卡都打完了！你就是真正的星帽小法師咕！'],
+];
 const ENDING13 = [
   ['shade', '……我輸了。流星，停下來了。'],
   ['vivi', '小影，你為什麼要把流星拉下來？'],
@@ -5140,7 +6020,7 @@ const ENDING13 = [
   ['master', '光和影子，本來就是一起的。'],
   ['vivi', '小影，回來吧！以後我們一起冒險！'],
   ['shade', '……嗯。這次，我要站在你旁邊，不是後面。'],
-  ['owl', '第十三章　完。流星雨變成了好漂亮的流星，大家一起許願咕！全部的關卡都打完了！'],
+  ['owl', '第十三章　完。流星雨變成了好漂亮的流星，大家一起許願咕！……咦，怎麼越來越冷了？'],
 ];
 const ENDING12 = [
   ['nox', '……我的門，關起來了。'],
@@ -5186,6 +6066,8 @@ function drawPortrait(who, x, y, r) {
   else if (who === 'master') { const s = r / 24; drawMaster(x, y + 88 * s + r * 0.3, s, T); }
   else if (who === 'night') { const s = r / 56; drawNightmare(x, y + 176 * s + r * 0.12, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'night' || state === 'story' && story && story.lines === ENDING11 }); }
   else if (who === 'nox') { const s = r / 40; drawNox(x, y + 158 * s, s, T, { sad: G && G.over === 'win' && LV.boss === 'nox' || state === 'story' && story && story.lines === ENDING12 }); }
+  else if (who === 'yuki') { const s = r / 30; drawYuki(x, y + 86 * s + r * 0.12, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'yuki' || state === 'story' && story && (story.lines === ENDING14 || story.lines === INTRO15 || story.lines === ENDING15) }); }
+  else if (who === 'cat') { const s = r / 50; drawMoonCat(x, y + 132 * s + r * 0.05, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'cat' || state === 'story' && story && story.lines === ENDING15 }); }
   else if (who === 'shade') { const s = r / 34; drawShade(x + 3 * s, y + 76 * s + r * 0.28, s, T, { sad: G && G.over === 'win' && LV.boss === 'shade' || state === 'story' && story && story.lines === ENDING13 }); }
   ctx.restore();
 }
@@ -5293,11 +6175,13 @@ function drawHUD() {
   for (const s of LOADOUT().map(id => SPELL[id])) { const x = 348 + 146 * s.cost / g.mpMax; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x - 1, 36, 2, 12); }
   panel(770, 8, 500, 56);
   drawPortrait(CH.foe, 804, 36, 21);
-  const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0 || (B.kind === 'night' && g.seal > 0) || !!B.hand || (B.kind === 'shade' && g.mimic && !!g.mimic.cast));
+  const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0 || (B.kind === 'night' && g.seal > 0) || !!B.hand || (B.kind === 'shade' && g.mimic && !!g.mimic.cast) || (B.kind === 'cat' && !!B.paw) || (B.kind === 'yuki' && g.bliz && g.bliz.on > 0));
   let label = CH.core;
   if (B && B.kind === 'clock') label = B.shield > 0 ? '鐘錶匠・齒輪護盾中！' : B.wind > 0 ? '鐘錶匠・上緊發條中！' : '鐘錶匠';
   else if (B && B.kind === 'raven') label = B.shield > 0 ? '渡鴉・夜帆護盾中！' : B.storm > 0 ? '渡鴉・黑羽風暴中！' : '渡鴉';
   else if (B && B.kind === 'nox') label = B.shield > 0 ? '諾克斯・虛空護盾中！' : B.hand ? '諾克斯・虛空之手！' : '諾克斯';
+  else if (B && B.kind === 'yuki') label = B.shield > 0 ? '雪姬・冰晶護盾中！' : g.bliz && g.bliz.on > 0 ? '雪姬・暴風雪！' : '雪姬';
+  else if (B && B.kind === 'cat') label = B.shield > 0 ? '月貓王・月光護盾中！' : B.paw ? '月貓王・貓貓拳！' : '月貓王';
   else if (B && B.kind === 'shade') label = B.shield > 0 ? '小影・影子護盾中！' : g.mimic && g.mimic.cast ? '小影・影子魔法！' : '小影';
   else if (B) label = B.shield > 0 ? '夢魘・荊棘護盾中！' : g.seal > 0 ? '夢魘・封印魔法中！' : '夢魘';
   txt(label, 836, 23, 13, busy ? '#ffd88a' : '#ffffff', 'left');
@@ -5347,6 +6231,11 @@ function drawCard(type, i) {
   txt(String(i + 1), x + 16, y + 17.5, 12, '#ffffff');
   const lv = ulv(type);
   if (lv > 1) for (let k = 0; k < lv; k++) drawStar(x + 14 + k * 15, y + 56, 6.5, lv >= 3 ? '#ffe46b' : '#fff6c0', OUT, 1.5);
+  if (D.copy && !locked) {                              // 小影：右下角顯示會變成誰
+    const to = G.lastSent || 'bandit';
+    circ(x + w - 20, y + 48, 15); fillStroke('#efe6ff', 2);
+    ctx.save(); circ(x + w - 20, y + 48, 13); ctx.clip(); ctx.globalAlpha = 0.85; drawUnitIcon(to, x + w - 20, y + 60, 0.42); ctx.restore();
+  }
   if (!locked && !afford) { rrect(x, y, w, h, 14); ctx.fillStyle = 'rgba(40,28,70,.28)'; ctx.fill(); }
   if (locked) {
     rrect(x, y, w, h, 14); ctx.fillStyle = 'rgba(30,22,58,.7)'; ctx.fill();
@@ -5643,6 +6532,8 @@ function enterLevel(i) {
   else if (LEVELS[i].ch === 11 && !save.seenIntro11) playStory(INTRO11, () => { save.seenIntro11 = true; writeSave(); go(); });
   else if (LEVELS[i].ch === 12 && !save.seenIntro12) playStory(INTRO12, () => { save.seenIntro12 = true; writeSave(); go(); });
   else if (LEVELS[i].ch === 13 && !save.seenIntro13) playStory(INTRO13, () => { save.seenIntro13 = true; writeSave(); go(); });
+  else if (LEVELS[i].ch === 14 && !save.seenIntro14) playStory(INTRO14, () => { save.seenIntro14 = true; writeSave(); go(); });
+  else if (LEVELS[i].ch === 15 && !save.seenIntro15) playStory(INTRO15, () => { save.seenIntro15 = true; writeSave(); go(); });
   else go();
 }
 function goTitle() {
@@ -5676,7 +6567,7 @@ function drawResult() {
   ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
   const x = 320, y = 96, w = 640, h = 520;
   rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
-  const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : CH.n === 11 ? '永夜降臨了……' : CH.n === 12 ? '星光熄滅了……' : CH.n === 13 ? '流星雨落完了……' : '午夜鐘響了……';
+  const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : CH.n === 11 ? '永夜降臨了……' : CH.n === 12 ? '星光熄滅了……' : CH.n === 13 ? '流星雨落完了……' : CH.n === 14 ? '大雪封山了……' : CH.n === 15 ? '月亮被吃掉了……' : '午夜鐘響了……';
   txt(title, W / 2, y + 56, 44, win ? '#ff8fb8' : '#a89ad8', 'center', 9);
   for (let i = 0; i < 3; i++) {
     const got = i < G.stars, pop = got ? Math.min(1, Math.max(0, (G.endT - 1.6 - i * 0.25) * 4)) : 1;
@@ -5724,9 +6615,9 @@ function drawResult() {
     drawPortrait(who, x + 84, y + 364, 30);
     wrapText('「' + line + '」', x + 128, y + 350, w - 190, 22, 17, OUT);
     const next = LEVELS[G.level + 1];
-    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : CH.n === 10 ? '十' : CH.n === 11 ? '十一' : CH.n === 12 ? '十二' : '十三') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
+    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : CH.n === 10 ? '十' : CH.n === 11 ? '十一' : CH.n === 12 ? '十二' : CH.n === 13 ? '十三' : CH.n === 14 ? '十四' : '十五') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
   } else {
-    const tips = CH.n === 10 ? LOSE_TIPS10 : CH.n === 11 ? LOSE_TIPS11 : CH.n === 12 ? LOSE_TIPS12 : CH.n === 13 ? LOSE_TIPS13 : LOSE_TIPS;
+    const tips = CH.n === 10 ? LOSE_TIPS10 : CH.n === 11 ? LOSE_TIPS11 : CH.n === 12 ? LOSE_TIPS12 : CH.n === 13 ? LOSE_TIPS13 : CH.n === 14 ? LOSE_TIPS14 : CH.n === 15 ? LOSE_TIPS15 : LOSE_TIPS;
     drawPortrait('moen', x + 84, y + 364, 30);
     wrapText('小提示：' + tips[(G.tipIdx || 0) % tips.length], x + 128, y + 350, w - 190, 22, 16, OUT);
   }
@@ -5738,7 +6629,9 @@ function drawResult() {
       else if (CH.n === 10) playStory(ENDING10, () => { save.seenEnd10 = true; save.sel = chFirst(11); writeSave(); goLevels(); });
       else if (CH.n === 11) playStory(ENDING11, () => { save.seenEnd11 = true; save.sel = chFirst(12); writeSave(); goLevels(); });
       else if (CH.n === 12) playStory(ENDING12, () => { save.seenEnd12 = true; save.sel = chFirst(13); writeSave(); goLevels(); });
-      else playStory(ENDING13, () => { save.seenEnd13 = true; writeSave(); goLevels(); });
+      else if (CH.n === 13) playStory(ENDING13, () => { save.seenEnd13 = true; save.sel = chFirst(14); writeSave(); goLevels(); });
+      else if (CH.n === 14) playStory(ENDING14, () => { save.seenEnd14 = true; save.sel = chFirst(15); writeSave(); goLevels(); });
+      else playStory(ENDING15, () => { save.seenEnd15 = true; writeSave(); goLevels(); });
     }, '#ffe46b');
     bigButton(x + w - 310, by, 270, 62, '再玩一次', () => { SFX.click(); startGame(); });
   } else if (win) {
@@ -5838,7 +6731,7 @@ function drawTitle() {
   txt('星帽小法師', W / 2, 118, 34, '#ffc2e8', 'center', 9);
   txt('午夜前的反攻', W / 2, 192, 76, '#ffe46b', 'center', 13);
   drawStar(W / 2 - 262, 168, 16, '#fff6c0', OUT, 3); drawStar(W / 2 + 268, 214, 12, '#fff6c0', OUT, 3);
-  txt(save.unlocked > chFirst(13) ? '第九章～第十三章・從發條鐘塔一路打到流星之巔' : save.unlocked > chFirst(12) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心・第十二章　虛空裂縫' : save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
+  txt(save.unlocked > chFirst(15) ? '第九章～第十五章・從發條鐘塔一路打到月亮奶盤' : save.unlocked > chFirst(14) ? '第九章～第十四章・從發條鐘塔一路打到霜雪之國' : save.unlocked > chFirst(13) ? '第九章～第十三章・從發條鐘塔一路打到流星之巔' : save.unlocked > chFirst(12) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心・第十二章　虛空裂縫' : save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
   bigButton(W / 2 - 170, 318, 340, 84, '開始進攻！', () => {
     SFX.click();
     if (!save.seenIntro) playStory(INTRO, () => { save.seenIntro = true; writeSave(); goLevels(); });
@@ -5930,6 +6823,26 @@ function drawPeakMap() {
   }
   ctx.globalAlpha = 1;
 }
+// 第十四章的選關背景：雪山上的冰晶宮，一直在下雪
+function drawSnowMap() {
+  ctx.beginPath(); ctx.moveTo(260, 660); ctx.lineTo(520, 220); ctx.lineTo(640, 120); ctx.lineTo(760, 220); ctx.lineTo(1020, 660); ctx.closePath(); fillStroke('#c8dcf2', 5);
+  ctx.beginPath(); ctx.moveTo(520, 220); ctx.lineTo(640, 120); ctx.lineTo(760, 220); ctx.lineTo(700, 240); ctx.lineTo(640, 210); ctx.lineTo(580, 245); ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill();
+  drawGlow(640, 92, 120, '#9fe6ff', 0.3 + Math.sin(T * 2) * 0.05);
+  for (const [x, h, w] of [[-30, 60, 10], [30, 60, 10], [0, 90, 13]]) { ctx.beginPath(); ctx.moveTo(640 + x - w, 128); ctx.lineTo(640 + x - w, 128 - h + w); ctx.lineTo(640 + x, 128 - h); ctx.lineTo(640 + x + w, 128 - h + w); ctx.lineTo(640 + x + w, 128); ctx.closePath(); fillStroke(save.seenEnd14 ? '#fff6d8' : '#e8f8ff', 3); }
+  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  for (let i = 0; i < 50; i++) { const k = (T * (0.05 + rnd(i + 3201) * 0.05) + rnd(i + 3211)) % 1; circ((rnd(i + 3221) * W + k * 80) % W, k * H, 1.4 + rnd(i) * 1.6); ctx.fill(); }
+}
+// 第十五章的選關背景：屋頂上的大月亮，月貓王的影子坐在月亮前面
+function drawMoonMap() {
+  const full = !!save.seenEnd15;
+  drawGlow(640, 150, 220, '#fff0b8', 0.35);
+  circ(640, 150, 90); fillStroke('#fff0b8', 5);
+  if (!full) { circ(700, 120, 70); ctx.fillStyle = '#100a2a'; ctx.fill(); }
+  ctx.save(); ctx.globalAlpha = 0.9; drawMoonCat(600, 240, 0.55, T, { noGlow: true, sad: full }); ctx.restore();
+  ctx.fillStyle = '#1a1438'; ctx.beginPath(); ctx.moveTo(300, 260); ctx.lineTo(980, 260); ctx.lineTo(1040, 660); ctx.lineTo(240, 660); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,240,.08)'; ctx.lineWidth = 3;
+  for (let y = 280; y < 660; y += 34) { ctx.beginPath(); ctx.moveTo(300 - (y - 260) * 0.15, y); ctx.lineTo(980 + (y - 260) * 0.15, y); ctx.stroke(); }
+}
 function drawHeartMap() {
   const beat = 1 + Math.max(0, Math.sin(T * 3)) * 0.04;
   drawGlow(640, 110, 230, '#ff4aa8', 0.22 + Math.sin(T * 3) * 0.05);
@@ -5952,13 +6865,15 @@ function drawHeartMap() {
 }
 function chLevels(ch) { return LEVELS.map((L, i) => i).filter(i => LEVELS[i].ch === ch); }
 function drawLevels() {
-  const L = LEVELS[save.sel], chN = L.ch, C = CHAPTERS[chN], list = chLevels(chN), ten = chN === 10, ele = chN === 11, vd = chN === 12, pk = chN === 13;
+  const L = LEVELS[save.sel], chN = L.ch, C = CHAPTERS[chN], list = chLevels(chN), ten = chN === 10, ele = chN === 11, vd = chN === 12, pk = chN === 13, sn = chN === 14, mn = chN === 15;
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, ten ? '#0d1a3a' : ele ? '#1a0a2a' : vd ? '#04041a' : pk ? '#0e0a24' : '#120d30'); sky.addColorStop(1, ten ? '#1f3a5c' : ele ? '#3a1848' : vd ? '#1a1a4a' : pk ? '#3a2a5a' : '#2b2150');
+  sky.addColorStop(0, sn ? '#1a2a50' : mn ? '#08061e' : ten ? '#0d1a3a' : ele ? '#1a0a2a' : vd ? '#04041a' : pk ? '#0e0a24' : '#120d30'); sky.addColorStop(1, sn ? '#5a7aa8' : mn ? '#2a1e4a' : ten ? '#1f3a5c' : ele ? '#3a1848' : vd ? '#1a1a4a' : pk ? '#3a2a5a' : '#2b2150');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 70; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.6})`; circ(rnd(i + 40) * W, rnd(i + 90) * H * (ten ? 0.45 : 0.8), 1 + rnd(i) * 1.2); ctx.fill(); }
   ctx.beginPath(); ctx.arc(1150, 110, 40, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(1164, 110, 34, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); ctx.fillStyle = '#fff0b8'; ctx.fill();
-  if (pk) drawPeakMap();
+  if (sn) drawSnowMap();
+  else if (mn) drawMoonMap();
+  else if (pk) drawPeakMap();
   else if (vd) drawVoidMap();
   else if (ele) drawHeartMap();
   else if (!ten) {
@@ -5969,11 +6884,12 @@ function drawLevels() {
     ell(640, 624, 300, 26); ctx.fillStyle = 'rgba(10,4,30,.5)'; ctx.fill();
   } else drawLighthouseMap();
   // 章節分頁
-  [9, 10, 11, 12, 13].forEach((n, k) => {
-    const x = 60 + k * 92, y = 26, w = 86, h = 44, on = n === chN, locked = save.unlocked <= chFirst(n), hv = !locked && hovered(x, y, w, h);
+  [9, 10, 11, 12, 13, 14, 15].forEach((n, k) => {
+    const x = 60 + k * 68, y = 26, w = 63, h = 44, on = n === chN, locked = save.unlocked <= chFirst(n), hv = !locked && hovered(x, y, w, h);
     rrect(x, y, w, h, 16); fillStroke(on ? '#ffe46b' : locked ? '#5a5078' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
-    txt(n === 9 ? '第九章' : n === 10 ? '第十章' : n === 11 ? '第十一章' : n === 12 ? '第十二章' : '第十三章', x + (locked ? 34 : w / 2), y + h / 2 + 1, n >= 11 ? (locked ? 12 : 15) : locked ? 15 : 17, locked ? '#d0c8e0' : OUT);
-    if (locked) drawLock(x + w - 16, y + h / 2, 0.65);
+    const CN = ['九', '十', '十一', '十二', '十三', '十四', '十五'][k];
+    if (locked) { drawLock(x + w / 2, y + h / 2 - 4, 0.6); txt(CN, x + w / 2, y + h - 8, 11, '#d0c8e0'); }
+    else { txt('第' + CN + '章', x + w / 2, y + h / 2 + 1, CN.length > 1 ? 13 : 15, OUT); }
     hit(x, y, w, h, () => {
       if (locked) { SFX.fizzle(); return; }
       if (n === chN) return;
@@ -5989,7 +6905,7 @@ function drawLevels() {
     const x = 60, y = 216 + i * 66, w = 300, h = 54, on = save.diff === k, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', 4);
     txt(DIFF[k].name, x + 70, y + h / 2 + 1, 22, OUT);
-    txt(k === 'easy' ? '慢慢學' : k === 'normal' ? '剛剛好' : ten ? '渡鴉全力' : ele ? '永夜模式' : vd ? '虛空全力' : pk ? '影子全力' : '夢魘全力', x + 210, y + h / 2 + 1, 14, '#6a5a7a');
+    txt(k === 'easy' ? '慢慢學' : k === 'normal' ? '剛剛好' : sn ? '雪姬全力' : mn ? '月貓全力' : ten ? '渡鴉全力' : ele ? '永夜模式' : vd ? '虛空全力' : pk ? '影子全力' : '夢魘全力', x + 210, y + h / 2 + 1, 14, '#6a5a7a');
     hit(x, y, w, h, () => { save.diff = k; writeSave(); SFX.click(); });
   });
   drawOwl(110, 600, T, 0, 1.2);
@@ -5997,11 +6913,11 @@ function drawLevels() {
   // 樓層／站
   const selK = list.indexOf(save.sel);
   { const r = floorRect(selK); drawGlow(r.x + r.w / 2, r.y + r.h / 2, 230, '#ffe46b', 0.35 + Math.sin(T * 3) * 0.08); }
-  const names = ten ? ['海岸', '棧橋', '森林'] : ele ? ['夢境第一重', '夢境第二重', '夢境第三重'] : vd ? ['第一道裂縫', '第二道裂縫', '第三道裂縫'] : pk ? ['山腳', '半山腰', '快到山頂'] : ['前庭', '一樓', '二樓', '三樓'];
+  const names = sn ? ['雪松林', '湖邊', '洞窟深處'] : mn ? ['屋頂', '迷宮', '銀河'] : ten ? ['海岸', '棧橋', '森林'] : ele ? ['夢境第一重', '夢境第二重', '夢境第三重'] : vd ? ['第一道裂縫', '第二道裂縫', '第三道裂縫'] : pk ? ['山腳', '半山腰', '快到山頂'] : ['前庭', '一樓', '二樓', '三樓'];
   list.forEach((i, k) => {
     const Li = LEVELS[i], r = floorRect(k), locked = i >= save.unlocked, sel = save.sel === i, hv = !locked && hovered(r.x, r.y, r.w, r.h);
     rrect(r.x, r.y, r.w, r.h, 16); fillStroke(locked ? '#5a5078' : sel ? '#fff2b0' : hv ? '#ffffff' : '#fff6e8', sel ? 5 : 3.5);
-    circ(r.x + 40, r.y + r.h / 2, 26); fillStroke(locked ? '#7a7090' : Li.boss ? '#ff8fb8' : ten ? '#9fd8ff' : ele ? '#e0a8ff' : vd ? '#7af0ff' : pk ? '#ffd08a' : '#c9a8ff', 3);
+    circ(r.x + 40, r.y + r.h / 2, 26); fillStroke(locked ? '#7a7090' : Li.boss ? '#ff8fb8' : sn ? '#bfe8ff' : mn ? '#fff0b8' : ten ? '#9fd8ff' : ele ? '#e0a8ff' : vd ? '#7af0ff' : pk ? '#ffd08a' : '#c9a8ff', 3);
     txt(String(k + 1), r.x + 40, r.y + r.h / 2 + 1, 24, locked ? '#d0c8e0' : OUT);
     if (locked) {
       drawLock(r.x + r.w - 50, r.y + r.h / 2, 1);
@@ -6025,7 +6941,7 @@ function drawLevels() {
   txt('第 ' + lvNum(save.sel) + ' ' + lvWord(save.sel), px + 24, py + 32, 16, '#c9b8e8', 'left');
   txt(L.name, px + 24, py + 68, 32, '#ffe46b', 'left', 6);
   wrapText(L.special, px + 24, py + 108, pw - 48, 22, 16, '#ffffff');
-  txt(ten ? '渡鴉的塔' : vd ? '諾克斯的塔' : pk ? '小影的塔' : '夢魘的塔', px + 24, py + 168, 14, '#c9b8e8', 'left');
+  txt(ten ? '渡鴉的塔' : vd ? '諾克斯的塔' : pk ? '小影的塔' : sn ? '雪姬的塔' : mn ? '月貓王的塔' : '夢魘的塔', px + 24, py + 168, 14, '#c9b8e8', 'left');
   const tstep = Math.min(46, (pw - 70) / Math.max(1, L.towers.length - 1)), tsc = tstep < 46 ? 0.42 : 0.48;
   L.towers.forEach((type, i) => {
     ctx.save(); ctx.translate(px + 40 + i * tstep, py + 230); ctx.scale(tsc, tsc);
@@ -6044,9 +6960,9 @@ function drawLevels() {
   bigButton(40, 34 + 600, 150, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
-  coinPill(530, 26);
+  coinPill(560, 26);
   drawTeamStrip(470, 636);
-  const msg = pk ? (save.seenEnd13 ? '全部完成！你就是真正的星帽小法師！' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
+  const msg = mn ? (save.seenEnd15 ? '全部完成！你就是真正的星帽小法師！' : '') : sn ? (save.seenEnd14 ? '第十四章完成！上面的「第十五章」可以前往月蝕之夜' : '') : pk ? (save.seenEnd13 ? '第十三章完成！上面的「第十四章」可以前往霜雪之國' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
   secret('moon', 1100, 64, 96, 96, () => {
@@ -6190,11 +7106,12 @@ function shopFooter() {
 }
 // 夥伴分頁：買新夥伴、決定出戰隊伍
 function drawShopUnits(list) {
-  if (list === REWARD_UNITS) drawRoadmap(60, 366);
-  const cmp = list === REWARD_UNITS && list.length > 6;      // 冒險夥伴超過 6 位：一排 8 張小卡
+  const cmp = list === REWARD_UNITS && list.length > 6;      // 冒險夥伴超過 6 位：一排小卡
+  const tiny = cmp && list.length > 8, step = tiny ? Math.floor(1160 / list.length) : 145;
+  if (list === REWARD_UNITS) drawRoadmap(60, tiny ? 384 : 366);
   list.forEach((type, i) => {
     const D = UNIT[type], col = cmp ? i : i % 6, row = cmp ? 0 : Math.floor(i / 6);
-    const x = 60 + col * (cmp ? 145 : 196) + (row ? 98 : 0), y = 136 + row * 228, w = cmp ? 138 : 184, h = 216;
+    const x = 60 + col * (cmp ? step : 196) + (row ? 98 : 0), y = 136 + row * 228, w = cmp ? step - 7 : 184, h = tiny ? 236 : 216;
     const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type), rw = rewardOf('unit', type);
     const fl = shopFlash[type] > 0, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(fl ? '#fffbe0' : inTeam ? '#fff2b0' : owned ? '#fff6e8' : '#e4dcef', inTeam ? 4.5 : 3);
@@ -6206,9 +7123,10 @@ function drawShopUnits(list) {
     ctx.restore();
     if (inTeam) { circ(x + 22, y + 22, 13); fillStroke(OUT, 0); txt(String(slot + 1), x + 22, y + 22.5, 15, '#ffe46b'); }
     if (owned) { const lv = Math.max(1, save.ulv[type] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
-    txt(D.name, x + w / 2, y + 96, cmp ? 17 : 18, OUT);
-    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, cmp ? 11 : 12, '#3f9a45');
-    if (cmp) wrapText(udesc(type), x + 8, y + 134, w - 16, 13, 11, '#5a4a6a');
+    txt(D.name, x + w / 2, y + 96, tiny ? 16 : cmp ? 17 : 18, OUT);
+    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, tiny ? 10 : cmp ? 11 : 12, '#3f9a45');
+    if (tiny) wrapText(udesc(type), x + 6, y + 132, w - 12, 12.5, 10.5, '#5a4a6a');
+    else if (cmp) wrapText(udesc(type), x + 8, y + 134, w - 16, 13, 11, '#5a4a6a');
     else wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
     // 底部按鈕
     const bx = x + (cmp ? 8 : 12), by = y + h - 2, bw = w - (cmp ? 16 : 24);
@@ -6220,12 +7138,12 @@ function drawShopUnits(list) {
       act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
     } else if (inTeam) { label = '上場中'; color = '#7be38a'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
     else { label = '休息中'; color = '#fff6e8'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
-    const tw = owned ? (cmp ? 62 : 78) : bw;                            // 有了以後：左邊上場／休息，右邊升級
+    const tw = owned ? (tiny ? 52 : cmp ? 62 : 78) : bw;                            // 有了以後：左邊上場／休息，右邊升級
     rrect(bx, by - 30 + 4, tw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
     rrect(bx, by - 30, tw, 34, 14); fillStroke(color, 3);
-    if (!owned && rw) txt(label, bx + tw / 2, by - 12, cmp ? 12 : 14, '#6a5a80');
+    if (!owned && rw) txt(label, bx + tw / 2, by - 12, tiny ? 11 : cmp ? 12 : 14, '#6a5a80');
     else if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
-    else txt(label, bx + tw / 2, by - 12, cmp ? 13 : 15, OUT);
+    else txt(label, bx + tw / 2, by - 12, tiny ? 12 : cmp ? 13 : 15, OUT);
     if (!owned && rw) { drawLock(x + w - 26, y + 26, 0.8); }
     hit(x, y, w, h + 6, act);
     buttons[buttons.length - 1].label = (owned ? '隊伍' : rw ? '鎖' : '買') + D.name;
@@ -6233,7 +7151,7 @@ function drawShopUnits(list) {
       const ux = bx + tw + 8, uw = bw - tw - 8, lv = Math.max(1, save.ulv[type] | 0), full = lv >= 3, uh = hovered(ux, by - 30, uw, 34);
       rrect(ux, by - 30 + 4, uw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
       rrect(ux, by - 30 - (uh ? 2 : 0), uw, 34, 14); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 3);
-      txt(full ? (cmp ? '滿級' : '★ 滿級') : '升級', ux + uw / 2, by - 12 - (uh ? 2 : 0), cmp ? 13 : 15, OUT);
+      txt(full ? (tiny ? '★' : cmp ? '滿級' : '★ 滿級') : (tiny ? '升' : '升級'), ux + uw / 2, by - 12 - (uh ? 2 : 0), cmp ? 13 : 15, OUT);
       hit(ux, by - 30, uw, 34, () => { upPanel = type; SFX.click(); });
       buttons[buttons.length - 1].label = '升級' + D.name;
     }
@@ -6276,8 +7194,9 @@ function drawRoadmap(x, y) {
     else drawSpellIcon(SPELL[r.spell].icon, cx, cy, 1.15 * k);
     ctx.restore();
     if (!got) drawLock(cx + cr * 0.65, cy - cr * 0.65, 0.5);
-    txt(r.at, cx, cy + cr + 16, 14, got ? '#ffe46b' : '#a89ab8');
-    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + cr + 36, step < 80 ? 11 : 12, got ? '#ffffff' : '#a89ab8');
+    const lo = step < 70 && i % 2 ? 30 : 0;                       // 太擠的時候，名字上下錯開
+    txt(r.at, cx, cy + cr + 16 + lo, step < 70 ? 12 : 14, got ? '#ffe46b' : '#a89ab8');
+    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + cr + 32 + lo, step < 80 ? 11 : 12, got ? '#ffffff' : '#a89ab8');
     txt(r.unit ? '夥伴' : '魔法', cx, cy - cr - 12, 11, r.unit ? '#ffb0d0' : '#9fe6ff');
   });
 }
@@ -6293,8 +7212,8 @@ function toggleSpell(id) {
 function drawSpellBook() {
   markSeen(SPELLS.filter(S => spellOwned(S.id)).map(S => S.id));
   SPELLS.forEach((S, i) => {
-    const per = SPELLS.length > 10 ? 6 : 5, sw = per === 6 ? 196 : 236;
-    const col = i % per, row = Math.floor(i / per), x = 60 + col * sw + (row ? sw / 2 : 0), y = 124 + row * 232, w = sw - 12, h = per === 6 ? 224 : 212, nar = per === 6;
+    const per = SPELLS.length > 12 ? 7 : SPELLS.length > 10 ? 6 : 5, sw = per === 7 ? 166 : per === 6 ? 196 : 236;
+    const col = i % per, row = Math.floor(i / per), x = 60 + col * sw + (row ? sw / 2 : 0), y = 124 + row * 232, w = sw - 12, h = per >= 6 ? 224 : 212, nar = per >= 6, nn = per === 7;
     const own = spellOwned(S.id), slot = save.spells.indexOf(S.id), on = slot >= 0, rw = rewardOf('spell', S.id), hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(on ? '#fff2b0' : own ? '#fff6e8' : '#e4dcef', on ? 4.5 : 3);
     if (hv && own) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
@@ -6304,10 +7223,11 @@ function drawSpellBook() {
     if (!own) drawLock(x + w - 28, y + 28, 0.8);
     txt(S.name, x + w / 2, y + 108, 19, OUT);
     txt(S.cost + ' 魔力・冷卻 ' + spellCd(S.id) + ' 秒', x + w / 2, y + 130, 12, '#3f7ab0');
-    if (nar) wrapText(S.desc, x + 12, y + 148, w - 24, 14, 11, '#5a4a6a');
+    if (nn) wrapText(S.desc, x + 8, y + 146, w - 16, 12.5, 10.5, '#5a4a6a');
+    else if (nar) wrapText(S.desc, x + 12, y + 148, w - 24, 14, 11, '#5a4a6a');
     else wrapText(S.desc, x + 14, y + 150, w - 28, 15, 12, '#5a4a6a');
     if (own) { const lv = Math.max(1, save.slv[S.id] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
-    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? (nar ? 86 : 112) : w - 28;
+    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? (nn ? 72 : nar ? 86 : 112) : w - 28;
     rrect(x + 14, y + h - 36, tw, 28, 12); fillStroke(!own ? '#ddd4e6' : on ? '#7be38a' : '#ffffff', 2.5);
     txt(label, x + 14 + tw / 2, y + h - 21, 14, own ? OUT : '#6a5a80');
     hit(x, y, w, h, () => { if (toggleSpell(S.id)) SFX.click(); else SFX.fizzle(); });
@@ -6315,7 +7235,7 @@ function drawSpellBook() {
     if (own) {
       const ux = x + 14 + tw + 8, uw = w - 28 - tw - 8, uy = y + h - 36, full = (save.slv[S.id] | 0) >= 3, uh = hovered(ux, uy, uw, 28);
       rrect(ux, uy - (uh ? 2 : 0), uw, 28, 12); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 2.5);
-      txt(full ? '★ 滿級' : '升級', ux + uw / 2, uy + 15 - (uh ? 2 : 0), 14, OUT);
+      txt(full ? (nn ? '滿級' : '★ 滿級') : '升級', ux + uw / 2, uy + 15 - (uh ? 2 : 0), 14, OUT);
       hit(ux, uy, uw, 28, () => { spUpPanel = S.id; SFX.click(); });
       buttons[buttons.length - 1].label = '升級魔法' + S.name;
     }
@@ -6507,7 +7427,9 @@ function drawStory() {
   else if (right === 'master') drawMaster(1040, 548, 1.75, T);
   else if (right === 'night') drawNightmare(1040, 560, 1.25, T, { sad: L === ENDING11 });
   else if (right === 'nox') drawNox(1040, 505, 1.3, T, { sad: L === ENDING12 });
-  else if (right === 'shade') drawShade(1040, 548, 1.6, T, { sad: L === ENDING13 });
+  else if (right === 'shade') drawShade(1040, 548, 1.6, T, { sad: L === ENDING13 || LEVELS[LV_IDX].ch >= 14 });
+  else if (right === 'yuki') drawYuki(1040, 548, 1.75, T, { sad: L === ENDING14 || LEVELS[LV_IDX].ch >= 15 });
+  else if (right === 'cat') drawMoonCat(1040, 560, 1.35, T, { sad: L === ENDING15 });
   else drawMoen(1040, 548, 1.35, T);
   ctx.globalAlpha = 1;
   rrect(140, 524, 1000, 160, 24); fillStroke('#fff6e8', 5);

@@ -36,7 +36,36 @@ const THEME = {
   shadow: { bg: '#111a2a', glow: 'rgba(150,120,255,.20)', road: ['#4a5a6a', '#bcc8d4'], cob: ['#9eacbc', '#a8b6c4'] },
   forge:  { bg: '#231a30', glow: 'rgba(255,150,90,.22)', road: ['#6a5a6a', '#d6c6cc'], cob: ['#b8a6b0', '#c2b2ba'] },
   throne: { bg: '#0e0a20', glow: 'rgba(169,139,255,.26)', road: ['#3e3466', '#aa9cda'], cob: ['#8a7cc0', '#9688ca'] },
+  // 第十四章：霜雪之國
+  snow:   { bg: '#24345a', glow: 'rgba(200,235,255,.26)', road: ['#7a90b8', '#f4f9ff'], cob: ['#dce8f6', '#e8f0fa'] },
+  lake:   { bg: '#1c2e56', glow: 'rgba(170,220,255,.24)', road: ['#7a90b8', '#f4f9ff'], cob: ['#d6e4f4', '#e2ecf8'] },
+  cave:   { bg: '#16203c', glow: 'rgba(130,210,255,.22)', road: ['#5a6a90', '#d4e2f2'], cob: ['#b4c6dc', '#c0d0e4'] },
+  palace: { bg: '#1a2c52', glow: 'rgba(190,240,255,.30)', road: ['#6a86b8', '#eef6ff'], cob: ['#cfe0f4', '#dae8f8'] },
+  // 第十五章：月蝕之夜
+  roof:      { bg: '#161634', glow: 'rgba(255,240,184,.16)', road: ['#6a4e6a', '#e2c8d8'], cob: ['#c8a8bc', '#d2b4c6'] },
+  yarnland:  { bg: '#2a1a40', glow: 'rgba(255,160,210,.20)', road: ['#8a5a8a', '#f2d4ea'], cob: ['#dcb4d0', '#e4c0da'] },
+  milky:     { bg: '#0e1030', glow: 'rgba(230,230,255,.20)', road: ['#5a5a8a', '#dcdcf4'], cob: ['#b8b8dc', '#c4c4e4'] },
+  moonplate: { bg: '#100c28', glow: 'rgba(255,240,184,.24)', road: ['#4a3e6a', '#d0c4e8'], cob: ['#a898cc', '#b4a6d4'] },
 };
+// 積雪的松樹
+function snowPine(g, x, y, sc) {
+  g.fillStyle = 'rgba(0,10,40,.3)'; ell(x + 6 * sc, y + 2, 26 * sc, 8 * sc, g); g.fill();
+  g.fillStyle = '#4a3a3a'; g.fillRect(x - 4 * sc, y - 16 * sc, 8 * sc, 16 * sc);
+  for (const [w, top, bot] of [[30, 70, 12], [24, 92, 40], [17, 112, 66]]) {
+    g.beginPath(); g.moveTo(x, y - top * sc); g.lineTo(x + w * sc, y - bot * sc); g.lineTo(x - w * sc, y - bot * sc); g.closePath(); fillStroke('#2e5a5a', 3, OUT, g);
+    g.beginPath(); g.moveTo(x, y - top * sc); g.lineTo(x + w * 0.45 * sc, y - (top - (top - bot) * 0.45) * sc); g.lineTo(x - w * 0.45 * sc, y - (top - (top - bot) * 0.45) * sc); g.closePath(); g.fillStyle = '#f4f9ff'; g.fill();
+  }
+}
+// 雪堆
+function drift(g, x, y, r) { g.fillStyle = 'rgba(0,10,40,.25)'; ell(x, y + 4, r * 1.1, r * 0.3, g); g.fill(); g.beginPath(); g.moveTo(x - r, y); g.quadraticCurveTo(x - r * 0.4, y - r * 0.6, x, y - r * 0.35); g.quadraticCurveTo(x + r * 0.5, y - r * 0.7, x + r, y); g.closePath(); fillStroke('#eef6ff', 2.5, OUT, g); }
+// 屋頂上的煙囪
+function chimney(g, x, y) { rrect(x - 14, y - 40, 28, 42, 4, g); fillStroke('#7a4a4a', 3, OUT, g); rrect(x - 18, y - 46, 36, 10, 3, g); fillStroke('#9a5a5a', 3, OUT, g); }
+// 毛線球（地上的裝飾）
+function yarnBall(g, x, y, r, c) {
+  circ(x, y, r, g); fillStroke(c, 3, OUT, g);
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2;
+  for (let k = -2; k <= 2; k++) { g.beginPath(); g.ellipse(x, y, r * 0.85, r * 0.35, 0.6 + k * 0.35, 0, Math.PI * 2); g.stroke(); }
+}
 // 掉在地上的小星星碎片
 function shard(g, x, y, r, c) {
   g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7); }
@@ -445,6 +474,66 @@ function paintBg(g) {
       { const gg = g.createRadialGradient(x, y - 80, 2, x, y - 80, 26); gg.addColorStop(0, 'rgba(169,139,255,.6)'); gg.addColorStop(1, 'rgba(169,139,255,0)'); g.fillStyle = gg; circ(x, y - 80, 26, g); g.fill(); }
       g.beginPath(); g.arc(x, y - 82, 8, 0.5 * Math.PI, 1.5 * Math.PI); g.arc(x + 3, y - 82, 7, 1.5 * Math.PI, 0.5 * Math.PI, true); g.closePath(); g.fillStyle = '#fff0b8'; g.fill();
     }
+  }
+  if (th === 'snow' || th === 'lake' || th === 'cave' || th === 'palace') {
+    // 雪地：白白的雪堆、腳印
+    for (let i = 0; i < 40; i++) { g.fillStyle = i % 3 ? 'rgba(230,242,255,.10)' : 'rgba(255,255,255,.16)'; ell(rnd(i + 2210) * W, HUD_H + rnd(i + 2220) * (H - HUD_H), 30 + rnd(i) * 60, 10 + rnd(i + 2) * 16, g); g.fill(); }
+  }
+  if (th === 'snow') {
+    farPeaks(g, 'rgba(200,225,255,.25)', 2300); farPeaks(g, 'rgba(160,190,235,.3)', 2340);
+    for (const [x, y, sc] of [[160, 220, 0.9], [250, 170, 0.7], [720, 120, 0.8], [1110, 130, 0.9], [1230, 560, 1], [700, 600, 0.8], [480, 470, 0.7], [1000, 590, 0.8], [760, 330, 0.7]]) snowPine(g, x, y, sc);
+    for (const [x, y, r] of [[300, 600, 40], [880, 620, 34], [1190, 220, 30], [560, 110, 26]]) drift(g, x, y, r);
+  } else if (th === 'lake') {
+    // 冰湖：中間一大片結冰的湖，有裂痕和倒影
+    g.save(); g.translate(690, 380); g.scale(1, 0.62);
+    circ(0, 0, 150, g); const lg2 = g.createRadialGradient(-40, -40, 20, 0, 0, 160); lg2.addColorStop(0, '#cfeeff'); lg2.addColorStop(1, '#6aa8d8'); g.fillStyle = lg2; g.fill(); g.lineWidth = 6; g.strokeStyle = '#f4f9ff'; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2;
+    for (const [a, b, c, d] of [[-80, -30, -20, 10], [-20, 10, 40, -20], [40, -20, 100, 30], [-20, 10, 0, 80], [10, -90, -10, -40]]) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }
+    g.restore();
+    for (const [x, y, sc] of [[150, 200, 0.8], [1120, 120, 0.9], [1230, 580, 0.9], [560, 120, 0.7], [880, 380, 0.6]]) snowPine(g, x, y, sc);
+    for (const [x, y, r] of [[530, 400, 30], [860, 300, 26], [300, 620, 36]]) drift(g, x, y, r);
+  } else if (th === 'cave') {
+    // 冰柱洞窟：上方垂下來的冰柱、發光的冰晶
+    for (let x = 0; x < W; x += 46) { const h = 30 + rnd(x + 2400) * 60; g.beginPath(); g.moveTo(x, HUD_H); g.lineTo(x + 23, HUD_H + h); g.lineTo(x + 46, HUD_H); g.closePath(); fillStroke('#a8d8f4', 2.5, OUT, g); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 18, HUD_H + 4, 4, h * 0.5); }
+    for (const [x, y, sc] of [[180, 230, 1], [1110, 610, 1.2], [620, 620, 0.9], [860, 140, 0.8], [1230, 420, 0.9], [300, 620, 0.8]]) {
+      const gg = g.createRadialGradient(x, y - 20, 2, x, y - 20, 50 * sc); gg.addColorStop(0, 'rgba(160,230,255,.45)'); gg.addColorStop(1, 'rgba(160,230,255,0)'); g.fillStyle = gg; circ(x, y - 20, 50 * sc, g); g.fill();
+      for (const [dx, h, a] of [[-12, 40, -0.3], [0, 56, 0], [12, 36, 0.3]]) { g.save(); g.translate(x + dx * sc, y); g.rotate(a); g.beginPath(); g.moveTo(-7 * sc, 0); g.lineTo(0, -h * sc); g.lineTo(7 * sc, 0); g.closePath(); fillStroke('#bfeaff', 2.5, OUT, g); g.restore(); }
+    }
+  } else if (th === 'palace') {
+    // 冰晶宮：放射狀的冰磚地板、冰柱子
+    g.lineWidth = 2;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(CORE.x, CORE.y - 40); g.lineTo(CORE.x + Math.cos(a) * 900, CORE.y - 40 + Math.sin(a) * 540); g.strokeStyle = 'rgba(255,255,255,.08)'; g.stroke(); }
+    for (const r of [200, 320, 440]) { g.save(); g.translate(CORE.x, CORE.y - 40); g.scale(1, 0.6); circ(0, 0, r, g); g.strokeStyle = 'rgba(191,232,255,.14)'; g.stroke(); g.restore(); }
+    for (const [x, y] of [[180, 200], [1160, 190], [1180, 600], [230, 620], [880, 640], [470, 110]]) {
+      g.fillStyle = 'rgba(0,10,40,.35)'; ell(x, y + 4, 26, 9, g); g.fill();
+      g.beginPath(); g.moveTo(x - 14, y + 2); g.lineTo(x - 10, y - 70); g.lineTo(x, y - 90); g.lineTo(x + 10, y - 70); g.lineTo(x + 14, y + 2); g.closePath(); fillStroke('#bfe8ff', 3, OUT, g);
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(x - 4, y - 66, 3, 56);
+    }
+  } else if (th === 'roof' || th === 'moonplate') {
+    if (th === 'roof') {
+      // 月光屋頂：一排一排的屋瓦、煙囪、晾衣繩
+      for (let y = HUD_H + 20; y < H; y += 36) { g.strokeStyle = 'rgba(255,220,240,.06)'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x <= W; x += 30) g.arc(x + 15, y, 15, Math.PI, 0); g.stroke(); }
+      for (const [x, y] of [[180, 210], [1130, 140], [660, 600], [1000, 610], [420, 130]]) chimney(g, x, y);
+      g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(860, 560); g.quadraticCurveTo(940, 590, 1020, 560); g.stroke();
+      for (const [x, c] of [[890, '#ff9fc8'], [930, '#9fe6ff'], [975, '#ffe46b']]) { rrect(x - 8, 572, 16, 20, 3, g); fillStroke(c, 2, OUT, g); }
+    } else {
+      // 月亮奶盤：一圈一圈的牛奶紋、灑在地上的餅乾屑
+      const hg = g.createRadialGradient(CORE.x, CORE.y - 60, 40, CORE.x, CORE.y - 60, 480);
+      hg.addColorStop(0, 'rgba(255,240,184,.22)'); hg.addColorStop(1, 'rgba(255,240,184,0)'); g.fillStyle = hg; g.fillRect(0, 0, W, H);
+      for (const r of [180, 300, 420, 540]) { g.save(); g.translate(CORE.x, CORE.y - 30); g.scale(1, 0.6); circ(0, 0, r, g); g.lineWidth = 3; g.strokeStyle = 'rgba(255,250,235,.08)'; g.stroke(); g.restore(); }
+      for (let i = 0; i < 16; i++) { const x = rnd(i + 2600) * W, y = HUD_H + 30 + rnd(i + 2610) * 500; g.fillStyle = 'rgba(210,160,100,.35)'; circ(x, y, 3 + rnd(i) * 4, g); g.fill(); }
+    }
+  } else if (th === 'yarnland') {
+    // 毛線迷宮：滿地的毛線球和亂七八糟的毛線
+    g.lineWidth = 3;
+    for (let i = 0; i < 14; i++) { g.strokeStyle = ['rgba(255,150,200,.25)', 'rgba(160,220,255,.22)', 'rgba(255,220,120,.22)'][i % 3]; g.beginPath(); g.moveTo(rnd(i + 2700) * W, HUD_H + rnd(i + 2710) * 520); g.bezierCurveTo(rnd(i + 2720) * W, HUD_H + rnd(i + 2730) * 520, rnd(i + 2740) * W, HUD_H + rnd(i + 2750) * 520, rnd(i + 2760) * W, HUD_H + rnd(i + 2770) * 520); g.stroke(); }
+    for (const [x, y, r, c] of [[160, 220, 26, '#ff9fc8'], [700, 130, 22, '#9fe6ff'], [1180, 560, 30, '#ffe46b'], [560, 380, 20, '#b8a0ff'], [880, 360, 24, '#ff9fc8'], [1240, 190, 18, '#7be38a'], [420, 620, 22, '#9fe6ff']]) yarnBall(g, x, y, r, c);
+  } else if (th === 'milky') {
+    // 銀河牛奶河：天上流下來的星星牛奶
+    g.save(); g.globalAlpha = 0.5;
+    for (let i = 0; i < 120; i++) { g.fillStyle = i % 4 ? 'rgba(255,255,255,.5)' : 'rgba(255,240,184,.8)'; circ(rnd(i + 2800) * W, HUD_H + rnd(i + 2810) * (H - HUD_H), 0.8 + rnd(i) * 1.6, g); g.fill(); }
+    g.restore();
+    for (const [x, y] of [[180, 210], [1150, 150], [1180, 600], [880, 620], [420, 130]]) { circ(x, y, 18, g); fillStroke('#d8a060', 3, OUT, g); g.fillStyle = '#7a4a2a'; for (const [dx, dy] of [[-6, -4], [5, -6], [2, 6]]) { circ(x + dx, y + dy, 2.5, g); g.fill(); } }
   }
   // 營地平台
   ell(VIVI.x - 26, VIVI.y + 2, 76, 21, g); g.fillStyle = '#ffe9f3'; g.fill(); g.lineWidth = 4; g.strokeStyle = OUT; g.stroke();
@@ -888,6 +977,123 @@ function warnCircle(x, y, r, k, color, label) {
   ctx.restore();
   if (label) txt(label, x, y + 4, 16, '#ffffff', 'center', 4);
 }
+// 第十四章：雪牆（橫在路上的冰磚）
+function drawSnowWall(w) {
+  const k = 1 - w.rise / 0.9, px = -w.dy, py = w.dx * 0.7;
+  ctx.save(); ctx.translate(w.x, w.y);
+  if (w.hitT > 0) ctx.translate((Math.random() - 0.5) * 4, 0);
+  ctx.fillStyle = 'rgba(0,10,40,.3)'; ell(0, 2, 40, 12); ctx.fill();
+  const hpK = w.hp / w.max;
+  for (let i = -2; i <= 2; i++) {
+    const bx = px * i * 13, by = py * i * 13, h = (i % 2 ? 34 : 42) * k * (hpK < 0.4 && i === 2 ? 0.6 : 1);
+    rrect(bx - 10, by - h, 20, h, 5); fillStroke(i % 2 ? '#dff2ff' : '#f4fbff', 2.5);
+    ctx.fillStyle = 'rgba(150,200,240,.5)'; ctx.fillRect(bx - 6, by - h + 4, 3, h * 0.6);
+  }
+  if (k >= 1) {
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+    if (hpK < 0.66) { ctx.beginPath(); ctx.moveTo(-8, -30); ctx.lineTo(0, -20); ctx.lineTo(-4, -10); ctx.stroke(); }
+    if (hpK < 0.33) { ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(4, -24); ctx.lineTo(12, -14); ctx.stroke(); }
+    rrect(-24, -62, 48, 7, 3); ctx.fillStyle = 'rgba(20,20,50,.7)'; ctx.fill();
+    rrect(-23, -61, 46 * Math.max(0, hpK), 5, 2.5); ctx.fillStyle = '#9fe6ff'; ctx.fill();
+  }
+  ctx.restore();
+}
+// 第十四、十五章：暴風雪、冰柱、毛線球、貓掌、朋友來幫忙
+function drawWinterFx() {
+  const B = G.bliz;
+  if (B && (B.on > 0 || B.warned)) {
+    const k = B.on > 0 ? Math.min(1, B.on * 2, (BLIZ_T - B.on) * 3) : 0.25;
+    ctx.fillStyle = `rgba(220,236,255,${0.16 * k})`; ctx.fillRect(0, HUD_H, W, BAR_Y - HUD_H);
+    ctx.strokeStyle = `rgba(255,255,255,${0.8 * k})`; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < (B.on > 0 ? 90 : 25); i++) {
+      const q = (T * (0.6 + rnd(i + 3101) * 0.5) + rnd(i + 3111)) % 1, x = (rnd(i + 3121) * (W + 300) - q * 300 + W) % W, y = HUD_H + q * (BAR_Y - HUD_H);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14, y - 6); ctx.stroke();
+    }
+    if (B.warned && B.on <= 0) txt('暴風雪要來了！' + Math.ceil(B.t), 640, 150, 22, '#e8f6ff', 'center', 5);
+    else if (B.on > 0) txt('暴風雪中！夥伴走得好慢…', 640, 150, 18, '#e8f6ff', 'center', 5);
+  }
+  const E = G.ecl;
+  if (E && E.warned && E.on <= 0) txt('月蝕要來了！' + Math.ceil(E.t), 640, 150, 22, '#fff0b8', 'center', 5);
+  for (const s of G.shots) {
+    if (s.kind === 'icicle' && s.tgt) {
+      const k = s.t / s.dur, x = s.tgt.x, y = s.tgt.y - 160 + k * 130;
+      ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.moveTo(-6, -20); ctx.lineTo(0, 14); ctx.lineTo(6, -20); ctx.closePath(); fillStroke('#e8faff', 2); ctx.restore();
+    } else if (s.kind === 'yarn') {
+      ctx.strokeStyle = 'rgba(255,143,184,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x, s.y - 14); ctx.lineTo(s.x + Math.sin(s.spin) * 8, s.y - 4); ctx.stroke();
+      ctx.save(); ctx.translate(s.x, s.y - 15); ctx.rotate(-s.spin);
+      circ(0, 0, 15); fillStroke('#ff8fb8', 3);
+      ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; for (let q = -2; q <= 2; q++) { ctx.beginPath(); ctx.ellipse(0, 0, 12, 5, 0.6 + q * 0.35, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+  const C = G.boss && G.boss.kind === 'cat' ? G.boss : null;
+  if (C && C.paw) {
+    const P = C.paw, k = 1 - P.t / PAW_WARN;
+    warnCircle(P.x, P.y, PAW_R, k, 'rgba(255,140,200,A)', String(Math.ceil(P.t)));
+    ctx.save(); ctx.translate(P.x, P.y - 4); ctx.scale(1, 0.5); ctx.globalAlpha = 0.35 + k * 0.4; ctx.fillStyle = '#ff9fd0';
+    ell(0, 10, 38, 30); ctx.fill(); for (const [dx, dy] of [[-40, -30], [-14, -50], [14, -50], [40, -30]]) { ell(dx, dy, 13, 16); ctx.fill(); }
+    ctx.restore();
+    // 從天上壓下來的大貓掌
+    const py = P.y - 260 + k * k * 200;
+    ctx.save(); ctx.globalAlpha = 0.4 + k * 0.6; ctx.translate(P.x, py);
+    ell(0, 0, 46, 38); fillStroke('#2a2244', 4); ctx.fillStyle = '#ffb8d8'; ell(0, 8, 18, 14); ctx.fill(); for (const [dx, dy] of [[-26, -14], [-9, -24], [9, -24], [26, -14]]) { circ(dx, dy, 6); ctx.fill(); }
+    ctx.restore();
+  }
+  if (C && C.fx) { drawGlow(C.fx.x, C.fx.y - 10, 120, '#ff9fd0', C.fx.t / 0.6); }
+  if (G.friend) {                                        // 朋友趕來幫忙：上方出現大大的頭像
+    const F = G.friend, a = Math.min(1, F.t * 2, (2.5 - F.t) * 4);
+    ctx.save(); ctx.globalAlpha = a;
+    drawGlow(640, 210, 110, F.who === 'yuki' ? '#bfe8ff' : '#a98bff', 0.6);
+    drawPortrait(F.who, 640, 200, 50);
+    txt((NAMES[F.who] || '') + '來幫忙了！', 640, 272, 22, '#ffffff', 'center', 5);
+    ctx.restore();
+  }
+}
+// 第十四章的核心：冰晶宮（頭目關時，雪姬站在宮殿前）
+function drawIceCore() {
+  const play = G && state === 'play', c = play ? G.core : null, ratio = c ? c.hp / c.max : 1, B = play ? G.boss : null;
+  const sh = c && c.shake > 0 ? (Math.random() - 0.5) * c.shake : 0, won = play && G.over === 'win', boss = LV.boss === 'yuki';
+  ctx.save(); ctx.translate(CORE.x + sh, CORE.y); ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(0,10,40,.3)'; ell(0, 4, 84, 22); ctx.fill();
+  rrect(-70, -40, 140, 44, 8); fillStroke(won ? '#e8f6ff' : '#bfe0ff', 4);
+  for (const [x, h, w] of [[-52, 110, 16], [52, 110, 16], [-26, 140, 18], [26, 140, 18], [0, 180, 22]]) {
+    const hh = h * (ratio < 0.33 && Math.abs(x) < 30 && x ? 0.7 : 1);
+    ctx.beginPath(); ctx.moveTo(x - w, -38); ctx.lineTo(x - w, -hh + w); ctx.lineTo(x, -hh); ctx.lineTo(x + w, -hh + w); ctx.lineTo(x + w, -38); ctx.closePath(); fillStroke(x ? '#d4eeff' : '#e8f8ff', 3.5);
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(x - w * 0.5, -hh + w + 6, 3, hh - w - 50);
+  }
+  rrect(-16, -34, 32, 34, 14); fillStroke('#7ab8e0', 3);
+  if (!won) drawGlow(0, -170, 30, '#9fe6ff', 0.4 + Math.sin(T * 2) * 0.1);
+  drawStar(0, -168, 7, won ? '#ffe46b' : '#e8faff', OUT, 1.5);
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3;
+  if (ratio < 0.7) { ctx.beginPath(); ctx.moveTo(-60, -36); ctx.lineTo(-48, -20); ctx.lineTo(-58, -6); ctx.stroke(); }
+  if (ratio < 0.4) { ctx.beginPath(); ctx.moveTo(40, -90); ctx.lineTo(30, -70); ctx.lineTo(40, -50); ctx.stroke(); }
+  if (boss) drawYuki(-88, 6 + (won ? 0 : Math.sin(T * 1.6) * 3), 0.72, T, { sad: won, cast: G && (G.bliz && G.bliz.warned), shield: B && B.shield > 0 ? Math.min(1, B.shield, (B.shieldMax - B.shield) * 4) : 0, noGlow: false });
+  if (won) for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1; drawStar(Math.cos(a) * 36, -210 + Math.sin(a) * 8, 6, '#ffe46b', OUT, 1.5); }
+  if (c && c.flash > 0) drawGlow(0, -100, 100, '#bfe8ff', Math.min(1, c.flash * 4));
+  ctx.restore();
+}
+// 第十五章的核心：月亮奶盤（頭目關時，月貓王坐在盤子後面）
+function drawMoonCore() {
+  const play = G && state === 'play', c = play ? G.core : null, ratio = c ? c.hp / c.max : 1, B = play ? G.boss : null;
+  const sh = c && c.shake > 0 ? (Math.random() - 0.5) * c.shake : 0, won = play && G.over === 'win', boss = LV.boss === 'cat';
+  ctx.save(); ctx.translate(CORE.x + sh, CORE.y); ctx.lineJoin = 'round';
+  if (boss) drawMoonCat(60, -20, 0.62, T, { sad: won, paw: B && !!B.paw, shield: B && B.shield > 0 ? Math.min(1, B.shield, (B.shieldMax - B.shield) * 4) : 0 });
+  // 盤子
+  ctx.fillStyle = 'rgba(0,0,20,.35)'; ell(0, 6, 86, 22); ctx.fill();
+  ell(0, -6, 82, 24); fillStroke('#e8e4ff', 4); ell(0, -10, 62, 16); fillStroke('#fbfaff', 2.5);
+  // 月亮（像一塊牛奶餅乾），越被打越亮、越被吃越少
+  const bite = (1 - ratio) * 0.8;
+  ctx.save(); ctx.translate(0, -70);
+  if (!won) drawGlow(0, 0, 90, '#fff0b8', 0.35 + Math.sin(T * 2) * 0.08);
+  circ(0, 0, 46); fillStroke('#fff0b8', 4);
+  ctx.fillStyle = 'rgba(220,190,120,.5)'; for (const [x, y, r] of [[-16, -10, 8], [14, 12, 10], [18, -18, 5], [-10, 20, 6]]) { circ(x, y, r); ctx.fill(); }
+  if (!won && bite > 0.05) { circ(46 - bite * 30, -14, 22 + bite * 26); ctx.fillStyle = THEME[LV.theme].bg; ctx.fill(); }
+  if (won) { ctx.fillStyle = OUT; ctx.beginPath(); ctx.arc(-14, -4, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.arc(14, -4, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); ctx.beginPath(); ctx.arc(0, 8, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+  ctx.restore();
+  if (won) for (let i = 0; i < 3; i++) { const a = T * 4 + i * 2.1; drawStar(Math.cos(a) * 46, -150 + Math.sin(a) * 8, 6, '#ffe46b', OUT, 1.5); }
+  if (c && c.flash > 0) drawGlow(0, -70, 100, '#fff0b8', Math.min(1, c.flash * 4));
+  ctx.restore();
+}
 function drawStarFx() {
   // 流星雨
   const M = G.meteor;
@@ -903,6 +1109,13 @@ function drawStarFx() {
     warnCircle(s.x1, s.y1, s.r, k, 'rgba(255,150,90,A)');
     if (k < 0.35) { ctx.globalAlpha = 1 - k / 0.35; drawGlow(s.x0, s.y0, 30, '#ff9a5a', 1); ctx.globalAlpha = 1; }
     fallingRock(s.x1, s.y1, (k - 0.55) / 0.45, '#ff9a5a', false);
+  }
+  // 維維的流星雨
+  for (const m of G.pmet) {
+    if (m.boom > 0) { drawGlow(m.x, m.y - 10, 80, '#ffd08a', m.boom / 0.5); continue; }
+    const k = 1 - m.t / m.dur;
+    warnCircle(m.x, m.y, 46, k, 'rgba(255,210,120,A)');
+    fallingRock(m.x, m.y, (k - 0.3) / 0.7, '#ffd08a', false);
   }
   // 被影子魔法罩住的夥伴和塔
   for (const u of G.units) if (u.shadeT > 0) { const D = UNIT[u.type]; drawGlow(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.9, '#5a3cc0', Math.min(0.7, u.shadeT)); }
@@ -989,7 +1202,8 @@ function drawBelts() {
     ctx.beginPath();
     for (let d = B.d0; d <= B.d1; d += 6) { const p = pathAt(d); d === B.d0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
     ctx.lineWidth = 50; ctx.strokeStyle = OUT; ctx.stroke();
-    ctx.lineWidth = 44; ctx.strokeStyle = '#3c3f5e'; ctx.stroke();
+    ctx.lineWidth = 44; ctx.strokeStyle = LV.ch === 15 ? '#e8e4ff' : '#3c3f5e'; ctx.stroke();
+    if (LV.ch === 15) { ctx.setLineDash([2, 16]); ctx.lineDashOffset = -T * 40 * b.dir; ctx.lineWidth = 30; ctx.strokeStyle = 'rgba(255,220,140,.7)'; ctx.stroke(); ctx.setLineDash([]); }
     ctx.setLineDash([4, 10]); ctx.lineDashOffset = -T * 60 * b.dir; ctx.lineWidth = 40; ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.stroke(); ctx.setLineDash([]);
     const warn = b.warned && Math.sin(T * 14) > 0;
     const col = b.dir > 0 ? (warn ? '#ff6a6a' : '#ffd84d') : '#ff6a6a';
@@ -1061,6 +1275,16 @@ function drawThemeFx() {
       const x = (rnd(i + 31) * W + Math.sin(T * 0.5 + i) * 40 + W) % W, y = 120 + rnd(i + 37) * 440 + Math.sin(T * 0.8 + i * 2) * 20;
       drawGlow(x, y, 10, '#d8ff9a', 0.35 + 0.35 * Math.sin(T * 3 + i));
     }
+  } else if (LV.ch === 14) {
+    // 霜雪之國：一直飄著小雪
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 40; i++) { const k = (T * (0.05 + rnd(i + 2901) * 0.05) + rnd(i + 2911)) % 1, x = (rnd(i + 2921) * W + Math.sin(T + i) * 20 + k * 60) % W, y = HUD_H + k * (BAR_Y - HUD_H); circ(x, y, 1.2 + rnd(i) * 1.6); ctx.fill(); }
+  } else if (LV.ch === 15) {
+    // 月蝕之夜：螢火蟲一樣的月光粉
+    for (let i = 0; i < 14; i++) {
+      const x = (rnd(i + 3001) * W + Math.sin(T * 0.4 + i) * 40 + W) % W, y = 120 + rnd(i + 3011) * 440 + Math.sin(T * 0.7 + i * 2) * 20;
+      drawGlow(x, y, 9, '#fff0b8', 0.3 + 0.3 * Math.sin(T * 3 + i));
+    }
   } else if (LV.ch === 13) {
     // 流星之巔：天上一直劃過流星
     ctx.lineCap = 'round';
@@ -1102,9 +1326,9 @@ function fogPuffs(f, n, seed) {
   return out;
 }
 function drawFog() {
-  const O = G.owl, storm = G.boss && G.boss.storm > 0;
+  const O = G.owl, storm = G.boss && G.boss.storm > 0, ecl = G.ecl && G.ecl.on > 0;
   const horns = G.towers.filter(t => t.type === 'horn' && t.build <= 0 && t.jam <= 0);
-  if (!FOG.length && !horns.length && !storm) return;
+  if (!FOG.length && !horns.length && !storm && !ecl) return;
   const w = Math.ceil(W * K), h = Math.ceil(H * K);
   if (!fogLayer || fogLayer.width !== w || fogLayer.height !== h) { fogLayer = document.createElement('canvas'); fogLayer.width = w; fogLayer.height = h; fogG = fogLayer.getContext('2d'); }
   const g = fogG;
@@ -1119,6 +1343,10 @@ function drawFog() {
   if (storm) {
     const k = Math.min(1, G.boss.storm, (7 - G.boss.storm) * 3);
     g.fillStyle = `rgba(22,14,50,${0.6 * k})`; g.fillRect(0, 0, W, H);
+  }
+  if (ecl) {                                              // 月蝕：整片黑下來（只留下路的一點點微光）
+    const k = Math.min(1, G.ecl.on * 2, (ECL_T - G.ecl.on) * 3);
+    g.fillStyle = `rgba(6,4,24,${0.72 * k})`; g.fillRect(0, HUD_H, W, BAR_Y - HUD_H);
   }
   FOG.forEach((f, fi) => {
     if (!f.puffs) f.puffs = fogPuffs(f, 8, fi * 31 + 7);
@@ -1211,18 +1439,21 @@ function drawTide(k) {
 function drawTower(t, info) {
   const building = t.build > 0, newBuild = building && !t.upgrading;
   const active = !building && t.jam <= 0;
-  const skin = t.skin || (LV && LV.skin), dream = skin === 'dream', night = skin === 'night', voidS = skin === 'void' || skin === 'star', starS = skin === 'star', baseA = newBuild ? 0.45 : 1;
+  const skin = t.skin || (LV && LV.skin), dream = skin === 'dream', night = skin === 'night', voidS = skin === 'void' || skin === 'star', starS = skin === 'star', iceS = skin === 'ice', moonS = skin === 'moon', baseA = newBuild ? 0.45 : 1;
   ctx.save(); ctx.translate(t.x, t.y); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (t.quakeT > 0) ctx.rotate(Math.sin(T * 26 + t.id) * 0.06);          // 大地震：搖搖晃晃
   if (newBuild) ctx.globalAlpha = 0.45;
-  rrect(-27, -18, 54, 18, 6); fillStroke(dream ? '#3f5f8a' : night ? '#4a2a64' : voidS ? '#22264e' : '#7a6aa8', 3.5);
-  ell(0, -18, 27, 9); fillStroke(dream ? '#6a90c0' : night ? '#8a4aa8' : voidS ? '#3a4280' : '#9a8ac8', 3.5);
+  rrect(-27, -18, 54, 18, 6); fillStroke(iceS ? '#5a86b8' : moonS ? '#2e2650' : dream ? '#3f5f8a' : night ? '#4a2a64' : voidS ? '#22264e' : '#7a6aa8', 3.5);
+  ell(0, -18, 27, 9); fillStroke(iceS ? '#cfeaff' : moonS ? '#4a3e7a' : dream ? '#6a90c0' : night ? '#8a4aa8' : voidS ? '#3a4280' : '#9a8ac8', 3.5);
+  if (iceS || moonS) { ctx.strokeStyle = iceS ? 'rgba(255,255,255,.85)' : 'rgba(255,228,140,.7)'; ctx.lineWidth = 2; ell(0, -18, 20, 6); ctx.stroke(); }
   if (night || voidS) { ctx.strokeStyle = starS ? 'rgba(255,216,120,.7)' : voidS ? 'rgba(122,240,255,.65)' : 'rgba(255,140,220,.6)'; ctx.lineWidth = 2; ell(0, -18, 20, 6); ctx.stroke(); }
   for (let i = 0; i < t.lv; i++) drawStar(-(t.lv - 1) * 7 + i * 14, -8, 5, '#ffe46b', OUT, 1.5);
   const spin = active ? t.spin : 0;
   if (COUNTER_T.includes(t.type)) drawCounterTower(t, active);
   else if (t.type === 'hole') drawHoleTower(t, active);
   else if (t.type === 'comet') drawCometTower(t, active);
+  else if (t.type === 'icicle') drawIcicleTower(t, active);
+  else if (t.type === 'yarn') drawYarnTower(t, active);
   else if (dream || t.type === 'horn') drawDreamTower(t, active, spin, baseA);
   else if (t.type === 'net') {
     // 捕夢網：長柄上掛著一個大圓網，下面垂著羽毛
@@ -1422,6 +1653,34 @@ function drawCometTower(t, active) {
   ctx.restore();
   circ(0, -40, 7); fillStroke('#8a6a2a', 3);
 }
+// 冰柱塔：冰做的塔身，頂上一朵會轉的大雪花
+function drawIcicleTower(t, active) {
+  ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(-10, -60); ctx.lineTo(10, -60); ctx.lineTo(14, -18); ctx.closePath(); fillStroke('#bfe8ff', 3);
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-6, -56, 3, 34);
+  for (const x of [-10, 0, 10]) { ctx.beginPath(); ctx.moveTo(x - 4, -60); ctx.lineTo(x, -48 + (x ? 0 : 4)); ctx.lineTo(x + 4, -60); ctx.closePath(); fillStroke('#e8faff', 2); }
+  const fire = t.fire > 0 ? t.fire / 0.5 : 0;
+  ctx.save(); ctx.translate(0, -78 - fire * 4); ctx.rotate(active ? T * 1.2 + t.id : 0);
+  if (active) drawGlow(0, 0, fire ? 40 : 24, '#9fe6ff', fire ? 0.9 : 0.4);
+  circ(0, 0, 14); fillStroke(active ? '#e8faff' : '#9ab0c8', 3); snowflake(0, 0, 11, active ? '#3d9fd0' : '#6a7a90');
+  ctx.restore();
+}
+// 毛線球塔：貓抓板上面一顆大毛線球，旁邊吊著逗貓棒
+function drawYarnTower(t, active) {
+  rrect(-15, -52, 30, 36, 6); fillStroke('#d8a878', 3);
+  ctx.strokeStyle = 'rgba(120,70,40,.5)'; ctx.lineWidth = 2; for (let y = -48; y < -18; y += 6) { ctx.beginPath(); ctx.moveTo(-13, y); ctx.lineTo(13, y); ctx.stroke(); }
+  const fire = t.fire > 0 ? t.fire / 0.5 : 0;
+  ctx.save(); ctx.translate(0, -68);
+  if (fire < 0.6) {
+    ctx.rotate(active ? Math.sin(T * 2 + t.id) * 0.2 : 0);
+    circ(0, 0, 16); fillStroke('#ff8fb8', 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.ellipse(0, 0, 13, 5, 0.6 + k * 0.35, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(14, -50); ctx.quadraticCurveTo(30, -70, 34, -50); ctx.stroke();
+  const sw = active ? Math.sin(T * 3 + t.id) * 6 : 0;
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(34, -50); ctx.lineTo(34 + sw, -30); ctx.stroke();
+  drawStar(34 + sw, -28, 5, '#ffe46b', OUT, 1.5);
+}
 function drawHoleTower(t, active) {
   const on = t.holeT > 0;
   ctx.beginPath(); ctx.moveTo(-12, -18); ctx.lineTo(-8, -48); ctx.lineTo(8, -48); ctx.lineTo(12, -18); ctx.closePath(); fillStroke('#2a2c58', 3);
@@ -1590,6 +1849,8 @@ function drawNewUnit(u, icon) {
   else if (u.type === 'knight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawKnight(u); }
   else if (u.type === 'mknight') { ctx.scale(0.5 * f, 0.5 * f); feet(u.moving ? Math.sin(u.walk * 0.24) : 0); drawMirrorKnight(Object.assign(u, { mref: 1 })); }
   else if (u.type === 'moth') { ctx.scale(0.9 * f, 0.9 * f); drawMoth(u); }
+  else if (u.type === 'turtle') { ctx.scale(0.62 * f, 0.62 * f); drawTurtle(u); }
+  else if (u.type === 'shadow') drawShade(0, 6, icon ? 0.42 : 0.36, u.age || T);
 }
 function drawUnit(u) {
   const D = UNIT[u.type], fly = D.air ? FLY + Math.sin(u.age * 2 + u.id) * 4 : 0;
@@ -1607,6 +1868,7 @@ function drawUnit(u) {
     ctx.setLineDash([8, 8]); ctx.lineDashOffset = -T * 20; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(191,232,255,.55)'; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
   }
   if (u.dash > 0) drawGlow(0, -D.h * 0.5, D.h, '#ff9fd8', 0.6);
+  if (u.shade) { drawGlow(0, -D.h * 0.5, D.h * 0.9, '#6a4ad0', 0.65); ctx.globalAlpha = 0.72; }   // 影子：小影變的、影分身
   if (u.mistT > 0) { drawGlow(0, -D.h * 0.5, D.h, '#bfe8ff', 0.8); ctx.globalAlpha = 0.35; }
   else if (u.phased && UNIT[u.type].phase !== true) ctx.globalAlpha = 0.35;
   if (u.rew > 0) { ctx.save(); ctx.translate(0, -D.h - 8); ctx.rotate(T * 10); drawGear(0, 0, 9, 6, 0, '#ffd84d', 2); ctx.restore(); }
@@ -1642,7 +1904,12 @@ function drawUnit(u) {
     for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * (D.h * 0.45 + 4), Math.sin(a) * (D.h * 0.45 + 4)); ctx.stroke(); }
     ctx.restore();
   }
-  if (u.sleep > 0 && !(u.shadeT > 0)) {                 // 睡著了
+  if (u.iceT > 0) {                                     // 被冰柱凍住：包在冰塊裡
+    const iw = D.r * 1.6, ih = D.h + 10;
+    ctx.save(); ctx.globalAlpha = Math.min(1, u.iceT * 3) * 0.75; rrect(u.x - iw / 2, u.y - fly - ih, iw, ih + 4, 6); fillStroke('rgba(200,240,255,.55)', 2.5, '#e8faff');
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(u.x - iw / 2 + 5, u.y - fly - ih + 6, 4, ih * 0.5); ctx.restore();
+  }
+  if (u.sleep > 0 && !(u.shadeT > 0) && !(u.iceT > 0)) { // 睡著了
     for (let i = 0; i < 2; i++) { const z = (T * 0.9 + i * 0.5) % 1; ctx.globalAlpha = 1 - z; txt(i ? 'z' : 'Z', u.x + 10 + z * 12, cy - D.h * 0.5 - 6 - z * 22, 13 + i * -3, '#e0d0ff', 'center', 3); }
     ctx.globalAlpha = 1;
   }
@@ -1802,8 +2069,10 @@ function drawField() {
   list.push({ y: VIVI.y, f: drawCamp });
   list.push({ y: CORE.y, f: LV.boss === 'clock' ? drawBossCore : LV.boss === 'raven' ? drawRavenBoss : LV.boss === 'night' ? drawNightBoss : LV.boss === 'nox' ? drawNoxBoss
     : LV.boss === 'shade' || LV.ch === 13 ? drawThroneCore
+    : LV.ch === 14 ? drawIceCore : LV.ch === 15 ? drawMoonCore
     : LV.ch === 10 ? drawLanternCore : LV.ch === 11 ? drawCrystalCore : LV.ch === 12 ? drawVoidCore : drawCore });
   if (LV.sign) list.push({ y: LV.sign[1], f: drawSignpost });
+  if (G.walls) for (const w of G.walls.list) list.push({ y: w.y, f: () => drawSnowWall(w) });
   list.sort((a, b) => a.y - b.y);
   for (const o of list) o.f();
   for (const u of G.units) if (UNIT[u.type].air) drawUnit(u);
@@ -1811,6 +2080,7 @@ function drawField() {
   drawFx();
   drawVoidFx();
   drawStarFx();
+  drawWinterFx();
   drawFog();
   drawStorm();
   drawOwlFly();

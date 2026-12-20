@@ -6,9 +6,9 @@ let buttons = [];
 let state = 'title', story = null, demo = null;
 let hold = null, aim = null, info = null, showHelp = false, lastTouch = false;
 const pointer = { x: -999, y: -999, in: false, down: false };
-const NAMES = { owl: '咕咕', vivi: '維維', moen: '莫恩', clock: '鐘錶匠', raven: '渡鴉', master: '師父', night: '夢魘', nox: '諾克斯', shade: '小影' };
-const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2a8', raven: '#c4d4f0', master: '#ffe9b8', night: '#e6c8ff', nox: '#c8f4ff', shade: '#d4c8ff' };
-const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master', 'night', 'nox', 'shade'];
+const NAMES = { owl: '咕咕', vivi: '維維', moen: '莫恩', clock: '鐘錶匠', raven: '渡鴉', master: '師父', night: '夢魘', nox: '諾克斯', shade: '小影', yuki: '雪姬', cat: '月貓王' };
+const WHO_BG = { owl: '#ffd9a8', vivi: '#bcd0ff', moen: '#d9c8ff', clock: '#ffe2a8', raven: '#c4d4f0', master: '#ffe9b8', night: '#e6c8ff', nox: '#c8f4ff', shade: '#d4c8ff', yuki: '#d8f2ff', cat: '#e8d8ff' };
+const RIGHT_CHARS = ['moen', 'clock', 'raven', 'master', 'night', 'nox', 'shade', 'yuki', 'cat'];
 const LOSE_TIPS = [
   '鉗子蟹不怕齒輪砲塔，可是很怕鬧鐘炸彈。先點塔看看它打得穿硬殼嗎？',
   '飛龍只有發條弩炮打得到，還會噴火讓塔停擺。弩炮少的時候，就是派飛龍的好時機！',
@@ -143,7 +143,31 @@ const WIN_LINES = {
   '13-2': ['vivi', '小影學什麼，我就換什麼！影子森林通過了！'],
   '13-3': ['moen', '彗星砲的紅圈圈，只要不擠在一起就不怕。山頂就在前面了。'],
   '13-4': ['shade', '……原來，站在光旁邊，影子也會變得亮亮的。'],
+  '14-1': ['owl', '巨人一拳就把雪牆敲碎了咕！雪松小徑通過！'],
+  '14-2': ['vivi', '風雪再大，加速術也頂得過去！冰湖過去了！'],
+  '14-3': ['moen', '讓血厚的走前面擋冰柱，後面的就安全了。'],
+  '14-4': ['yuki', '……好暖和。原來，融化不是消失呀。'],
+  '15-1': ['owl', '天再黑，我都照得亮咕！屋頂上的路走完了！'],
+  '15-2': ['vivi', '分兩條路走，毛線球就撞不到大家了！'],
+  '15-3': ['moen', '順著牛奶河流過去，月亮就在前面了。'],
+  '15-4': ['cat', '……喵。原來月亮不是拿來吃的，是拿來一起看的。'],
 };
+const LOSE_TIPS14 = [
+  '雪牆要敲破才過得去：薑餅巨人、攻城槌、星殼龜敲得最快；小隻的夥伴敲很慢。',
+  '落雷、大地震、流星雨魔法、炸彈哥布林爆炸，都能直接打壞雪牆！終極魔法會把雪牆通通震碎。',
+  '會飛的夥伴、變透明的糖晶幽靈，可以直接越過雪牆；星之門也能把夥伴傳到牆的另一邊！',
+  '暴風雪的時候夥伴走得很慢，飛的更慢。看到「暴風雪要來了」就準備加速術。',
+  '冰柱塔只凍跑最前面的地面夥伴。讓血厚的夥伴走最前面，後面的就不會被凍住。',
+  '雙路線的冰湖，雪牆和風雪擋在哪條路，就換另一條路走！',
+];
+const LOSE_TIPS15 = [
+  '月蝕的時候塔看不見，還會偷襲！按 G 讓咕咕飛過去照亮，照到的塔就不能偷襲。',
+  '月蝕前天空會出現倒數。趁月蝕前先派一大隊，月蝕時就讓咕咕照路。',
+  '毛線球塔會沿著路往回滾，把一整排地面夥伴撞回去。派會飛的夥伴，牠就沒辦法了！',
+  '牛奶河往前流的時候夥伴跑超快，倒流的時候就先別派，等它往前流再一起衝。',
+  '月貓王的貓掌會把粉紅掌印裡的夥伴撥回去；星霧隱身躲得過，鏡盾騎士也擋得住。',
+  '月貓王張開護盾的時候，小影和雪姬會來幫忙讓塔停擺——那就是衝鋒的好時機！',
+];
 const LOSE_TIPS13 = [
   '看到地上的紅圈圈，流星 2 秒多後就會砸下來。被砸到的塔會停擺 3.5 秒，趁那時候派大隊衝過去！',
   '小影只模仿你「最後一次」用的魔法。她喊「我學會了」的三秒內，改用冰霜新星，她就只能凍住幾隻夥伴。',
@@ -294,6 +318,101 @@ Object.assign(STORIES, {
     ['owl', '小影本人就是核心！她會一直放影子魔法、叫流星雨，血少時張開影子護盾咕！'],
   ],
 });
+// 第十四章開場
+const INTRO14 = [
+  ['owl', '咕嗚……好冷！才一個晚上，整個世界都結冰了咕！'],
+  ['master', '北邊的霜雪之國，有一位雪姬。她讓雪一直下，不肯讓春天來。'],
+  ['yuki', '不准過來！春天一來，我的雪人朋友們就會融化不見了！'],
+  ['shade', '維維，我也一起去！影子在雪地上，看得最清楚了。'],
+  ['vivi', '雪姬，我們不是來搶走冬天的！可是大家都快凍僵了！'],
+  ['owl', '雪姬會在路上蓋雪牆，還會吹暴風雪。大家多穿一點咕！'],
+];
+// 第十五章開場
+const INTRO15 = [
+  ['yuki', '維維！你看天上，月亮……一天比一天小了！'],
+  ['owl', '咕！有一隻好大好大的黑貓，正在舔月亮！'],
+  ['cat', '喵～這塊牛奶餅乾好香喔。吃完了，就再也不用一個人看月亮了。'],
+  ['master', '月亮不見了，大家晚上就再也做不了好夢……這是最後的戰鬥了。'],
+  ['vivi', '大家，一起出發吧！把月亮還給天空！'],
+  ['owl', '月蝕的時候天會黑掉，塔會偷襲！按 G 叫我飛過去照亮咕！'],
+];
+Object.assign(STORIES, {
+  '14-1': [
+    ['owl', '雪松上都是雪……路上怎麼有一道冰牆咕？'],
+    ['yuki', '雪牆，長出來！不准你們再往前走了！'],
+    ['moen', '地上的夥伴要把雪牆敲破才過得去。巨人和攻城槌敲得最快。'],
+    ['vivi', '會飛的夥伴可以直接飛過去！落雷也能把牆劈碎！'],
+  ],
+  '14-2': [
+    ['vivi', '好大的冰湖……路分成兩條了。'],
+    ['yuki', '呼——暴風雪，吹起來吧！'],
+    ['moen', '暴風雪的時候，夥伴會走得很慢，天上飛的更慢。'],
+    ['owl', '看到雪花警告就用加速術，加速的夥伴不怕風雪咕！'],
+  ],
+  '14-3': [
+    ['owl', '洞頂上掛滿了冰柱……好像隨時會掉下來咕。'],
+    ['yuki', '冰柱塔！跑最前面的，先凍起來！'],
+    ['moen', '冰柱塔會凍住跑最前面的地面夥伴，巨大的夥伴只會凍一下下。'],
+    ['vivi', '那就讓星殼龜、魔像走前面，幫大家擋冰柱！'],
+  ],
+  '14-4': [
+    ['vivi', '雪姬！雪人朋友們融化以後，明年冬天還會再回來的！'],
+    ['yuki', '騙人！它們每一次都不見了，只剩下我一個！'],
+    ['shade', '我以前也以為，只有我一個人。可是維維一直都在。'],
+    ['yuki', '……我不要聽！全部、全部凍起來！'],
+    ['owl', '雪姬本人就是核心！雪牆、暴風雪一起來，血少時張開冰晶護盾咕！'],
+  ],
+  '15-1': [
+    ['owl', '月光下的屋頂……咦，月亮怎麼一下子不見了咕？'],
+    ['cat', '喵～月亮先躲起來一下。黑黑的，貓咪最喜歡了。'],
+    ['moen', '月蝕的時候，塔都藏進黑暗裡，還會偷襲。'],
+    ['vivi', '咕咕，看你的了！把塔照出來！'],
+  ],
+  '15-2': [
+    ['vivi', '到處都是毛線……這裡是月貓王的遊樂場！'],
+    ['cat', '毛線球滾過去喵！一整排撞回去！'],
+    ['moen', '毛線球塔會沿著路往回滾，把一整排地面夥伴撞回去。'],
+    ['owl', '夥伴不要排成一長條！派會飛的、或分兩條路走咕！'],
+  ],
+  '15-3': [
+    ['owl', '天上的銀河……流出來變成牛奶河了咕！'],
+    ['cat', '喵——牛奶河，倒著流！'],
+    ['moen', '河水一下往前流、一下倒流，還會有月蝕。'],
+    ['vivi', '順流的時候，大家一口氣衝過去！'],
+  ],
+  '15-4': [
+    ['vivi', '月貓王！月亮不是餅乾，是大家晚上一起看的燈！'],
+    ['cat', '……每天晚上，我都一個人坐在屋頂上看月亮。'],
+    ['cat', '把它吃掉的話，月亮就永遠是我的，我就不會一個人了。'],
+    ['nox', '我也想過把星星都拉進自己的地方。可是那樣，只會更孤單。'],
+    ['owl', '月貓王本人就是核心！貓掌會把一群夥伴撥回去，最後一戰了咕！'],
+  ],
+});
+const ENDING14 = [
+  ['yuki', '……我的雪牆，全部化掉了。'],
+  ['vivi', '雪姬，你看——（維維把自己的紅圍巾，圍在雪姬的脖子上）'],
+  ['yuki', '好暖和……可是，我是雪做的，會融化的。'],
+  ['master', '雪融化成水，水變成雲，雲到了冬天，又會變成雪。它們從來沒有離開過喔。'],
+  ['shade', '就像影子一樣。天黑的時候看不見，可是一直都在。'],
+  ['yuki', '……那，明年冬天，我可以再堆一次雪人嗎？大家一起？'],
+  ['vivi', '當然！我們每年都來陪你堆！'],
+  ['owl', '第十四章　完。春天的風吹來了……咦？天上的月亮，怎麼缺了一大塊咕？'],
+];
+const ENDING15 = [
+  ['cat', '……喵。月亮，好亮。'],
+  ['vivi', '月貓王，你為什麼想把月亮吃掉？'],
+  ['cat', '因為每天晚上，只有月亮陪我。我怕哪天它也不見了。'],
+  ['yuki', '我以前也是這樣，怕雪人朋友們不見。'],
+  ['shade', '我也是，怕永遠只能跟在後面。'],
+  ['nox', '我也是，在虛空裡一個人待了好久。'],
+  ['master', '所以呀，與其把月亮吃掉，不如邀大家一起來看月亮。'],
+  ['vivi', '月貓王，今天晚上，我們在屋頂上開茶會吧！月亮餅乾，大家一起吃！'],
+  ['cat', '喵！……一起？真的可以嗎？'],
+  ['moen', '當然。這裡的每一個人，都曾經是一個人。現在，我們是一起的。'],
+  ['owl', '月亮回到天上，又圓又亮。鐘錶匠、渡鴉、夢魘、諾克斯、小影、雪姬、月貓王……大家都來了咕！'],
+  ['vivi', '星帽小法師的冒險，到這裡就結束了。謝謝你，一路陪我走到這裡！'],
+  ['owl', '第十五章　完。全部的關卡都打完了！你就是真正的星帽小法師咕！'],
+];
 const ENDING13 = [
   ['shade', '……我輸了。流星，停下來了。'],
   ['vivi', '小影，你為什麼要把流星拉下來？'],
@@ -303,7 +422,7 @@ const ENDING13 = [
   ['master', '光和影子，本來就是一起的。'],
   ['vivi', '小影，回來吧！以後我們一起冒險！'],
   ['shade', '……嗯。這次，我要站在你旁邊，不是後面。'],
-  ['owl', '第十三章　完。流星雨變成了好漂亮的流星，大家一起許願咕！全部的關卡都打完了！'],
+  ['owl', '第十三章　完。流星雨變成了好漂亮的流星，大家一起許願咕！……咦，怎麼越來越冷了？'],
 ];
 const ENDING12 = [
   ['nox', '……我的門，關起來了。'],
@@ -349,6 +468,8 @@ function drawPortrait(who, x, y, r) {
   else if (who === 'master') { const s = r / 24; drawMaster(x, y + 88 * s + r * 0.3, s, T); }
   else if (who === 'night') { const s = r / 56; drawNightmare(x, y + 176 * s + r * 0.12, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'night' || state === 'story' && story && story.lines === ENDING11 }); }
   else if (who === 'nox') { const s = r / 40; drawNox(x, y + 158 * s, s, T, { sad: G && G.over === 'win' && LV.boss === 'nox' || state === 'story' && story && story.lines === ENDING12 }); }
+  else if (who === 'yuki') { const s = r / 30; drawYuki(x, y + 86 * s + r * 0.12, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'yuki' || state === 'story' && story && (story.lines === ENDING14 || story.lines === INTRO15 || story.lines === ENDING15) }); }
+  else if (who === 'cat') { const s = r / 50; drawMoonCat(x, y + 132 * s + r * 0.05, s, T, { noGlow: true, sad: G && G.over === 'win' && LV.boss === 'cat' || state === 'story' && story && story.lines === ENDING15 }); }
   else if (who === 'shade') { const s = r / 34; drawShade(x + 3 * s, y + 76 * s + r * 0.28, s, T, { sad: G && G.over === 'win' && LV.boss === 'shade' || state === 'story' && story && story.lines === ENDING13 }); }
   ctx.restore();
 }
@@ -456,11 +577,13 @@ function drawHUD() {
   for (const s of LOADOUT().map(id => SPELL[id])) { const x = 348 + 146 * s.cost / g.mpMax; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x - 1, 36, 2, 12); }
   panel(770, 8, 500, 56);
   drawPortrait(CH.foe, 804, 36, 21);
-  const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0 || (B.kind === 'night' && g.seal > 0) || !!B.hand || (B.kind === 'shade' && g.mimic && !!g.mimic.cast));
+  const B = g.boss, busy = B && (B.shield > 0 || B.wind > 0 || B.storm > 0 || (B.kind === 'night' && g.seal > 0) || !!B.hand || (B.kind === 'shade' && g.mimic && !!g.mimic.cast) || (B.kind === 'cat' && !!B.paw) || (B.kind === 'yuki' && g.bliz && g.bliz.on > 0));
   let label = CH.core;
   if (B && B.kind === 'clock') label = B.shield > 0 ? '鐘錶匠・齒輪護盾中！' : B.wind > 0 ? '鐘錶匠・上緊發條中！' : '鐘錶匠';
   else if (B && B.kind === 'raven') label = B.shield > 0 ? '渡鴉・夜帆護盾中！' : B.storm > 0 ? '渡鴉・黑羽風暴中！' : '渡鴉';
   else if (B && B.kind === 'nox') label = B.shield > 0 ? '諾克斯・虛空護盾中！' : B.hand ? '諾克斯・虛空之手！' : '諾克斯';
+  else if (B && B.kind === 'yuki') label = B.shield > 0 ? '雪姬・冰晶護盾中！' : g.bliz && g.bliz.on > 0 ? '雪姬・暴風雪！' : '雪姬';
+  else if (B && B.kind === 'cat') label = B.shield > 0 ? '月貓王・月光護盾中！' : B.paw ? '月貓王・貓貓拳！' : '月貓王';
   else if (B && B.kind === 'shade') label = B.shield > 0 ? '小影・影子護盾中！' : g.mimic && g.mimic.cast ? '小影・影子魔法！' : '小影';
   else if (B) label = B.shield > 0 ? '夢魘・荊棘護盾中！' : g.seal > 0 ? '夢魘・封印魔法中！' : '夢魘';
   txt(label, 836, 23, 13, busy ? '#ffd88a' : '#ffffff', 'left');
@@ -510,6 +633,11 @@ function drawCard(type, i) {
   txt(String(i + 1), x + 16, y + 17.5, 12, '#ffffff');
   const lv = ulv(type);
   if (lv > 1) for (let k = 0; k < lv; k++) drawStar(x + 14 + k * 15, y + 56, 6.5, lv >= 3 ? '#ffe46b' : '#fff6c0', OUT, 1.5);
+  if (D.copy && !locked) {                              // 小影：右下角顯示會變成誰
+    const to = G.lastSent || 'bandit';
+    circ(x + w - 20, y + 48, 15); fillStroke('#efe6ff', 2);
+    ctx.save(); circ(x + w - 20, y + 48, 13); ctx.clip(); ctx.globalAlpha = 0.85; drawUnitIcon(to, x + w - 20, y + 60, 0.42); ctx.restore();
+  }
   if (!locked && !afford) { rrect(x, y, w, h, 14); ctx.fillStyle = 'rgba(40,28,70,.28)'; ctx.fill(); }
   if (locked) {
     rrect(x, y, w, h, 14); ctx.fillStyle = 'rgba(30,22,58,.7)'; ctx.fill();
@@ -806,6 +934,8 @@ function enterLevel(i) {
   else if (LEVELS[i].ch === 11 && !save.seenIntro11) playStory(INTRO11, () => { save.seenIntro11 = true; writeSave(); go(); });
   else if (LEVELS[i].ch === 12 && !save.seenIntro12) playStory(INTRO12, () => { save.seenIntro12 = true; writeSave(); go(); });
   else if (LEVELS[i].ch === 13 && !save.seenIntro13) playStory(INTRO13, () => { save.seenIntro13 = true; writeSave(); go(); });
+  else if (LEVELS[i].ch === 14 && !save.seenIntro14) playStory(INTRO14, () => { save.seenIntro14 = true; writeSave(); go(); });
+  else if (LEVELS[i].ch === 15 && !save.seenIntro15) playStory(INTRO15, () => { save.seenIntro15 = true; writeSave(); go(); });
   else go();
 }
 function goTitle() {
@@ -839,7 +969,7 @@ function drawResult() {
   ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
   const x = 320, y = 96, w = 640, h = 520;
   rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
-  const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : CH.n === 11 ? '永夜降臨了……' : CH.n === 12 ? '星光熄滅了……' : CH.n === 13 ? '流星雨落完了……' : '午夜鐘響了……';
+  const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : CH.n === 11 ? '永夜降臨了……' : CH.n === 12 ? '星光熄滅了……' : CH.n === 13 ? '流星雨落完了……' : CH.n === 14 ? '大雪封山了……' : CH.n === 15 ? '月亮被吃掉了……' : '午夜鐘響了……';
   txt(title, W / 2, y + 56, 44, win ? '#ff8fb8' : '#a89ad8', 'center', 9);
   for (let i = 0; i < 3; i++) {
     const got = i < G.stars, pop = got ? Math.min(1, Math.max(0, (G.endT - 1.6 - i * 0.25) * 4)) : 1;
@@ -887,9 +1017,9 @@ function drawResult() {
     drawPortrait(who, x + 84, y + 364, 30);
     wrapText('「' + line + '」', x + 128, y + 350, w - 190, 22, 17, OUT);
     const next = LEVELS[G.level + 1];
-    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : CH.n === 10 ? '十' : CH.n === 11 ? '十一' : CH.n === 12 ? '十二' : '十三') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
+    txt(next && next.ch === LV.ch ? '下一' + lvWord(G.level) + '：' + lvTitle(G.level + 1) : '第' + (CH.n === 9 ? '九' : CH.n === 10 ? '十' : CH.n === 11 ? '十一' : CH.n === 12 ? '十二' : CH.n === 13 ? '十三' : CH.n === 14 ? '十四' : '十五') + '章的最後一關！', x + 128, y + 392, 13, '#8a6a9a', 'left');
   } else {
-    const tips = CH.n === 10 ? LOSE_TIPS10 : CH.n === 11 ? LOSE_TIPS11 : CH.n === 12 ? LOSE_TIPS12 : CH.n === 13 ? LOSE_TIPS13 : LOSE_TIPS;
+    const tips = CH.n === 10 ? LOSE_TIPS10 : CH.n === 11 ? LOSE_TIPS11 : CH.n === 12 ? LOSE_TIPS12 : CH.n === 13 ? LOSE_TIPS13 : CH.n === 14 ? LOSE_TIPS14 : CH.n === 15 ? LOSE_TIPS15 : LOSE_TIPS;
     drawPortrait('moen', x + 84, y + 364, 30);
     wrapText('小提示：' + tips[(G.tipIdx || 0) % tips.length], x + 128, y + 350, w - 190, 22, 16, OUT);
   }
@@ -901,7 +1031,9 @@ function drawResult() {
       else if (CH.n === 10) playStory(ENDING10, () => { save.seenEnd10 = true; save.sel = chFirst(11); writeSave(); goLevels(); });
       else if (CH.n === 11) playStory(ENDING11, () => { save.seenEnd11 = true; save.sel = chFirst(12); writeSave(); goLevels(); });
       else if (CH.n === 12) playStory(ENDING12, () => { save.seenEnd12 = true; save.sel = chFirst(13); writeSave(); goLevels(); });
-      else playStory(ENDING13, () => { save.seenEnd13 = true; writeSave(); goLevels(); });
+      else if (CH.n === 13) playStory(ENDING13, () => { save.seenEnd13 = true; save.sel = chFirst(14); writeSave(); goLevels(); });
+      else if (CH.n === 14) playStory(ENDING14, () => { save.seenEnd14 = true; save.sel = chFirst(15); writeSave(); goLevels(); });
+      else playStory(ENDING15, () => { save.seenEnd15 = true; writeSave(); goLevels(); });
     }, '#ffe46b');
     bigButton(x + w - 310, by, 270, 62, '再玩一次', () => { SFX.click(); startGame(); });
   } else if (win) {
@@ -1001,7 +1133,7 @@ function drawTitle() {
   txt('星帽小法師', W / 2, 118, 34, '#ffc2e8', 'center', 9);
   txt('午夜前的反攻', W / 2, 192, 76, '#ffe46b', 'center', 13);
   drawStar(W / 2 - 262, 168, 16, '#fff6c0', OUT, 3); drawStar(W / 2 + 268, 214, 12, '#fff6c0', OUT, 3);
-  txt(save.unlocked > chFirst(13) ? '第九章～第十三章・從發條鐘塔一路打到流星之巔' : save.unlocked > chFirst(12) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心・第十二章　虛空裂縫' : save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
+  txt(save.unlocked > chFirst(15) ? '第九章～第十五章・從發條鐘塔一路打到月亮奶盤' : save.unlocked > chFirst(14) ? '第九章～第十四章・從發條鐘塔一路打到霜雪之國' : save.unlocked > chFirst(13) ? '第九章～第十三章・從發條鐘塔一路打到流星之巔' : save.unlocked > chFirst(12) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心・第十二章　虛空裂縫' : save.unlocked > chFirst(11) ? '第九章　發條鐘塔・第十章　夢之彼岸・第十一章　夢魘之心' : save.unlocked > chFirst(10) ? '第九章　發條鐘塔・第十章　夢之彼岸' : '第九章　發條鐘塔', W / 2, 258, 20, '#ffffff', 'center', 6);
   bigButton(W / 2 - 170, 318, 340, 84, '開始進攻！', () => {
     SFX.click();
     if (!save.seenIntro) playStory(INTRO, () => { save.seenIntro = true; writeSave(); goLevels(); });
@@ -1093,6 +1225,26 @@ function drawPeakMap() {
   }
   ctx.globalAlpha = 1;
 }
+// 第十四章的選關背景：雪山上的冰晶宮，一直在下雪
+function drawSnowMap() {
+  ctx.beginPath(); ctx.moveTo(260, 660); ctx.lineTo(520, 220); ctx.lineTo(640, 120); ctx.lineTo(760, 220); ctx.lineTo(1020, 660); ctx.closePath(); fillStroke('#c8dcf2', 5);
+  ctx.beginPath(); ctx.moveTo(520, 220); ctx.lineTo(640, 120); ctx.lineTo(760, 220); ctx.lineTo(700, 240); ctx.lineTo(640, 210); ctx.lineTo(580, 245); ctx.closePath(); ctx.fillStyle = '#ffffff'; ctx.fill();
+  drawGlow(640, 92, 120, '#9fe6ff', 0.3 + Math.sin(T * 2) * 0.05);
+  for (const [x, h, w] of [[-30, 60, 10], [30, 60, 10], [0, 90, 13]]) { ctx.beginPath(); ctx.moveTo(640 + x - w, 128); ctx.lineTo(640 + x - w, 128 - h + w); ctx.lineTo(640 + x, 128 - h); ctx.lineTo(640 + x + w, 128 - h + w); ctx.lineTo(640 + x + w, 128); ctx.closePath(); fillStroke(save.seenEnd14 ? '#fff6d8' : '#e8f8ff', 3); }
+  ctx.fillStyle = 'rgba(255,255,255,.8)';
+  for (let i = 0; i < 50; i++) { const k = (T * (0.05 + rnd(i + 3201) * 0.05) + rnd(i + 3211)) % 1; circ((rnd(i + 3221) * W + k * 80) % W, k * H, 1.4 + rnd(i) * 1.6); ctx.fill(); }
+}
+// 第十五章的選關背景：屋頂上的大月亮，月貓王的影子坐在月亮前面
+function drawMoonMap() {
+  const full = !!save.seenEnd15;
+  drawGlow(640, 150, 220, '#fff0b8', 0.35);
+  circ(640, 150, 90); fillStroke('#fff0b8', 5);
+  if (!full) { circ(700, 120, 70); ctx.fillStyle = '#100a2a'; ctx.fill(); }
+  ctx.save(); ctx.globalAlpha = 0.9; drawMoonCat(600, 240, 0.55, T, { noGlow: true, sad: full }); ctx.restore();
+  ctx.fillStyle = '#1a1438'; ctx.beginPath(); ctx.moveTo(300, 260); ctx.lineTo(980, 260); ctx.lineTo(1040, 660); ctx.lineTo(240, 660); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,240,.08)'; ctx.lineWidth = 3;
+  for (let y = 280; y < 660; y += 34) { ctx.beginPath(); ctx.moveTo(300 - (y - 260) * 0.15, y); ctx.lineTo(980 + (y - 260) * 0.15, y); ctx.stroke(); }
+}
 function drawHeartMap() {
   const beat = 1 + Math.max(0, Math.sin(T * 3)) * 0.04;
   drawGlow(640, 110, 230, '#ff4aa8', 0.22 + Math.sin(T * 3) * 0.05);
@@ -1115,13 +1267,15 @@ function drawHeartMap() {
 }
 function chLevels(ch) { return LEVELS.map((L, i) => i).filter(i => LEVELS[i].ch === ch); }
 function drawLevels() {
-  const L = LEVELS[save.sel], chN = L.ch, C = CHAPTERS[chN], list = chLevels(chN), ten = chN === 10, ele = chN === 11, vd = chN === 12, pk = chN === 13;
+  const L = LEVELS[save.sel], chN = L.ch, C = CHAPTERS[chN], list = chLevels(chN), ten = chN === 10, ele = chN === 11, vd = chN === 12, pk = chN === 13, sn = chN === 14, mn = chN === 15;
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, ten ? '#0d1a3a' : ele ? '#1a0a2a' : vd ? '#04041a' : pk ? '#0e0a24' : '#120d30'); sky.addColorStop(1, ten ? '#1f3a5c' : ele ? '#3a1848' : vd ? '#1a1a4a' : pk ? '#3a2a5a' : '#2b2150');
+  sky.addColorStop(0, sn ? '#1a2a50' : mn ? '#08061e' : ten ? '#0d1a3a' : ele ? '#1a0a2a' : vd ? '#04041a' : pk ? '#0e0a24' : '#120d30'); sky.addColorStop(1, sn ? '#5a7aa8' : mn ? '#2a1e4a' : ten ? '#1f3a5c' : ele ? '#3a1848' : vd ? '#1a1a4a' : pk ? '#3a2a5a' : '#2b2150');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   for (let i = 0; i < 70; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.6})`; circ(rnd(i + 40) * W, rnd(i + 90) * H * (ten ? 0.45 : 0.8), 1 + rnd(i) * 1.2); ctx.fill(); }
   ctx.beginPath(); ctx.arc(1150, 110, 40, 0.5 * Math.PI, 1.5 * Math.PI); ctx.arc(1164, 110, 34, 1.5 * Math.PI, 0.5 * Math.PI, true); ctx.closePath(); ctx.fillStyle = '#fff0b8'; ctx.fill();
-  if (pk) drawPeakMap();
+  if (sn) drawSnowMap();
+  else if (mn) drawMoonMap();
+  else if (pk) drawPeakMap();
   else if (vd) drawVoidMap();
   else if (ele) drawHeartMap();
   else if (!ten) {
@@ -1132,11 +1286,12 @@ function drawLevels() {
     ell(640, 624, 300, 26); ctx.fillStyle = 'rgba(10,4,30,.5)'; ctx.fill();
   } else drawLighthouseMap();
   // 章節分頁
-  [9, 10, 11, 12, 13].forEach((n, k) => {
-    const x = 60 + k * 92, y = 26, w = 86, h = 44, on = n === chN, locked = save.unlocked <= chFirst(n), hv = !locked && hovered(x, y, w, h);
+  [9, 10, 11, 12, 13, 14, 15].forEach((n, k) => {
+    const x = 60 + k * 68, y = 26, w = 63, h = 44, on = n === chN, locked = save.unlocked <= chFirst(n), hv = !locked && hovered(x, y, w, h);
     rrect(x, y, w, h, 16); fillStroke(on ? '#ffe46b' : locked ? '#5a5078' : hv ? '#ffffff' : '#d9cfe8', on ? 4 : 3);
-    txt(n === 9 ? '第九章' : n === 10 ? '第十章' : n === 11 ? '第十一章' : n === 12 ? '第十二章' : '第十三章', x + (locked ? 34 : w / 2), y + h / 2 + 1, n >= 11 ? (locked ? 12 : 15) : locked ? 15 : 17, locked ? '#d0c8e0' : OUT);
-    if (locked) drawLock(x + w - 16, y + h / 2, 0.65);
+    const CN = ['九', '十', '十一', '十二', '十三', '十四', '十五'][k];
+    if (locked) { drawLock(x + w / 2, y + h / 2 - 4, 0.6); txt(CN, x + w / 2, y + h - 8, 11, '#d0c8e0'); }
+    else { txt('第' + CN + '章', x + w / 2, y + h / 2 + 1, CN.length > 1 ? 13 : 15, OUT); }
     hit(x, y, w, h, () => {
       if (locked) { SFX.fizzle(); return; }
       if (n === chN) return;
@@ -1152,7 +1307,7 @@ function drawLevels() {
     const x = 60, y = 216 + i * 66, w = 300, h = 54, on = save.diff === k, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 20); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', 4);
     txt(DIFF[k].name, x + 70, y + h / 2 + 1, 22, OUT);
-    txt(k === 'easy' ? '慢慢學' : k === 'normal' ? '剛剛好' : ten ? '渡鴉全力' : ele ? '永夜模式' : vd ? '虛空全力' : pk ? '影子全力' : '夢魘全力', x + 210, y + h / 2 + 1, 14, '#6a5a7a');
+    txt(k === 'easy' ? '慢慢學' : k === 'normal' ? '剛剛好' : sn ? '雪姬全力' : mn ? '月貓全力' : ten ? '渡鴉全力' : ele ? '永夜模式' : vd ? '虛空全力' : pk ? '影子全力' : '夢魘全力', x + 210, y + h / 2 + 1, 14, '#6a5a7a');
     hit(x, y, w, h, () => { save.diff = k; writeSave(); SFX.click(); });
   });
   drawOwl(110, 600, T, 0, 1.2);
@@ -1160,11 +1315,11 @@ function drawLevels() {
   // 樓層／站
   const selK = list.indexOf(save.sel);
   { const r = floorRect(selK); drawGlow(r.x + r.w / 2, r.y + r.h / 2, 230, '#ffe46b', 0.35 + Math.sin(T * 3) * 0.08); }
-  const names = ten ? ['海岸', '棧橋', '森林'] : ele ? ['夢境第一重', '夢境第二重', '夢境第三重'] : vd ? ['第一道裂縫', '第二道裂縫', '第三道裂縫'] : pk ? ['山腳', '半山腰', '快到山頂'] : ['前庭', '一樓', '二樓', '三樓'];
+  const names = sn ? ['雪松林', '湖邊', '洞窟深處'] : mn ? ['屋頂', '迷宮', '銀河'] : ten ? ['海岸', '棧橋', '森林'] : ele ? ['夢境第一重', '夢境第二重', '夢境第三重'] : vd ? ['第一道裂縫', '第二道裂縫', '第三道裂縫'] : pk ? ['山腳', '半山腰', '快到山頂'] : ['前庭', '一樓', '二樓', '三樓'];
   list.forEach((i, k) => {
     const Li = LEVELS[i], r = floorRect(k), locked = i >= save.unlocked, sel = save.sel === i, hv = !locked && hovered(r.x, r.y, r.w, r.h);
     rrect(r.x, r.y, r.w, r.h, 16); fillStroke(locked ? '#5a5078' : sel ? '#fff2b0' : hv ? '#ffffff' : '#fff6e8', sel ? 5 : 3.5);
-    circ(r.x + 40, r.y + r.h / 2, 26); fillStroke(locked ? '#7a7090' : Li.boss ? '#ff8fb8' : ten ? '#9fd8ff' : ele ? '#e0a8ff' : vd ? '#7af0ff' : pk ? '#ffd08a' : '#c9a8ff', 3);
+    circ(r.x + 40, r.y + r.h / 2, 26); fillStroke(locked ? '#7a7090' : Li.boss ? '#ff8fb8' : sn ? '#bfe8ff' : mn ? '#fff0b8' : ten ? '#9fd8ff' : ele ? '#e0a8ff' : vd ? '#7af0ff' : pk ? '#ffd08a' : '#c9a8ff', 3);
     txt(String(k + 1), r.x + 40, r.y + r.h / 2 + 1, 24, locked ? '#d0c8e0' : OUT);
     if (locked) {
       drawLock(r.x + r.w - 50, r.y + r.h / 2, 1);
@@ -1188,7 +1343,7 @@ function drawLevels() {
   txt('第 ' + lvNum(save.sel) + ' ' + lvWord(save.sel), px + 24, py + 32, 16, '#c9b8e8', 'left');
   txt(L.name, px + 24, py + 68, 32, '#ffe46b', 'left', 6);
   wrapText(L.special, px + 24, py + 108, pw - 48, 22, 16, '#ffffff');
-  txt(ten ? '渡鴉的塔' : vd ? '諾克斯的塔' : pk ? '小影的塔' : '夢魘的塔', px + 24, py + 168, 14, '#c9b8e8', 'left');
+  txt(ten ? '渡鴉的塔' : vd ? '諾克斯的塔' : pk ? '小影的塔' : sn ? '雪姬的塔' : mn ? '月貓王的塔' : '夢魘的塔', px + 24, py + 168, 14, '#c9b8e8', 'left');
   const tstep = Math.min(46, (pw - 70) / Math.max(1, L.towers.length - 1)), tsc = tstep < 46 ? 0.42 : 0.48;
   L.towers.forEach((type, i) => {
     ctx.save(); ctx.translate(px + 40 + i * tstep, py + 230); ctx.scale(tsc, tsc);
@@ -1207,9 +1362,9 @@ function drawLevels() {
   bigButton(40, 34 + 600, 150, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
-  coinPill(530, 26);
+  coinPill(560, 26);
   drawTeamStrip(470, 636);
-  const msg = pk ? (save.seenEnd13 ? '全部完成！你就是真正的星帽小法師！' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
+  const msg = mn ? (save.seenEnd15 ? '全部完成！你就是真正的星帽小法師！' : '') : sn ? (save.seenEnd14 ? '第十四章完成！上面的「第十五章」可以前往月蝕之夜' : '') : pk ? (save.seenEnd13 ? '第十三章完成！上面的「第十四章」可以前往霜雪之國' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
   roundBtn(1236, 40, 24, 'sound', toggleSound);
   secret('moon', 1100, 64, 96, 96, () => {
@@ -1353,11 +1508,12 @@ function shopFooter() {
 }
 // 夥伴分頁：買新夥伴、決定出戰隊伍
 function drawShopUnits(list) {
-  if (list === REWARD_UNITS) drawRoadmap(60, 366);
-  const cmp = list === REWARD_UNITS && list.length > 6;      // 冒險夥伴超過 6 位：一排 8 張小卡
+  const cmp = list === REWARD_UNITS && list.length > 6;      // 冒險夥伴超過 6 位：一排小卡
+  const tiny = cmp && list.length > 8, step = tiny ? Math.floor(1160 / list.length) : 145;
+  if (list === REWARD_UNITS) drawRoadmap(60, tiny ? 384 : 366);
   list.forEach((type, i) => {
     const D = UNIT[type], col = cmp ? i : i % 6, row = cmp ? 0 : Math.floor(i / 6);
-    const x = 60 + col * (cmp ? 145 : 196) + (row ? 98 : 0), y = 136 + row * 228, w = cmp ? 138 : 184, h = 216;
+    const x = 60 + col * (cmp ? step : 196) + (row ? 98 : 0), y = 136 + row * 228, w = cmp ? step - 7 : 184, h = tiny ? 236 : 216;
     const owned = save.units.includes(type), inTeam = save.team.includes(type), slot = save.team.indexOf(type), rw = rewardOf('unit', type);
     const fl = shopFlash[type] > 0, hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(fl ? '#fffbe0' : inTeam ? '#fff2b0' : owned ? '#fff6e8' : '#e4dcef', inTeam ? 4.5 : 3);
@@ -1369,9 +1525,10 @@ function drawShopUnits(list) {
     ctx.restore();
     if (inTeam) { circ(x + 22, y + 22, 13); fillStroke(OUT, 0); txt(String(slot + 1), x + 22, y + 22.5, 15, '#ffe46b'); }
     if (owned) { const lv = Math.max(1, save.ulv[type] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
-    txt(D.name, x + w / 2, y + 96, cmp ? 17 : 18, OUT);
-    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, cmp ? 11 : 12, '#3f9a45');
-    if (cmp) wrapText(udesc(type), x + 8, y + 134, w - 16, 13, 11, '#5a4a6a');
+    txt(D.name, x + w / 2, y + 96, tiny ? 16 : cmp ? 17 : 18, OUT);
+    txt(`${D.cost} 糖晶・+${D.eco}` + (D.unlock ? `・${fmtClock(D.unlock)}` : ''), x + w / 2, y + 117, tiny ? 10 : cmp ? 11 : 12, '#3f9a45');
+    if (tiny) wrapText(udesc(type), x + 6, y + 132, w - 12, 12.5, 10.5, '#5a4a6a');
+    else if (cmp) wrapText(udesc(type), x + 8, y + 134, w - 16, 13, 11, '#5a4a6a');
     else wrapText(udesc(type), x + 12, y + 136, w - 24, 15, 12, '#5a4a6a');
     // 底部按鈕
     const bx = x + (cmp ? 8 : 12), by = y + h - 2, bw = w - (cmp ? 16 : 24);
@@ -1383,12 +1540,12 @@ function drawShopUnits(list) {
       act = () => { if (buyUnit(type)) { SFX.star(); shopFlash[type] = 0.4; } else SFX.fizzle(); };
     } else if (inTeam) { label = '上場中'; color = '#7be38a'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
     else { label = '休息中'; color = '#fff6e8'; act = () => { if (toggleTeam(type)) SFX.click(); else SFX.fizzle(); }; }
-    const tw = owned ? (cmp ? 62 : 78) : bw;                            // 有了以後：左邊上場／休息，右邊升級
+    const tw = owned ? (tiny ? 52 : cmp ? 62 : 78) : bw;                            // 有了以後：左邊上場／休息，右邊升級
     rrect(bx, by - 30 + 4, tw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
     rrect(bx, by - 30, tw, 34, 14); fillStroke(color, 3);
-    if (!owned && rw) txt(label, bx + tw / 2, by - 12, cmp ? 12 : 14, '#6a5a80');
+    if (!owned && rw) txt(label, bx + tw / 2, by - 12, tiny ? 11 : cmp ? 12 : 14, '#6a5a80');
     else if (!owned) { drawCoin(bx + bw / 2 - 34, by - 13, 10); txt(String(D.shop), bx + bw / 2 + 8, by - 12, 17, OUT); }
-    else txt(label, bx + tw / 2, by - 12, cmp ? 13 : 15, OUT);
+    else txt(label, bx + tw / 2, by - 12, tiny ? 12 : cmp ? 13 : 15, OUT);
     if (!owned && rw) { drawLock(x + w - 26, y + 26, 0.8); }
     hit(x, y, w, h + 6, act);
     buttons[buttons.length - 1].label = (owned ? '隊伍' : rw ? '鎖' : '買') + D.name;
@@ -1396,7 +1553,7 @@ function drawShopUnits(list) {
       const ux = bx + tw + 8, uw = bw - tw - 8, lv = Math.max(1, save.ulv[type] | 0), full = lv >= 3, uh = hovered(ux, by - 30, uw, 34);
       rrect(ux, by - 30 + 4, uw, 34, 14); ctx.fillStyle = OUT; ctx.fill();
       rrect(ux, by - 30 - (uh ? 2 : 0), uw, 34, 14); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 3);
-      txt(full ? (cmp ? '滿級' : '★ 滿級') : '升級', ux + uw / 2, by - 12 - (uh ? 2 : 0), cmp ? 13 : 15, OUT);
+      txt(full ? (tiny ? '★' : cmp ? '滿級' : '★ 滿級') : (tiny ? '升' : '升級'), ux + uw / 2, by - 12 - (uh ? 2 : 0), cmp ? 13 : 15, OUT);
       hit(ux, by - 30, uw, 34, () => { upPanel = type; SFX.click(); });
       buttons[buttons.length - 1].label = '升級' + D.name;
     }
@@ -1439,8 +1596,9 @@ function drawRoadmap(x, y) {
     else drawSpellIcon(SPELL[r.spell].icon, cx, cy, 1.15 * k);
     ctx.restore();
     if (!got) drawLock(cx + cr * 0.65, cy - cr * 0.65, 0.5);
-    txt(r.at, cx, cy + cr + 16, 14, got ? '#ffe46b' : '#a89ab8');
-    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + cr + 36, step < 80 ? 11 : 12, got ? '#ffffff' : '#a89ab8');
+    const lo = step < 70 && i % 2 ? 30 : 0;                       // 太擠的時候，名字上下錯開
+    txt(r.at, cx, cy + cr + 16 + lo, step < 70 ? 12 : 14, got ? '#ffe46b' : '#a89ab8');
+    txt(r.unit ? UNIT[r.unit].name : SPELL[r.spell].name, cx, cy + cr + 32 + lo, step < 80 ? 11 : 12, got ? '#ffffff' : '#a89ab8');
     txt(r.unit ? '夥伴' : '魔法', cx, cy - cr - 12, 11, r.unit ? '#ffb0d0' : '#9fe6ff');
   });
 }
@@ -1456,8 +1614,8 @@ function toggleSpell(id) {
 function drawSpellBook() {
   markSeen(SPELLS.filter(S => spellOwned(S.id)).map(S => S.id));
   SPELLS.forEach((S, i) => {
-    const per = SPELLS.length > 10 ? 6 : 5, sw = per === 6 ? 196 : 236;
-    const col = i % per, row = Math.floor(i / per), x = 60 + col * sw + (row ? sw / 2 : 0), y = 124 + row * 232, w = sw - 12, h = per === 6 ? 224 : 212, nar = per === 6;
+    const per = SPELLS.length > 12 ? 7 : SPELLS.length > 10 ? 6 : 5, sw = per === 7 ? 166 : per === 6 ? 196 : 236;
+    const col = i % per, row = Math.floor(i / per), x = 60 + col * sw + (row ? sw / 2 : 0), y = 124 + row * 232, w = sw - 12, h = per >= 6 ? 224 : 212, nar = per >= 6, nn = per === 7;
     const own = spellOwned(S.id), slot = save.spells.indexOf(S.id), on = slot >= 0, rw = rewardOf('spell', S.id), hv = hovered(x, y, w, h);
     rrect(x, y, w, h, 18); fillStroke(on ? '#fff2b0' : own ? '#fff6e8' : '#e4dcef', on ? 4.5 : 3);
     if (hv && own) { rrect(x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe46b'; ctx.stroke(); }
@@ -1467,10 +1625,11 @@ function drawSpellBook() {
     if (!own) drawLock(x + w - 28, y + 28, 0.8);
     txt(S.name, x + w / 2, y + 108, 19, OUT);
     txt(S.cost + ' 魔力・冷卻 ' + spellCd(S.id) + ' 秒', x + w / 2, y + 130, 12, '#3f7ab0');
-    if (nar) wrapText(S.desc, x + 12, y + 148, w - 24, 14, 11, '#5a4a6a');
+    if (nn) wrapText(S.desc, x + 8, y + 146, w - 16, 12.5, 10.5, '#5a4a6a');
+    else if (nar) wrapText(S.desc, x + 12, y + 148, w - 24, 14, 11, '#5a4a6a');
     else wrapText(S.desc, x + 14, y + 150, w - 28, 15, 12, '#5a4a6a');
     if (own) { const lv = Math.max(1, save.slv[S.id] | 0); for (let k = 0; k < 3; k++) drawStar(x + w - 58 + k * 18, y + 22, 7.5, k < lv ? '#ffe46b' : '#ddd4e6', OUT, 1.8); }
-    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? (nar ? 86 : 112) : w - 28;
+    const label = !own ? '過 ' + rw.at + ' 就會學會' : on ? '帶上場' : '放在書裡', tw = own ? (nn ? 72 : nar ? 86 : 112) : w - 28;
     rrect(x + 14, y + h - 36, tw, 28, 12); fillStroke(!own ? '#ddd4e6' : on ? '#7be38a' : '#ffffff', 2.5);
     txt(label, x + 14 + tw / 2, y + h - 21, 14, own ? OUT : '#6a5a80');
     hit(x, y, w, h, () => { if (toggleSpell(S.id)) SFX.click(); else SFX.fizzle(); });
@@ -1478,7 +1637,7 @@ function drawSpellBook() {
     if (own) {
       const ux = x + 14 + tw + 8, uw = w - 28 - tw - 8, uy = y + h - 36, full = (save.slv[S.id] | 0) >= 3, uh = hovered(ux, uy, uw, 28);
       rrect(ux, uy - (uh ? 2 : 0), uw, 28, 12); fillStroke(full ? '#ffd0e8' : '#bfe8ff', 2.5);
-      txt(full ? '★ 滿級' : '升級', ux + uw / 2, uy + 15 - (uh ? 2 : 0), 14, OUT);
+      txt(full ? (nn ? '滿級' : '★ 滿級') : '升級', ux + uw / 2, uy + 15 - (uh ? 2 : 0), 14, OUT);
       hit(ux, uy, uw, 28, () => { spUpPanel = S.id; SFX.click(); });
       buttons[buttons.length - 1].label = '升級魔法' + S.name;
     }
@@ -1670,7 +1829,9 @@ function drawStory() {
   else if (right === 'master') drawMaster(1040, 548, 1.75, T);
   else if (right === 'night') drawNightmare(1040, 560, 1.25, T, { sad: L === ENDING11 });
   else if (right === 'nox') drawNox(1040, 505, 1.3, T, { sad: L === ENDING12 });
-  else if (right === 'shade') drawShade(1040, 548, 1.6, T, { sad: L === ENDING13 });
+  else if (right === 'shade') drawShade(1040, 548, 1.6, T, { sad: L === ENDING13 || LEVELS[LV_IDX].ch >= 14 });
+  else if (right === 'yuki') drawYuki(1040, 548, 1.75, T, { sad: L === ENDING14 || LEVELS[LV_IDX].ch >= 15 });
+  else if (right === 'cat') drawMoonCat(1040, 560, 1.35, T, { sad: L === ENDING15 });
   else drawMoen(1040, 548, 1.35, T);
   ctx.globalAlpha = 1;
   rrect(140, 524, 1000, 160, 24); fillStroke('#fff6e8', 5);
