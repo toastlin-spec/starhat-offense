@@ -950,11 +950,11 @@ const SUIT_FX = {
   kitty:     { name: '貓掌印', shape: 'paw',     colors: ['#fff4b0', '#ff9fc8', '#e8d0f8'], g: 0.5, ring: '#fff0b8', amb: 1 },
 };
 function suitFx() { return G && save ? SUIT_FX[save.outfit] || null : null; }
-function suitBurst(fx, x, y, n, sp) {
-  if (G.parts.length > 700) return;
+function suitBurst(fx, x, y, n, sp, arr = G.parts) {
+  if (arr.length > 700) return;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, v = sp * (fx.sp || 1) * (0.3 + Math.random() * 0.7);
-    G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.7 + Math.random() * 0.6, max: 1.2, size: 4 + Math.random() * 3,
+    arr.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.7 + Math.random() * 0.6, max: 1.2, size: 4 + Math.random() * 3,
       color: fx.colors[i % fx.colors.length], shape: fx.shape, g: fx.g, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 8 });
   }
 }

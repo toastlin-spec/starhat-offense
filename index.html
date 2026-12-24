@@ -2173,11 +2173,11 @@ const SUIT_FX = {
   kitty:     { name: '貓掌印', shape: 'paw',     colors: ['#fff4b0', '#ff9fc8', '#e8d0f8'], g: 0.5, ring: '#fff0b8', amb: 1 },
 };
 function suitFx() { return G && save ? SUIT_FX[save.outfit] || null : null; }
-function suitBurst(fx, x, y, n, sp) {
-  if (G.parts.length > 700) return;
+function suitBurst(fx, x, y, n, sp, arr = G.parts) {
+  if (arr.length > 700) return;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, v = sp * (fx.sp || 1) * (0.3 + Math.random() * 0.7);
-    G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.7 + Math.random() * 0.6, max: 1.2, size: 4 + Math.random() * 3,
+    arr.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.7 + Math.random() * 0.6, max: 1.2, size: 4 + Math.random() * 3,
       color: fx.colors[i % fx.colors.length], shape: fx.shape, g: fx.g, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 8 });
   }
 }
@@ -7475,6 +7475,7 @@ function drawLevels() {
   });
   drawOwl(110, 600, T, 0, 1.2);
   drawWizard(236, 610, 1.2, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
+  bigButton(60, 420, 118, 42, '換裝室', () => { SFX.click(); goWardrobe('levels'); }, '#fff6e8', 16);
   // 樓層／站
   const selK = list.indexOf(save.sel);
   { const r = floorRect(selK); drawGlow(r.x + r.w / 2, r.y + r.h / 2, 230, '#ffe46b', 0.35 + Math.sin(T * 3) * 0.08); }
@@ -7851,6 +7852,9 @@ function drawShop() {
   const px = 856, py = 110, pw = 384, ph = 520;
   panel(px, py, pw, ph, 22);
   txt('維維的服裝', px + 214, py + 56, 20, '#ffe46b', 'left', 5);
+  { const bx = px + 16, by = py + 14, hv = hovered(bx, by, 96, 30);
+    rrect(bx, by, 96, 30, 15); fillStroke(hv ? '#ffffff' : '#ffe46b', 2.5); txt('換裝室', bx + 48, by + 16, 14, OUT);
+    hit(bx, by, 96, 30, () => { SFX.click(); goWardrobe('shop'); }); buttons[buttons.length - 1].label = '進換裝室'; }
   ell(px + 110, py + 192, 66, 13); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
   drawWizard(px + 110, py + 192, 0.95, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
   { const fx = SUIT_FX[save.outfit];                     // 章節服裝：預覽施法特效
@@ -8134,6 +8138,141 @@ function drawCodexStory() {
   txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 612, 13, '#c9b8e8');
 }
 
+// ============================================================
+//  換裝室：大大的維維預覽＋試施法，服裝和法杖一起搭
+// ============================================================
+const ward = { tab: 'suit', from: 'shop', parts: [], stamps: [], cast: 0, beam: 0, sel: null };
+const WARD = { x: 196, y: 548, s: 2, tx: 466, ty: 250 };
+function goWardrobe(from) { ward.from = from; ward.parts = []; ward.stamps = []; ward.cast = 0; state = 'wardrobe'; aim = null; info = null; showHelp = false; savePanel = null; staffPanel = false; G = null; setMusic('title'); }
+function wardBack() { SFX.click(); if (ward.from === 'levels') goLevels(); else goShop(); }
+function wardCast() {
+  const s = WARD.s, tip = { x: WARD.x + (16 + Math.sin(STAFF_CAST) * 72) * s, y: WARD.y + (-34 - Math.cos(STAFF_CAST) * 72) * s };
+  const fx = SUIT_FX[save.outfit], sf = STAFF_FX[save.staff];
+  ward.cast = 0.6; ward.beam = 0.35;
+  if (fx) { suitBurst(fx, tip.x, tip.y, 14, 150, ward.parts); suitBurst(fx, WARD.tx, WARD.ty, 12, 120, ward.parts); }
+  if (sf) { suitBurst(sf, tip.x, tip.y, 10, 130, ward.parts); ward.stamps.push({ x: WARD.tx, y: WARD.ty, kind: sf.stamp, t: 0, dur: 1.1, rot: (Math.random() - 0.5) * 0.5 }); }
+  if (!fx && !sf) suitBurst({ shape: 'star', colors: ['#ffe46b', '#fff6c0'], g: 0.5 }, WARD.tx, WARD.ty, 12, 120, ward.parts);
+  SFX.star();
+}
+function wardUpdate(dt) {
+  for (const p of ward.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * (p.g == null ? 1 : p.g) * dt; p.vx *= 0.97; p.life -= dt; if (p.spin) p.rot += p.spin * dt; }
+  ward.parts = ward.parts.filter(p => p.life > 0);
+  for (const s of ward.stamps) s.t += dt;
+  ward.stamps = ward.stamps.filter(s => s.t < s.dur);
+  ward.cast = Math.max(0, ward.cast - dt); ward.beam = Math.max(0, ward.beam - dt);
+}
+function wardPick(fn) { fn(); applyOutfit(); writeSave(); wardCast(); }
+function drawWardrobe() {
+  wardUpdate(1 / 60);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#2a1650'); sky.addColorStop(1, '#4a2a62');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 50; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`; circ(rnd(i + 7) * W, rnd(i + 70) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('維維的換裝室', 60, 60, 38, '#ffe46b', 'left', 9);
+  coinPill(1060, 26);
+  // ---- 左邊：舞台 ----
+  rrect(40, 96, 500, 524, 26); ctx.fillStyle = 'rgba(20,12,40,.55)'; ctx.fill(); ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.save(); rrect(40, 96, 500, 524, 26); ctx.clip();
+  const spot = ctx.createRadialGradient(WARD.x, 160, 10, WARD.x, 420, 300);
+  spot.addColorStop(0, 'rgba(255,240,190,.35)'); spot.addColorStop(1, 'rgba(255,240,190,0)');
+  ctx.fillStyle = spot; ctx.beginPath(); ctx.moveTo(WARD.x - 40, 96); ctx.lineTo(WARD.x + 40, 96); ctx.lineTo(WARD.x + 190, 600); ctx.lineTo(WARD.x - 190, 600); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ell(WARD.x, WARD.y + 6, 150, 26); fillStroke('#6a4a8a', 4); ell(WARD.x, WARD.y, 150, 26); fillStroke('#8a6ab0', 4);
+  ell(WARD.x, WARD.y, 112, 18); ctx.strokeStyle = 'rgba(255,228,107,.6)'; ctx.lineWidth = 2.5; ctx.stroke();
+  // 練習用的靶
+  ctx.save(); ctx.translate(WARD.tx, WARD.ty);
+  rrect(-5, 20, 10, 150, 4); fillStroke('#b8865a', 3);
+  for (const [r, c] of [[34, '#ff6a8a'], [25, '#fff6e8'], [16, '#ff6a8a'], [7, '#ffe46b']]) { circ(0, 0, r); fillStroke(c, 3); }
+  ctx.restore();
+  if (ward.beam > 0) {
+    const s = WARD.s, tx0 = WARD.x + (16 + Math.sin(STAFF_CAST) * 72) * s, ty0 = WARD.y + (-34 - Math.cos(STAFF_CAST) * 72) * s;
+    ctx.globalAlpha = ward.beam / 0.35; ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(WARD.tx, WARD.ty); ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  for (const s of ward.stamps) drawStamp(s);
+  drawWizard(WARD.x, WARD.y, WARD.s, T, ward.cast > 0 ? 1 : 0, ward.cast > 0 ? '#ffe46b' : '#ffd84d');
+  for (const p of ward.parts) { ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6); drawSuitPart(p); }
+  ctx.globalAlpha = 1;
+  hit(60, 110, 460, 470, wardCast); buttons[buttons.length - 1].label = '舞台';
+  const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0], st = STAVES.find(s => s.id === save.staff) || STAVES[0];
+  txt(o.name + '＋' + st.name, 290, 124, 17, '#ffffff', 'center', 4);
+  const fxs = [SUIT_FX[o.id] && SUIT_FX[o.id].name, STAFF_FX[st.id] && STAFF_STAMP[st.id]].filter(Boolean);
+  txt(fxs.length ? '施法特效：' + fxs.join('＋') : '這一套沒有特別的施法特效', 290, 148, 13, '#c9b8e8', 'center', 3);
+  bigButton(170, 636, 240, 54, '✨ 試施法', wardCast, '#ffe46b', 22);
+  bigButton(40, 636, 116, 54, ward.from === 'levels' ? '回選關' : '回商店', wardBack, '#fff6e8', 17);
+  // ---- 右邊：服裝／法杖 ----
+  [['suit', '服裝'], ['staff', '法杖']].forEach(([id, label], i) => {
+    const x = 570 + i * 160, y = 100, on = ward.tab === id, hv = hovered(x, y, 148, 46);
+    rrect(x, y + 4, 148, 46, 20); ctx.fillStyle = OUT; ctx.fill();
+    rrect(x, y + (hv && !on ? 2 : 0), 148, 46, 20); fillStroke(on ? '#ffe46b' : '#e4dcef', 3);
+    const n = id === 'suit' ? OUTFITS.filter(outfitOwned).length + '/' + OUTFITS.length : STAVES.filter(s => staffOwned(s.id)).length + '/' + STAVES.length;
+    txt(label + ' ' + n, x + 74, y + 24, 18, OUT);
+    hit(x, y, 148, 46, () => { ward.tab = id; SFX.click(); });
+    buttons[buttons.length - 1].label = '換裝' + label;
+  });
+  let tip = null;
+  if (ward.tab === 'suit') {
+    OUTFITS.forEach((o, i) => {
+      const cw = 160, ch = 148, x = 570 + (i % 4) * (cw + 8), y = 160 + Math.floor(i / 4) * (ch + 8), own = outfitOwned(o), on = save.outfit === o.id, hv = hovered(x, y, cw, ch);
+      const can = own || (!o.ch && !o.codex && save.coins >= o.cost);
+      if (hv) tip = { name: o.name, desc: o.desc, lock: own ? '' : o.ch ? '第' + CN_NUM[o.ch] + '章的每一關都用「困難」拿到三星' : o.codex ? '冒險圖鑑全部收集完' : '用 ' + o.cost + ' 星幣買' };
+      rrect(x, y, cw, ch, 16); fillStroke(on ? '#fff2b0' : hv ? '#ffffff' : own ? '#fff6e8' : '#d9cfe8', on ? 4 : 2.5);
+      ctx.save(); rrect(x + 3, y + 3, cw - 6, ch - 40, 13); ctx.clip();
+      ctx.fillStyle = o.codex ? '#e2f0ff' : o.ch ? '#ffe6f2' : '#efe6ff'; ctx.fillRect(x, y, cw, ch);
+      if (!own && (o.ch || o.codex)) ctx.globalAlpha = 0.35;
+      drawWizard(x + cw / 2 - 6, y + ch - 30, 0.56, T + i, 0, null, Object.assign({}, WIZ_BASE, o.pal, { top: '' }));
+      ctx.restore();
+      if (!own && (o.ch || o.codex)) drawLock(x + cw - 18, y + 18, 0.55);
+      txt(o.name, x + cw / 2, y + ch - 24, 15, OUT);
+      if (on) txt('穿著中', x + cw / 2, y + ch - 8, 11, '#d0508a');
+      else if (own) txt('點一下換上', x + cw / 2, y + ch - 8, 11, '#8a6a9a');
+      else if (o.ch) { const [n, m] = chHardCount(o.ch); txt('困難三星 ' + n + '/' + m, x + cw / 2, y + ch - 8, 11, '#a0306a'); }
+      else if (o.codex) { const [n, m] = codexCount(); txt('圖鑑 ' + n + '/' + m, x + cw / 2, y + ch - 8, 11, '#2f5a9a'); }
+      else { drawCoin(x + cw / 2 - 18, y + ch - 9, 7); txt(String(o.cost), x + cw / 2 + 6, y + ch - 8, 12, can ? OUT : '#a89ab8'); }
+      hit(x, y, cw, ch, () => {
+        if (on) { wardCast(); return; }
+        if (!own && !can) { SFX.fizzle(); return; }
+        wardPick(() => buyOutfit(o.id));
+      });
+      buttons[buttons.length - 1].label = '換裝:' + o.name;
+    });
+  } else {
+    STAVES.forEach((st, i) => {
+      const cw = 160, ch = 226, x = 570 + (i % 4) * (cw + 8), y = 160 + Math.floor(i / 4) * (ch + 8), own = staffOwned(st.id), on = save.staff === st.id, hv = hovered(x, y, cw, ch), [n, m] = staffProg(st);
+      if (hv) tip = { name: st.name, desc: st.desc + (STAFF_FX[st.id] ? '施法會在落點蓋' + STAFF_STAMP[st.id] + '。' : ''), lock: own ? '' : st.cond };
+      rrect(x, y, cw, ch, 16); fillStroke(on ? '#fff2b0' : hv ? '#ffffff' : own ? '#fff6e8' : '#d9cfe8', on ? 4 : 2.5);
+      ctx.save(); rrect(x + 3, y + 3, cw - 6, 132, 13); ctx.clip();
+      ctx.fillStyle = own ? '#efe6ff' : '#cfc4e0'; ctx.fillRect(x, y, cw, 140);
+      if (!own) { ctx.filter = 'brightness(0)'; ctx.globalAlpha = 0.6; }
+      drawStaffIcon(st, x + cw / 2 - 4, y + 126, 0.95, on);
+      ctx.restore();
+      if (!own) drawLock(x + cw - 18, y + 18, 0.55);
+      txt(st.name, x + cw / 2, y + 156, 15, OUT);
+      if (on) txt('使用中', x + cw / 2, y + 180, 12, '#d0508a');
+      else if (own) txt('點一下換上', x + cw / 2, y + 180, 12, '#8a6a9a');
+      else {
+        rrect(x + 14, y + 176, cw - 28, 10, 5); ctx.fillStyle = '#d8cce8'; ctx.fill();
+        if (n > 0) { rrect(x + 14, y + 176, Math.max(10, (cw - 28) * n / m), 10, 5); ctx.fillStyle = '#ff8fb8'; ctx.fill(); }
+        txt(n + ' / ' + m, x + cw / 2, y + 200, 11, '#8a6a9a');
+      }
+      hit(x, y, cw, ch, () => {
+        if (on) { wardCast(); return; }
+        if (!own) { SFX.fizzle(); return; }
+        wardPick(() => { save.staff = st.id; });
+      });
+      buttons[buttons.length - 1].label = '換杖:' + st.name;
+    });
+    markSeen(STAVES.filter(s => s.id !== 'base' && staffOwned(s.id)).map(s => 'staff_' + s.id));
+  }
+  // 下方：滑鼠移到的那一個的介紹
+  rrect(570, 636, 660, 60, 18); ctx.fillStyle = 'rgba(20,12,40,.55)'; ctx.fill();
+  if (tip) {
+    txt(tip.name, 590, 656, 16, '#ffe46b', 'left');
+    if (tip.lock) txt('取得方法：' + tip.lock, 590, 680, 13, '#ffb0d0', 'left');
+    else wrapText(tip.desc, 590 + 0, 678, 620, 16, 12, '#ffffff');
+  } else txt('點服裝或法杖就會換上並試施法一次；點舞台也可以施法。', 900, 666, 14, '#c9b8e8');
+  roundBtn(1236, 680, 22, 'sound', toggleSound);
+}
 // 夥伴分頁：買新夥伴、決定出戰隊伍
 function drawShopUnits(list) {
   const adv = list === REWARD_UNITS, pg = adv ? curPage('adv') : 0;
@@ -8887,6 +9026,7 @@ function render() {
   else if (state === 'levels') drawLevels();
   else if (state === 'shop') drawShop();
   else if (state === 'codex') drawCodex();
+  else if (state === 'wardrobe') drawWardrobe();
   else if (state === 'endless') drawEndless();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {
