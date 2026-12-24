@@ -1118,7 +1118,7 @@ function drawStarFx() {
     fallingRock(m.x, m.y, (k - 0.3) / 0.7, '#ffd08a', false);
   }
   // 被影子魔法罩住的夥伴和塔
-  for (const u of G.units) if (u.shadeT > 0) { const D = UNIT[u.type]; drawGlow(u.x, u.y - (D.air ? FLY : 0) - D.h * 0.5, D.h * 0.9, '#5a3cc0', Math.min(0.7, u.shadeT)); }
+  for (const u of G.units) if (u.shadeT > 0) { const D = UNIT[u.type]; drawGlow(u.x, u.y - (isAir(u) ? FLY : 0) - D.h * 0.5, D.h * 0.9, '#5a3cc0', Math.min(0.7, u.shadeT)); }
   for (const t of G.towers) if (t.shadeT > 0 && !t.hidden) {
     drawGlow(t.x, t.y - 50, 50, '#7a5cff', Math.min(0.7, t.shadeT));
     ctx.save(); ctx.translate(t.x, t.y - 4); ctx.scale(1, 0.38); ctx.rotate(T * 2); ctx.setLineDash([10, 8]); circ(0, 0, 40); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(190,160,255,.8)'; ctx.stroke(); ctx.setLineDash([]); ctx.restore();
@@ -1148,7 +1148,7 @@ function drawVoidFx() {
     for (const id of B.hand.ids) {
       const u = G.units.find(o => o.id === id);
       if (!u || u.dead) continue;
-      const D = UNIT[u.type], top = u.y - (D.air ? FLY : 0) - D.h - 26, safe = u.phased || u.mistT > 0 || u.shield > 0 || u.warded;
+      const D = UNIT[u.type], top = u.y - (isAir(u) ? FLY : 0) - D.h - 26, safe = u.phased || u.mistT > 0 || u.shield > 0 || u.warded;
       ctx.save(); ctx.globalAlpha = safe ? 0.4 : 1;
       ell(u.x, u.y, 26, 9); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(160,120,255,${0.5 + 0.4 * Math.sin(T * 12)})`; ctx.stroke();
       // 從上面伸下來的虛空之手
@@ -1359,7 +1359,7 @@ function drawFog() {
   }
   // 咕咕照亮的地方：把霧挖掉
   g.globalCompositeOperation = 'destination-out';
-  for (const L of [O && O.light, O && O.fade]) {
+  for (const L of [O && O.light, O && O.fade, ...(G.moonlit || [])]) {
     if (!L) continue;
     const a = L.max ? Math.min(1, L.t * 2, (L.max - L.t) * 4 + 0.2) : L.t * 2;
     const gr = g.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
@@ -1370,6 +1370,13 @@ function drawFog() {
 }
 // 地上的月光（畫在物件下面）
 function drawLightGround() {
+  for (const m of G.moonlit || []) {                    // 月光術照亮的地方
+    const a = Math.min(1, (m.max - m.t) * 3, m.t * 1.5);
+    ctx.save(); ctx.globalAlpha = a;
+    ell(m.x, m.y, m.r, m.r * 0.92); ctx.fillStyle = 'rgba(255,244,190,.13)'; ctx.fill();
+    ctx.setLineDash([10, 10]); ctx.lineDashOffset = T * 18; ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,244,176,.7)'; ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
   const L = G.owl && G.owl.light;
   if (!L) return;
   const a = Math.min(1, L.t * 2, (L.max - L.t) * 4);
@@ -1851,10 +1858,17 @@ function drawNewUnit(u, icon) {
   else if (u.type === 'moth') { ctx.scale(0.9 * f, 0.9 * f); drawMoth(u); }
   else if (u.type === 'turtle') { ctx.scale(0.62 * f, 0.62 * f); drawTurtle(u); }
   else if (u.type === 'shadow') drawShade(0, 6, icon ? 0.42 : 0.36, u.age || T);
+  else if (u.type === 'snowman') { ctx.scale(f, f); drawSnowman(u); }
+  else if (u.type === 'penguin') { ctx.scale(f * 1.1, f * 1.1); drawPenguin(u); }
+  else if (u.type === 'kitty') { if (u.leapT > 0) ctx.translate(0, -Math.sin((1 - u.leapT / 0.35) * Math.PI) * 20); ctx.scale(f, f); drawKitty(u); }
+  else if (u.type === 'catking') { if (u.face > 0) ctx.scale(-1, 1); drawMoonCat(0, 0, icon ? 0.36 : 0.44, u.age || T, { sad: true, noGlow: true, paw: u.swing > 0 }); }
+  else if (u.type === 'crystal') { ctx.scale(f, f); drawIceCrystal(u); }
 }
 function drawUnit(u) {
-  const D = UNIT[u.type], fly = D.air ? FLY + Math.sin(u.age * 2 + u.id) * 4 : 0;
+  const D = UNIT[u.type], lift = D.air ? 1 : u.floatT > 0 ? Math.min(1, ((u.floatMax || 5) - u.floatT) * 3, u.floatT * 3) : 0;
+  const fly = lift ? FLY * lift + Math.sin(u.age * 2 + u.id) * 4 * lift : 0;
   ctx.save(); ctx.translate(u.x, u.y - fly); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (u.warmT > 0) drawGlow(0, -D.h * 0.5, D.h * 0.85, '#ffc860', 0.4 + Math.sin(T * 6) * 0.1);
   if (u.back > 0) drawGlow(0, -D.h * 0.5, D.h, '#b38bff', 0.7);
   if (u.hasteT > 0) {                                   // 加速術：腳下的風
     ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 2.5;
@@ -1870,7 +1884,7 @@ function drawUnit(u) {
   if (u.dash > 0) drawGlow(0, -D.h * 0.5, D.h, '#ff9fd8', 0.6);
   if (u.shade) { drawGlow(0, -D.h * 0.5, D.h * 0.9, '#6a4ad0', 0.65); ctx.globalAlpha = 0.72; }   // 影子：小影變的、影分身
   if (u.mistT > 0) { drawGlow(0, -D.h * 0.5, D.h, '#bfe8ff', 0.8); ctx.globalAlpha = 0.35; }
-  else if (u.phased && UNIT[u.type].phase !== true) ctx.globalAlpha = 0.35;
+  else if (u.phased && UNIT[u.type].phase !== true) ctx.globalAlpha = u.slideT > 0 ? 0.6 : 0.35;
   if (u.rew > 0) { ctx.save(); ctx.translate(0, -D.h - 8); ctx.rotate(T * 10); drawGear(0, 0, 9, 6, 0, '#ffd84d', 2); ctx.restore(); }
   if (u.type === 'giant') {
     if (u.face < 0) ctx.scale(-1, 1);
@@ -1893,6 +1907,11 @@ function drawUnit(u) {
   ctx.restore();
   if (u.type === 'fairy' && u.healing) { circ(u.x, u.y, 90); ctx.fillStyle = 'rgba(159,240,200,.07)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(159,240,200,.35)'; ctx.stroke(); }
   const cy = u.y - fly - D.h * 0.5;
+  if (u.floatT > 0) {                                   // 牛奶泡泡
+    const r = D.h * 0.62 + 8;
+    circ(u.x, cy, r); ctx.fillStyle = 'rgba(255,220,236,.22)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,240,248,.9)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(u.x, cy, r * 0.72, 1.1 * Math.PI, 1.4 * Math.PI); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+  }
   if (u.hit > 0) drawGlow(u.x, cy, D.h * 0.7, '#ffffff', u.hit * 6);
   if (u.shield > 0) {
     circ(u.x, cy, D.h * 0.62 + 6); ctx.fillStyle = 'rgba(201,168,255,.22)'; ctx.fill();
@@ -2065,7 +2084,7 @@ function drawField() {
   // 依照 y 排序的地面物件
   const list = [];
   for (const t of G.towers) if (!t.hidden) list.push({ y: t.y, f: () => drawTower(t, t === sel) });
-  for (const u of G.units) if (!UNIT[u.type].air) list.push({ y: u.y, f: () => drawUnit(u) });
+  for (const u of G.units) if (!isAir(u)) list.push({ y: u.y, f: () => drawUnit(u) });
   list.push({ y: VIVI.y, f: drawCamp });
   list.push({ y: CORE.y, f: LV.boss === 'clock' ? drawBossCore : LV.boss === 'raven' ? drawRavenBoss : LV.boss === 'night' ? drawNightBoss : LV.boss === 'nox' ? drawNoxBoss
     : LV.boss === 'shade' || LV.ch === 13 ? drawThroneCore
@@ -2075,7 +2094,7 @@ function drawField() {
   if (G.walls) for (const w of G.walls.list) list.push({ y: w.y, f: () => drawSnowWall(w) });
   list.sort((a, b) => a.y - b.y);
   for (const o of list) o.f();
-  for (const u of G.units) if (UNIT[u.type].air) drawUnit(u);
+  for (const u of G.units) if (isAir(u)) drawUnit(u);
   drawShots();
   drawFx();
   drawVoidFx();

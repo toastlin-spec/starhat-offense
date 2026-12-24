@@ -253,6 +253,28 @@ function drawSpellIcon(id, x, y, s = 1) {
     ctx.strokeStyle = 'rgba(255,200,110,.85)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(18, -12); ctx.lineTo(2, 4); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,240,180,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(2, 4); ctx.stroke();
     circ(-2, 8, 10); fillStroke('#a0603a', 3); circ(-5, 5, 3); ctx.fillStyle = '#7a4024'; ctx.fill(); circ(1, 11, 2); ctx.fill();
+  } else if (id === 'sun') {                          // 暖陽術：笑咪咪的太陽
+    ctx.strokeStyle = '#ffb03d'; ctx.lineWidth = 3.5;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 15, Math.sin(a) * 15); ctx.lineTo(Math.cos(a) * 21, Math.sin(a) * 21); ctx.stroke(); }
+    circ(0, 0, 12); fillStroke('#ffd84d', 3);
+    ctx.fillStyle = OUT; circ(-4, -2, 1.6); ctx.fill(); circ(4, -2, 1.6); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 2, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,120,120,.5)'; circ(-7, 3, 2); ctx.fill(); circ(7, 3, 2); ctx.fill();
+  } else if (id === 'crystal') {                      // 冰晶誘餌：一根大冰晶
+    ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(10, -8); ctx.lineTo(8, 18); ctx.lineTo(-8, 18); ctx.lineTo(-10, -8); ctx.closePath(); fillStroke('#d8f6ff', 3);
+    ctx.beginPath(); ctx.moveTo(0, -21); ctx.lineTo(1, 18); ctx.moveTo(-10, -8); ctx.lineTo(10, -8); ctx.lineWidth = 1.5; ctx.strokeStyle = '#7abee6'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-13, 6); ctx.lineTo(-19, -4); ctx.lineTo(-11, -1); ctx.closePath(); fillStroke('#e8faff', 2);
+    drawStar(13, -14, 4, '#ffffff', OUT, 1.2);
+  } else if (id === 'moonbeam') {                     // 月光術：月亮灑下光
+    ctx.fillStyle = 'rgba(255,244,176,.45)'; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.lineTo(16, 21); ctx.lineTo(-16, 21); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -8, 12, 0.35 * Math.PI, 1.65 * Math.PI); ctx.arc(5, -11, 9, 1.45 * Math.PI, 0.55 * Math.PI, true); ctx.closePath(); fillStroke('#fff4b0', 3);
+    drawStar(-14, 12, 3.5, '#ffffff', OUT, 1); drawStar(13, 8, 3, '#ffffff', OUT, 1);
+  } else if (id === 'bubble') {                       // 牛奶泡泡
+    for (const [x, y, r] of [[-3, 2, 14], [12, -12, 7], [-14, -14, 5]]) {
+      circ(x, y, r); ctx.fillStyle = 'rgba(255,220,236,.5)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = OUT; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, r * 0.65, 1.1 * Math.PI, 1.45 * Math.PI); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    }
+    ctx.fillStyle = '#fff'; ell(-3, 8, 6, 3); ctx.fill();
   } else if (id === 'starfall') {
     drawStar(0, 2, 17, '#ffe46b', OUT, 3); drawStar(-15, -14, 5, '#fff', OUT, 1.5); drawStar(15, -15, 6, '#fff', OUT, 1.5);
   }
@@ -787,6 +809,70 @@ function drawTurtle(e) {
   const tw = 0.6 + Math.sin((e.age || 0) * 4 + (e.id || 0)) * 0.4;
   drawGlow(6, -40, 22, '#ffe46b', 0.35 * tw);
   drawStar(6, -40, 6, '#fff6c0', OUT, 1.5); drawStar(-14, -30, 4, '#ffe46b', OUT, 1.2); drawStar(22, -26, 3.5, '#ffe46b', OUT, 1);
+}
+function drawSnowman(e) {                         // 雪人：三顆雪球、紅圍巾、水桶帽
+  const w = e.moving === false ? 0 : Math.sin((e.walk || 0) * 0.22), bob = Math.abs(w) * 2;
+  ctx.save(); ctx.translate(0, -bob);
+  ctx.strokeStyle = '#7a4a2a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-10, -36); ctx.lineTo(-26, -46 + w * 4); ctx.lineTo(-30, -52 + w * 4); ctx.moveTo(-26, -46 + w * 4); ctx.lineTo(-32, -44 + w * 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(26, -44 - w * 4); ctx.lineTo(31, -50 - w * 4); ctx.stroke();
+  circ(0, -15, 16); fillStroke('#f6fbff', 3);
+  circ(0, -36, 12); fillStroke('#f6fbff', 3);
+  ctx.fillStyle = OUT; circ(0, -40, 1.8); ctx.fill(); circ(0, -33, 1.8); ctx.fill(); circ(0, -16, 2); ctx.fill(); circ(0, -9, 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-11, -45); ctx.quadraticCurveTo(0, -40, 11, -45); ctx.lineTo(11, -49); ctx.quadraticCurveTo(0, -44, -11, -49); ctx.closePath(); fillStroke('#e8505a', 2.5);
+  ctx.beginPath(); ctx.moveTo(6, -46); ctx.lineTo(9, -34); ctx.lineTo(13, -35); ctx.lineTo(10, -47); ctx.closePath(); fillStroke('#e8505a', 2);
+  circ(0, -55, 10); fillStroke('#ffffff', 3);
+  ctx.fillStyle = OUT; circ(-4, -57, 1.8); ctx.fill(); circ(4, -57, 1.8); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-1, -54); ctx.lineTo(-11, -52); ctx.lineTo(-1, -51.5); ctx.closePath(); fillStroke('#ff9a3d', 1.5);
+  ctx.beginPath(); ctx.arc(1, -52, 4, 0.2 * Math.PI, 0.8 * Math.PI); ctx.lineWidth = 1.6; ctx.strokeStyle = OUT; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-8, -63); ctx.lineTo(-6, -73); ctx.lineTo(6, -73); ctx.lineTo(8, -63); ctx.closePath(); fillStroke('#6aa0d8', 2.5);
+  ctx.restore();
+}
+function drawPenguin(e) {                         // 企鵝：滑行的時候趴下來
+  const sl = e.slideT > 0, w = e.moving === false || sl ? 0 : Math.sin((e.walk || 0) * 0.3);
+  ctx.save();
+  if (sl) { ctx.translate(-2, -6); ctx.rotate(-Math.PI / 2 * 0.92); ctx.translate(0, 12); }
+  else ctx.rotate(w * 0.12);
+  ell(-6, -2, 5, 3); fillStroke('#ff9a3d', 2); ell(6, -2, 5, 3); fillStroke('#ff9a3d', 2);
+  ell(0, -18, 12, 17); fillStroke('#2a3050', 3);
+  ell(-1, -15, 8, 12); ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(10, -22); ctx.quadraticCurveTo(18, -12, 13, -6); ctx.lineWidth = 4; ctx.strokeStyle = '#2a3050'; ctx.stroke();
+  ctx.fillStyle = OUT; circ(-5, -27, 1.8); ctx.fill(); circ(3, -27, 1.8); ctx.fill();
+  ctx.fillStyle = '#fff'; circ(-5.4, -27.6, 0.7); ctx.fill(); circ(2.6, -27.6, 0.7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-5, -24); ctx.lineTo(-1, -19); ctx.lineTo(3, -24); ctx.closePath(); fillStroke('#ffb03d', 1.5);
+  ctx.fillStyle = 'rgba(255,140,170,.55)'; circ(-8, -22, 2); ctx.fill(); circ(6, -22, 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-10, -32); ctx.quadraticCurveTo(0, -37, 9, -32); ctx.lineWidth = 3; ctx.strokeStyle = '#7ad0ff'; ctx.stroke();
+  ctx.restore();
+  if (sl) { ctx.strokeStyle = 'rgba(200,240,255,.8)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(18 + i * 7, -4 - i * 5); ctx.lineTo(30 + i * 9, -4 - i * 5); ctx.stroke(); } }
+}
+function drawKitty(e) {                           // 毛線貓：粉紫色的小貓，抱著毛線球
+  const w = e.moving === false ? 0 : Math.sin((e.walk || 0) * 0.3), t = e.age || 0;
+  ctx.beginPath(); ctx.moveTo(14, -12); ctx.quadraticCurveTo(30, -18 + Math.sin(t * 4) * 4, 24, -34); ctx.lineWidth = 6; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#d8b8f0'; ctx.stroke();
+  for (const [x, k] of [[-9, w], [-2, -w], [6, w], [12, -w]]) { ell(x + k * 2, -3, 4, 4); fillStroke('#e8d0f8', 2); }
+  ell(2, -13, 15, 10); fillStroke('#d8b8f0', 3);
+  ctx.strokeStyle = '#b890d8'; ctx.lineWidth = 2.2; for (const x of [0, 6]) { ctx.beginPath(); ctx.moveTo(x, -22); ctx.lineTo(x + 1, -16); ctx.stroke(); }
+  ctx.save(); ctx.translate(-11, -26);
+  ctx.beginPath(); ctx.moveTo(-9, -5); ctx.lineTo(-8, -17); ctx.lineTo(-1, -9); ctx.closePath(); fillStroke('#d8b8f0', 2.5);
+  ctx.beginPath(); ctx.moveTo(9, -5); ctx.lineTo(8, -17); ctx.lineTo(1, -9); ctx.closePath(); fillStroke('#d8b8f0', 2.5);
+  circ(0, 0, 11); fillStroke('#e8d0f8', 3);
+  ctx.fillStyle = OUT; ell(-4, -1, 1.8, 2.6); ctx.fill(); ell(4, -1, 1.8, 2.6); ctx.fill();
+  ctx.fillStyle = '#ff8fb8'; circ(0, 3, 1.6); ctx.fill();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(-14, 3); ctx.moveTo(6, 4); ctx.lineTo(14, 3); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,140,170,.5)'; circ(-7, 4, 2.2); ctx.fill(); circ(7, 4, 2.2); ctx.fill();
+  ctx.restore();
+  circ(-16, -8, 6); fillStroke('#ff8fb8', 2); ctx.strokeStyle = '#ffd0e4'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(-16, -8, 3.5, 0.3, 2.6); ctx.stroke();
+}
+function drawIceCrystal(e) {                      // 冰晶誘餌：會慢慢裂開
+  const k = e.max ? e.hp / e.max : 1, t = e.age || 0;
+  drawGlow(0, -28, 34, '#bfefff', 0.4 + Math.sin(t * 5) * 0.1);
+  ell(0, -2, 16, 5); ctx.fillStyle = 'rgba(200,240,255,.5)'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -56); ctx.lineTo(12, -40); ctx.lineTo(10, -4); ctx.lineTo(-10, -4); ctx.lineTo(-12, -40); ctx.closePath(); fillStroke('#d8f6ff', 3);
+  ctx.beginPath(); ctx.moveTo(0, -56); ctx.lineTo(2, -4); ctx.moveTo(-12, -40); ctx.lineTo(12, -40); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(120,190,230,.8)'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-16, -22); ctx.lineTo(-22, -34); ctx.lineTo(-14, -30); ctx.closePath(); fillStroke('#e8faff', 2);
+  ctx.beginPath(); ctx.moveTo(15, -18); ctx.lineTo(22, -28); ctx.lineTo(13, -26); ctx.closePath(); fillStroke('#e8faff', 2);
+  ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.moveTo(-6, -44); ctx.lineTo(-3, -48); ctx.lineTo(-4, -20); ctx.lineTo(-7, -18); ctx.closePath(); ctx.fill();
+  if (k < 0.7) { ctx.strokeStyle = '#5a8ab0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-8, -30); ctx.lineTo(-2, -24); ctx.lineTo(-5, -16); if (k < 0.4) { ctx.moveTo(6, -46); ctx.lineTo(2, -36); ctx.lineTo(8, -28); } ctx.stroke(); }
+  if (e.life > 0) { ctx.beginPath(); ctx.arc(0, -66, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, e.life / 8)); ctx.lineWidth = 3; ctx.strokeStyle = '#bfefff'; ctx.stroke(); }
 }
 function drawMoen(x, y, s, t) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
