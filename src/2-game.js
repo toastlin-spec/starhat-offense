@@ -618,7 +618,19 @@ const OUTFITS = [
   { id: 'berry', name: '草莓帽',   cost: 80,  desc: '粉紅色的甜甜帽子。', pal: { hat: '#ff7fb0', brim: '#e8609a', robe: '#ff9fc8', trim: '#fff6e8', orb: '#ff4f7a' } },
   { id: 'night', name: '星夜斗篷', cost: 120, desc: '夢之彼岸的夜空顏色。', pal: { hat: '#2b3f8f', brim: '#1f2f70', robe: '#3a4fa8', trim: '#bfe8ff', orb: '#9fd8ff' } },
   { id: 'gold',  name: '黃金星帽', cost: 200, desc: '師父年輕時戴的帽子！', pal: { hat: '#ffd84d', brim: '#e8b830', robe: '#fff2b0', trim: '#ff9f3d', orb: '#ffe46b', staff: '#ffe9a0' } },
+  // ---- 章節服裝：困難難度把那一章全部打到三星就會拿到 ----
+  { id: 'clockwork', ch: 9,  name: '發條法師',   desc: '帽子上的齒輪會自己轉！鐘錶匠親手做的。', pal: { hat: '#b8763a', brim: '#8a5428', robe: '#d89a52', trim: '#ffe0a0', orb: '#ffb03d', acc: 'gear' } },
+  { id: 'raven',     ch: 10, name: '渡鴉羽衣',   desc: '渡鴉送的黑羽毛，夜裡會發出青光。', pal: { hat: '#2a2a3a', brim: '#1a1a28', robe: '#3a3a52', trim: '#7af0e0', orb: '#7af0e0', acc: 'feather' } },
+  { id: 'candy',     ch: 11, name: '夢魘糖果裝', desc: '甜甜的糖果角，一點都不可怕。', pal: { hat: '#7a2a8a', brim: '#5a1a6a', robe: '#9a4ab0', trim: '#ff9fd8', orb: '#ff6ac0', acc: 'horns' } },
+  { id: 'void',      ch: 12, name: '虛空星袍',   desc: '小星星會繞著帽子轉，諾克斯也想要一件。', pal: { hat: '#14143a', brim: '#0a0a28', robe: '#22225a', trim: '#7af0ff', orb: '#a98bff', acc: 'stars' } },
+  { id: 'comet',     ch: 13, name: '流星披風',   desc: '帽尖拖著一條流星尾巴，跑起來超帥。', pal: { hat: '#ff8a3d', brim: '#e06a20', robe: '#ffb070', trim: '#fff0a0', orb: '#ffd84d', acc: 'comet' } },
+  { id: 'frost',     ch: 14, name: '雪姬冰晶裝', desc: '雪姬的冰晶小皇冠，摸起來涼涼的。', pal: { hat: '#bfe8ff', brim: '#8fd0f0', robe: '#e8f6ff', trim: '#6aa8e0', orb: '#9fe6ff', staff: '#e8faff', acc: 'snow' } },
+  { id: 'kitty',     ch: 15, name: '月貓睡衣',   desc: '月貓王最喜歡的睡衣，有貓耳朵喔！', pal: { hat: '#d8b8f0', brim: '#b890d8', robe: '#e8d0f8', trim: '#fff0b8', orb: '#fff4b0', acc: 'ears' } },
 ];
+// 章節服裝：那一章的每一關都在困難難度拿到三星
+function chHard3(ch) { const ids = LEVELS.filter(L => L.ch === ch).map(L => L.id); return ids.length > 0 && ids.every(id => ((save.best[id] || {}).hard | 0) >= 3); }
+function chHardCount(ch) { const ids = LEVELS.filter(L => L.ch === ch).map(L => L.id); return [ids.filter(id => ((save.best[id] || {}).hard | 0) >= 3).length, ids.length]; }
+function outfitOwned(o) { return o.ch ? chHard3(o.ch) : save.outfits.includes(o.id); }
 const STAR_COIN = { easy: 10, normal: 15, hard: 20 }, REPLAY_COIN = 3;   // 每顆「新」星星換的星幣；每次過關另外 +3
 const WIZ_BASE = Object.assign({}, WIZ_PAL);
 
@@ -649,14 +661,14 @@ function normalizeSave(s) {
     d.best[L.id] = b;
   }
   for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
-  if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id) && !d.outfits.includes(id)) d.outfits.push(id);
-  if (!d.outfits.includes(d.outfit)) d.outfit = 'star';
+  if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id && !o.ch) && !d.outfits.includes(id)) d.outfits.push(id);
+  { const o = OUTFITS.find(o => o.id === d.outfit), ok = o && (o.ch ? (() => { const ids = LEVELS.filter(L => L.ch === o.ch).map(L => L.id); return ids.every(id => ((d.best[id] || {}).hard | 0) >= 3); })() : d.outfits.includes(o.id)); if (!ok) d.outfit = 'star'; }
   d.units = BASE_UNITS.slice();
   if (Array.isArray(s.units)) for (const id of s.units) if (ALL_UNITS.includes(id) && !d.units.includes(id)) d.units.push(id);
   d.team = [];
   if (Array.isArray(s.team)) for (const id of s.team) if (d.units.includes(id) && !d.team.includes(id) && d.team.length < TEAM_MAX) d.team.push(id);
   if (!d.team.length) d.team = BASE_UNITS.slice();
-  d.seenNew = Array.isArray(s.seenNew) ? s.seenNew.filter(id => typeof id === 'string').slice(0, 40) : [];
+  d.seenNew = Array.isArray(s.seenNew) ? s.seenNew.filter(id => typeof id === 'string').slice(0, 80) : [];
   d.got = Array.isArray(s.got) ? s.got.filter(a => REWARDS.some(r => r.at === a)) : [];
   d.spells = [];
   const ownSpell = id => BASE_SPELLS.includes(id) || REWARDS.some(r => r.spell === id && Object.values(d.best[r.at] || {}).some(v => v > 0));
@@ -746,7 +758,8 @@ function applyOutfit() { const o = OUTFITS.find(o => o.id === save.outfit) || OU
 function buyOutfit(id) {
   const o = OUTFITS.find(o => o.id === id);
   if (!o) return false;
-  if (!save.outfits.includes(id)) { if (save.coins < o.cost) return false; save.coins -= o.cost; save.outfits.push(id); }
+  if (o.ch) { if (!chHard3(o.ch)) return false; }
+  else if (!save.outfits.includes(id)) { if (save.coins < o.cost) return false; save.coins -= o.cost; save.outfits.push(id); }
   save.outfit = id; applyOutfit(); writeSave();
   return true;
 }
@@ -2583,8 +2596,11 @@ function endGame(win) {
   if (G.endless) { G.stars = 0; endlessEnd(); hold = null; aim = null; if (typeof setMusic === 'function') setMusic('title'); return; }
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
   if (win) {
-    const b = save.best[LV.id] = save.best[LV.id] || {}, prev = b[G.diff] || 0;
+    const b = save.best[LV.id] = save.best[LV.id] || {}, prev = b[G.diff] || 0, hadSuit = chHard3(LV.ch);
     b[G.diff] = Math.max(prev, G.stars);
+    const suit = OUTFITS.find(o => o.ch === LV.ch);
+    G.suitNew = !hadSuit && chHard3(LV.ch) && suit ? suit.id : null;   // 這一章困難全三星：拿到章節服裝
+    if (G.suitNew) { save.outfit = G.suitNew; applyOutfit(); }
     G.coinGain = Math.max(0, G.stars - prev) * STAR_COIN[G.diff] + REPLAY_COIN;   // 新星星換星幣，再加過關獎勵
     G.newStars = Math.max(0, G.stars - prev);
     save.coins += G.coinGain;

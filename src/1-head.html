@@ -286,7 +286,35 @@ function drawSpellIcon(id, x, y, s = 1) {
 //  （原作的敵人都面向左邊；薑餅巨人面向右邊）
 // ============================================================
 const STAFF_CAST = 0.95;
-const WIZ_PAL = { boot: '#6b4a3a', robe: '#4f7cf0', trim: '#ffd84d', hair: '#8a5a3c', skin: '#ffe3c8', eye: OUT, blush: 'rgba(255,120,150,.55)', hat: '#7a4fe0', brim: '#6a3fd0', staff: '#fdf6ff', orb: '#ff8fc8' };
+const WIZ_PAL = { boot: '#6b4a3a', robe: '#4f7cf0', trim: '#ffd84d', hair: '#8a5a3c', skin: '#ffe3c8', eye: OUT, blush: 'rgba(255,120,150,.55)', hat: '#7a4fe0', brim: '#6a3fd0', staff: '#fdf6ff', orb: '#ff8fc8', acc: '' };
+// 章節服裝的帽子配件（hb：帽沿的高度、sw：帽尖的擺動）
+function drawWizAcc(acc, hb, sw, t) {
+  if (acc === 'gear') {                                   // 發條法師：帽子上的小齒輪
+    ctx.save(); ctx.translate(-12, hb - 9); ctx.rotate(t * 1.5); drawGear(0, 0, 9, 7, 0, '#ffd84d', 2.5); ctx.restore();
+    circ(-12, hb - 9, 3); fillStroke('#b8763a', 2);
+  } else if (acc === 'feather') {                         // 渡鴉羽衣：插在帽子上的黑羽毛
+    ctx.beginPath(); ctx.moveTo(-16, hb - 10); ctx.quadraticCurveTo(-40, hb - 30, -36, hb - 58 + Math.sin(t * 2) * 2); ctx.quadraticCurveTo(-24, hb - 34, -10, hb - 12); ctx.closePath(); fillStroke('#6a6a9e', 2.5);
+    ctx.beginPath(); ctx.moveTo(-14, hb - 11); ctx.quadraticCurveTo(-30, hb - 30, -35, hb - 55); ctx.lineWidth = 1.8; ctx.strokeStyle = '#7af0e0'; ctx.stroke();
+  } else if (acc === 'horns') {                           // 夢魘糖果裝：糖果條紋小角
+    for (const d of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(d * 30, hb - 2); ctx.quadraticCurveTo(d * 54, hb - 8, d * 50, hb - 38); ctx.quadraticCurveTo(d * 42, hb - 16, d * 20, hb - 10); ctx.closePath(); fillStroke('#ffffff', 2.5);
+      ctx.strokeStyle = '#ff6ac0'; ctx.lineWidth = 4; ctx.beginPath();
+      ctx.moveTo(d * 32, hb - 5); ctx.lineTo(d * 38, hb - 13); ctx.moveTo(d * 41, hb - 12); ctx.lineTo(d * 45, hb - 21); ctx.moveTo(d * 47, hb - 24); ctx.lineTo(d * 49, hb - 32); ctx.stroke();
+    }
+  } else if (acc === 'stars') {                           // 虛空星袍：繞著帽子轉的小星星
+    for (let i = 0; i < 3; i++) { const a = t * 1.6 + i * 2.1; drawStar(Math.cos(a) * 44, hb - 36 + Math.sin(a) * 12, 4.5, i ? '#7af0ff' : '#c9b0ff', OUT, 1.2); }
+  } else if (acc === 'snow') {                            // 雪姬冰晶裝：冰晶小皇冠
+    for (const [x, h] of [[-15, 14], [0, 20], [15, 14]]) { ctx.beginPath(); ctx.moveTo(x - 5, hb - 12); ctx.lineTo(x, hb - 12 - h); ctx.lineTo(x + 5, hb - 12); ctx.closePath(); fillStroke('#e8faff', 2); }
+    snowflake(-30, hb - 2, 6, '#9fe6ff');
+  } else if (acc === 'ears') {                            // 月貓睡衣：帽子上的貓耳朵
+    for (const [x, y, r] of [[-16, hb - 18, -0.4], [6, hb - 34, 0.35]]) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(r);
+      ctx.beginPath(); ctx.moveTo(-9, 4); ctx.lineTo(0, -16); ctx.lineTo(9, 4); ctx.closePath(); fillStroke('#e8d0f8', 2.5);
+      ctx.beginPath(); ctx.moveTo(-4, 2); ctx.lineTo(0, -9); ctx.lineTo(4, 2); ctx.closePath(); ctx.fillStyle = '#ff9fc8'; ctx.fill();
+      ctx.restore();
+    }
+  }
+}
 function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -328,7 +356,18 @@ function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
   fillStroke(pal.trim, 3);
   ell(0, hb, 42, 9); fillStroke(pal.brim);
   drawStar(-1, hb - 30, 4, '#ffe98a', OUT, 0); drawStar(11, hb - 47, 3, '#ffe98a', OUT, 0);
+  if (pal.acc === 'comet') {                            // 流星披風：帽尖拖著火尾巴
+    const tx = 26 + sw, ty = hb - 74, fl = Math.sin(t * 9) * 3;
+    for (const [k, c] of [[1, 'rgba(255,120,50,.45)'], [0.7, 'rgba(255,180,70,.8)'], [0.4, 'rgba(255,245,190,.95)']]) {
+      ctx.beginPath(); ctx.moveTo(tx, ty - 12 * k);
+      ctx.quadraticCurveTo(tx + 34 * k, ty - 14 * k + fl, tx + 66 * k, ty + 10 + fl);
+      ctx.quadraticCurveTo(tx + 30 * k, ty + 12 * k, tx, ty + 12 * k); ctx.closePath();
+      ctx.fillStyle = c; ctx.fill();
+    }
+    for (let i = 0; i < 3; i++) { const f = (t * 1.5 + i / 3) % 1; drawStar(tx + 20 + f * 50, ty + f * 22 + Math.sin(i * 3 + t * 5) * 4, 3 * (1 - f) + 1, '#fff0a0', OUT, 0); }
+  }
   drawStar(26 + sw, hb - 74, 9, glowColor || '#ffd84d', OUT, 3);
+  if (pal.acc) drawWizAcc(pal.acc, hb, sw, t);
   const a = cast > 0 ? STAFF_CAST : 0.25 + Math.sin(t * 2) * 0.04;
   ctx.save(); ctx.translate(16, -34 + br); ctx.rotate(a);
   rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);

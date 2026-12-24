@@ -974,6 +974,7 @@ function drawResult() {
   rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
   const title = win ? (LV.boss ? '打敗' + NAMES[LV.boss] + '！' : '攻下第 ' + lvNum(G.level) + ' ' + lvWord(G.level) + '！') : CH.n === 10 ? '天亮了……' : CH.n === 11 ? '永夜降臨了……' : CH.n === 12 ? '星光熄滅了……' : CH.n === 13 ? '流星雨落完了……' : CH.n === 14 ? '大雪封山了……' : CH.n === 15 ? '月亮被吃掉了……' : '午夜鐘響了……';
   txt(title, W / 2, y + 56, 44, win ? '#ff8fb8' : '#a89ad8', 'center', 9);
+  if (win && G.suitNew && G.rewards && G.rewards.length) txt('還拿到了章節服裝「' + OUTFITS.find(o => o.id === G.suitNew).name + '」！', W / 2, y + 92, 14, '#d0508a');
   for (let i = 0; i < 3; i++) {
     const got = i < G.stars, pop = got ? Math.min(1, Math.max(0, (G.endT - 1.6 - i * 0.25) * 4)) : 1;
     const s = got ? 0.6 + pop * 0.4 + Math.sin(Math.min(1, pop) * Math.PI) * 0.2 : 1;
@@ -1002,8 +1003,16 @@ function drawResult() {
     txt(v, cx + 250, cy, 18, OUT, 'right');
   });
   rrect(x + 40, y + 318, w - 80, 92, 16); ctx.fillStyle = win ? '#ffeef6' : '#efeaff'; ctx.fill();
-  const rw = win && G.rewards && G.rewards[0];
-  if (rw) {                                              // 過關獎勵：新夥伴、新魔法
+  const rw = win && G.rewards && G.rewards[0], suit = win && G.suitNew && OUTFITS.find(o => o.id === G.suitNew);
+  if (suit && !rw) {                                     // 章節服裝：困難全三星
+    const cx = x + 92, cy = y + 364, pop = Math.min(1, Math.max(0, (G.endT - 2.6) * 3));
+    drawGlow(cx, cy, 60 + Math.sin(T * 4) * 6, '#ffb0d0', 0.8 * pop);
+    circ(cx, cy, 38 * (0.6 + 0.4 * pop)); fillStroke('#ffe6f2', 3.5);
+    ctx.save(); circ(cx, cy, 36); ctx.clip(); drawWizard(cx - 4, cy + 58, 0.4, T, 0, null, Object.assign({}, WIZ_BASE, suit.pal)); ctx.restore();
+    txt('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][suit.ch - 9] + '章困難全三星！得到「' + suit.name + '」！', x + 148, y + 340, 19, '#d0508a', 'left');
+    wrapText(suit.desc, x + 148, y + 366, w - 210, 18, 14, OUT);
+    txt('已經幫維維換上了！到星星小舖的「強化與服裝」可以換回來。', x + 148, y + 398, 13, '#8a6a9a', 'left');
+  } else if (rw) {                                              // 過關獎勵：新夥伴、新魔法
     const pop = Math.min(1, Math.max(0, (G.endT - 2.6) * 3)), cx = x + 92, cy = y + 364;
     drawGlow(cx, cy, 60 + Math.sin(T * 4) * 6, rw.unit ? '#ffb0d0' : '#9fe6ff', 0.8 * pop);
     circ(cx, cy, 38 * (0.6 + 0.4 * pop)); fillStroke('#ffffff', 3.5);
@@ -1366,6 +1375,15 @@ function drawLevels() {
     const b = bestOf(L.id, k);
     for (let s = 0; s < 3; s++) drawStar(px + 92 + s * 20, y, 7, s < b ? '#ffe46b' : 'rgba(255,255,255,.2)', OUT, b ? 1.5 : 0);
   });
+  { // 章節服裝：這一章困難全三星的進度
+    const suit = OUTFITS.find(o => o.ch === L.ch), [n, m] = chHardCount(L.ch), done = n >= m, bx = px + 170, by = py + 250, bw = pw - 190;
+    if (suit) {
+      rrect(bx, by, bw, 66, 14); ctx.fillStyle = done ? 'rgba(255,176,208,.28)' : 'rgba(255,255,255,.08)'; ctx.fill();
+      hatSwatch(Object.assign({}, WIZ_BASE, suit.pal), bx + 26, by + 36, 0.75);
+      txt(suit.name, bx + 50, by + 22, 14, done ? '#ffd0e8' : '#ffffff', 'left');
+      txt(done ? '服裝到手了！' : '困難三星 ' + n + '/' + m, bx + 50, by + 46, 12, done ? '#ffb0d0' : '#c9b8e8', 'left');
+    }
+  }
   bigButton(px + 24, py + ph - 88, pw - 140, 66, '出發！', () => { SFX.click(); enterLevel(save.sel); }, '#ffe46b', 28);
   bigButton(px + pw - 104, py + ph - 88, 80, 66, '劇情', () => {
     SFX.click(); loadLevel(save.sel); playStory(STORIES[L.id], goLevels);
@@ -1638,24 +1656,36 @@ function drawShop() {
   txt('維維的服裝', px + 214, py + 56, 20, '#ffe46b', 'left', 5);
   ell(px + 110, py + 192, 66, 13); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
   drawWizard(px + 110, py + 192, 0.95, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
-  const cur = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0];
-  txt('穿著：' + cur.name, px + 214, py + 110, 18, '#ffffff', 'left');
-  wrapText(cur.desc, px + 214, py + 140, 150, 20, 14, '#c9b8e8');
+  markSeen(OUTFITS.filter(o => o.ch && outfitOwned(o)).map(o => 'suit_' + o.id));
+  // 服裝格子：一排 4 個（滑鼠移上去，上面會顯示那一套的介紹）
+  const cols = 4, tw = 82, th = 92;
+  let show = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0], showHv = false;
   OUTFITS.forEach((o, i) => {
-    const x = px + 18, y = py + 214 + i * 74, w = pw - 36, h = 64, owned = save.outfits.includes(o.id), wearing = save.outfit === o.id, can = owned || save.coins >= o.cost;
-    const hv = hovered(x, y, w, h);
-    rrect(x, y, w, h, 16); fillStroke(wearing ? '#fff2b0' : hv ? '#ffffff' : '#fff6e8', wearing ? 4 : 3);
-    hatSwatch(Object.assign({}, WIZ_BASE, o.pal), x + 40, y + 40, 0.95);
-    txt(o.name, x + 82, y + h / 2 + 1, 19, OUT, 'left');
-    if (wearing) txt('穿著中', x + w - 20, y + h / 2 + 1, 16, '#d0508a', 'right');
-    else if (owned) txt('點一下穿上', x + w - 20, y + h / 2 + 1, 14, '#8a6a9a', 'right');
-    else { drawCoin(x + w - 78, y + h / 2, 11); txt(String(o.cost), x + w - 20, y + h / 2 + 1, 18, can ? OUT : '#a89ab8', 'right'); }
-    hit(x, y, w, h, () => {
+    const x = px + 18 + (i % cols) * (tw + 4), y = py + 210 + Math.floor(i / cols) * (th + 6), owned = outfitOwned(o), wearing = save.outfit === o.id;
+    const hv = hovered(x, y, tw, th), can = owned || (!o.ch && save.coins >= o.cost);
+    if (hv) { show = o; showHv = true; }
+    rrect(x, y, tw, th, 14); fillStroke(wearing ? '#fff2b0' : hv ? '#ffffff' : owned ? '#fff6e8' : '#e4dcef', wearing ? 4 : 2.5);
+    ctx.save(); rrect(x + 3, y + 3, tw - 6, th - 30, 11); ctx.clip();
+    ctx.fillStyle = o.ch ? '#ffe6f2' : '#efe6ff'; ctx.fillRect(x, y, tw, th);
+    if (!owned && o.ch) ctx.globalAlpha = 0.35;
+    drawWizard(x + tw / 2 - 4, y + th - 8, 0.36, T + i, 0, null, Object.assign({}, WIZ_BASE, o.pal));
+    ctx.restore();
+    if (o.ch && !owned) drawLock(x + tw - 16, y + 16, 0.5);
+    if (o.ch) { circ(x + 14, y + 14, 10); fillStroke('#ff8fb8', 2); txt(String(o.ch), x + 14, y + 14.5, 10, '#ffffff'); }
+    txt(o.name, x + tw / 2, y + th - 17, o.name.length > 4 ? 11 : 12, OUT);
+    if (wearing) txt('穿著中', x + tw / 2, y + th - 5, 10, '#d0508a');
+    else if (owned) txt('點一下穿上', x + tw / 2, y + th - 5, 9.5, '#8a6a9a');
+    else if (o.ch) { const [n, m] = chHardCount(o.ch); txt('困難三星 ' + n + '/' + m, x + tw / 2, y + th - 5, 9.5, '#a0306a'); }
+    else { drawCoin(x + tw / 2 - 16, y + th - 6, 6); txt(String(o.cost), x + tw / 2 + 6, y + th - 5, 11, can ? OUT : '#a89ab8'); }
+    hit(x, y, tw, th, () => {
       if (wearing) return;
       if (buyOutfit(o.id)) owned ? SFX.click() : SFX.star(); else SFX.fizzle();
     });
-    buttons[buttons.length - 1].label = (owned ? '穿上' : '買') + o.name;
+    buttons[buttons.length - 1].label = (owned ? '穿上' : o.ch ? '鎖' : '買') + o.name;
   });
+  txt((showHv ? '' : '穿著：') + show.name, px + 214, py + 100, 18, '#ffffff', 'left');
+  wrapText(show.desc, px + 214, py + 126, 156, 18, 13, '#c9b8e8');
+  if (show.ch && !outfitOwned(show)) wrapText('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][show.ch - 9] + '章的每一關都用「困難」拿到三星就會得到！', px + 214, py + 170, 156, 16, 12, '#ffb0d0');
   shopFooter();
 }
 function shopFooter() {
@@ -1738,6 +1768,7 @@ function drawShopUnits(list) {
 function newBadge(tab) {
   if (tab === 'adv') return REWARD_UNITS.some(u => save.units.includes(u) && !save.seenNew.includes(u));
   if (tab === 'spells') return SPELLS.some(S => !BASE_SPELLS.includes(S.id) && spellOwned(S.id) && !save.seenNew.includes(S.id));
+  if (tab === 'perks') return OUTFITS.some(o => o.ch && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
   return false;
 }
 function markSeen(list) { let ch = false; for (const id of list) if (!save.seenNew.includes(id)) { save.seenNew.push(id); ch = true; } if (ch) writeSave(); }
