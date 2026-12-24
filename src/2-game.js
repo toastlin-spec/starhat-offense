@@ -883,7 +883,47 @@ function spellReady(id) {
   if (G.seal > 0) return false;                         // 夢魘的封印：魔法暫時不能用
   return G.mp >= SPELL[id].cost && G.cd[id] <= 0;
 }
+// 章節服裝的施法特效（只改外觀，不影響數值）
+// shape：粒子形狀；g：重力倍率（羽毛、雪花慢慢飄）；amb：平常站著時偶爾冒出的小粒子
+const SUIT_FX = {
+  clockwork: { name: '齒輪', shape: 'gear',    colors: ['#ffd84d', '#d89a52', '#fff0b0'], g: 0.8, ring: '#ffb03d', amb: 1 },
+  raven:     { name: '渡鴉羽毛', shape: 'feather', colors: ['#3a3a52', '#6a6a9e', '#7af0e0'], g: 0.12, ring: '#7af0e0', amb: 1 },
+  candy:     { name: '糖果', shape: 'candy',   colors: ['#ff6ac0', '#ff9fd8', '#ffffff', '#a98bff'], g: 0.9, ring: '#ff6ac0', amb: 1 },
+  void:      { name: '星星漩渦', shape: 'star',    colors: ['#a98bff', '#7af0ff', '#ffffff'], g: -0.15, ring: '#a98bff', implode: true, amb: 1 },
+  comet:     { name: '流星火花', shape: 'spark',   colors: ['#ffd84d', '#ff8a3d', '#fff0a0'], g: 1.1, ring: '#ff8a3d', sp: 1.5, amb: 1 },
+  frost:     { name: '雪花', shape: 'snow',    colors: ['#e8faff', '#9fe6ff', '#ffffff'], g: 0.1, ring: '#9fe6ff', amb: 1 },
+  kitty:     { name: '貓掌印', shape: 'paw',     colors: ['#fff4b0', '#ff9fc8', '#e8d0f8'], g: 0.5, ring: '#fff0b8', amb: 1 },
+};
+function suitFx() { return G && save ? SUIT_FX[save.outfit] || null : null; }
+function suitBurst(fx, x, y, n, sp) {
+  if (G.parts.length > 700) return;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = sp * (fx.sp || 1) * (0.3 + Math.random() * 0.7);
+    G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.3, life: 0.7 + Math.random() * 0.6, max: 1.2, size: 4 + Math.random() * 3,
+      color: fx.colors[i % fx.colors.length], shape: fx.shape, g: fx.g, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 8 });
+  }
+}
 function castSpell(id, x, y) {
+  const ok = castSpellRaw(id, x, y), fx = ok && suitFx();
+  if (fx) {
+    const tip = staffTip(), big = id === 'ult';
+    suitBurst(fx, tip.x, tip.y, big ? 26 : 12, 140);
+    if (x != null && y != null && !big) { suitBurst(fx, x, y, 10, 110); ring(x, y, fx.implode ? 30 : 46, fx.ring, 0.5, fx.implode ? 1.6 : 0.2); }
+    if (big) for (let i = 0; i < 6; i++) suitBurst(fx, 300 + Math.random() * 900, 140 + Math.random() * 400, 6, 120);
+  }
+  return ok;
+}
+function suitAmbient(dt) {                                // 平常站著：服裝偶爾飄出一個小粒子
+  const fx = suitFx();
+  if (!fx || G.over) return;
+  G.suitT = (G.suitT || 0) - dt;
+  if (G.suitT > 0) return;
+  G.suitT = 0.7 + Math.random() * 0.6;
+  const x = VIVI.x + (Math.random() - 0.5) * 40, y = VIVI.y - 70 * VIVI_S - Math.random() * 30;
+  G.parts.push({ x, y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 20, life: 1.1, max: 1.1, size: 3 + Math.random() * 2,
+    color: fx.colors[(Math.random() * fx.colors.length) | 0], shape: fx.shape, g: Math.min(0.2, Math.abs(fx.g)) * Math.sign(fx.g || 1), rot: Math.random() * 6, spin: (Math.random() - 0.5) * 4 });
+}
+function castSpellRaw(id, x, y) {
   if (!spellReady(id)) return false;
   const tip = staffTip();
   G.cast = 0.5;
@@ -1219,6 +1259,7 @@ function update(dt) {
   moenUpdate(dt);
   G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
+  suitAmbient(dt);
   updateFx(dt);
   g.banner = Math.max(0, g.banner - dt);
   g.routeFlash = Math.max(0, g.routeFlash - dt);
@@ -1643,7 +1684,7 @@ function burst(x, y, n, color, sp = 120, size = 4, shape = 'dot') {
 }
 function ring(x, y, r, color, dur = 0.45, from = 0.2) { G.rings.push({ x, y, r, color, t: 0, dur, from }); }
 function updateFx(dt) {
-  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.vx *= 0.97; p.life -= dt; }
+  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * (p.g == null ? 1 : p.g) * dt; p.vx *= 0.97; p.life -= dt; if (p.spin) { p.rot += p.spin * dt; if (p.g < 0.3) p.vx += Math.sin(p.life * 5 + p.rot) * 40 * dt; } }
   G.parts = G.parts.filter(p => p.life > 0);
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter(r => r.t < r.dur);

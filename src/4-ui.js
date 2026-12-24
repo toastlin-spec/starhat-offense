@@ -1656,6 +1656,13 @@ function drawShop() {
   txt('維維的服裝', px + 214, py + 56, 20, '#ffe46b', 'left', 5);
   ell(px + 110, py + 192, 66, 13); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
   drawWizard(px + 110, py + 192, 0.95, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
+  { const fx = SUIT_FX[save.outfit];                     // 章節服裝：預覽施法特效
+    if (fx) for (let i = 0; i < 7; i++) {
+      const f = (T * 0.45 + i / 7) % 1, a = i * 2.4;
+      ctx.globalAlpha = Math.sin(f * Math.PI);
+      drawSuitPart({ x: px + 110 + Math.cos(a) * (30 + f * 50), y: py + 140 - f * 60 * (fx.g < 0.3 ? 0.4 : -0.6) + Math.sin(a) * 30, size: 4.5, rot: T * (i % 2 ? 2 : -2) + i, color: fx.colors[i % fx.colors.length], shape: fx.shape });
+    }
+    ctx.globalAlpha = 1; }
   markSeen(OUTFITS.filter(o => o.ch && outfitOwned(o)).map(o => 'suit_' + o.id));
   // 服裝格子：一排 4 個（滑鼠移上去，上面會顯示那一套的介紹）
   const cols = 4, tw = 82, th = 92;
@@ -1685,7 +1692,8 @@ function drawShop() {
   });
   txt((showHv ? '' : '穿著：') + show.name, px + 214, py + 100, 18, '#ffffff', 'left');
   wrapText(show.desc, px + 214, py + 126, 156, 18, 13, '#c9b8e8');
-  if (show.ch && !outfitOwned(show)) wrapText('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][show.ch - 9] + '章的每一關都用「困難」拿到三星就會得到！', px + 214, py + 170, 156, 16, 12, '#ffb0d0');
+  if (SUIT_FX[show.id]) txt('出戰特效：' + SUIT_FX[show.id].name, px + 214, py + 166, 12, '#ffe46b', 'left');
+  if (show.ch && !outfitOwned(show)) wrapText('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][show.ch - 9] + '章的每一關都用「困難」拿到三星就會得到！', px + 214, py + 186, 156, 15, 12, '#ffb0d0');
   shopFooter();
 }
 function shopFooter() {

@@ -3,6 +3,28 @@
 //  背景：每一層樓有自己的主題（快取成一張圖）
 // ============================================================
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 章節服裝的粒子
+function drawSuitPart(p) {
+  const r = p.size * (p.shape === 'paw' ? 1.4 : 1);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+  if (p.shape === 'gear') drawGear(0, 0, r * 1.2, 6, 0, p.color, 1.5);
+  else if (p.shape === 'feather') {
+    ctx.beginPath(); ctx.moveTo(0, -r * 2); ctx.quadraticCurveTo(r * 1.1, 0, 0, r * 2); ctx.quadraticCurveTo(-r * 1.1, 0, 0, -r * 2); ctx.closePath();
+    ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = '#7af0e0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -r * 2); ctx.lineTo(0, r * 2.4); ctx.stroke();
+  } else if (p.shape === 'candy') {
+    ctx.fillStyle = p.color; circ(0, 0, r); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(-r * 2, -r * 0.8); ctx.lineTo(-r * 2, r * 0.8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(r * 2, -r * 0.8); ctx.lineTo(r * 2, r * 0.8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r * 0.5, -r * 0.7); ctx.lineTo(r * 0.5, r * 0.7); ctx.stroke();
+  } else if (p.shape === 'spark') {
+    drawGlow(0, 0, r * 3, p.color, 0.5); ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.5, 0); ctx.lineTo(0, r * 1.8); ctx.lineTo(-r * 0.5, 0); ctx.closePath(); ctx.fill();
+  } else if (p.shape === 'snow') snowflake(0, 0, r * 1.3, p.color);
+  else if (p.shape === 'paw') {
+    ctx.fillStyle = p.color; ell(0, r * 0.4, r * 0.9, r * 0.75); ctx.fill();
+    for (const [x, y] of [[-r * 0.9, -r * 0.5], [-r * 0.3, -r * 1.05], [r * 0.3, -r * 1.05], [r * 0.9, -r * 0.5]]) { circ(x, y, r * 0.35); ctx.fill(); }
+  } else drawStar(0, 0, r * 1.3, p.color, OUT, 0);
+  ctx.restore();
+}
 function gGear(g, x, y, r, n, rot, color) {
   g.save(); g.translate(x, y); g.rotate(rot); g.beginPath();
   for (let i = 0; i < n * 2; i++) g.arc(0, 0, i % 2 ? r : r * 1.22, i * Math.PI / n, (i + 1) * Math.PI / n);
@@ -2009,6 +2031,7 @@ function drawFx() {
     ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
     if (p.shape === 'star') drawStar(p.x, p.y, p.size * 1.3, p.color, OUT, 0);
     else if (p.shape === 'plus') { ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size, p.y - 1.2, p.size * 2, 2.4); ctx.fillRect(p.x - 1.2, p.y - p.size, 2.4, p.size * 2); }
+    else if (p.rot != null) drawSuitPart(p);
     else { ctx.fillStyle = p.color; circ(p.x, p.y, p.size); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
