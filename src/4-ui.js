@@ -980,6 +980,7 @@ function drawResult() {
     const s = got ? 0.6 + pop * 0.4 + Math.sin(Math.min(1, pop) * Math.PI) * 0.2 : 1;
     drawStar(W / 2 + (i - 1) * 86, y + 128, 32 * s, got ? '#ffe46b' : '#ddd4e6', OUT, 4);
   }
+  drawPetGainBadge(x + 104, y + 128);
   if (win && G.coinGain) {
     const cx = x + w - 92, cy = y + 128, pop = Math.min(1, Math.max(0, (G.endT - 2.4) * 3));
     ctx.save(); ctx.globalAlpha *= pop;
@@ -1335,6 +1336,8 @@ function drawLevels() {
   drawOwl(110, 600, T, 0, 1.2);
   drawWizard(236, 610, 1.2, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
   bigButton(60, 420, 118, 42, '換裝室', () => { SFX.click(); goWardrobe('levels'); }, '#fff6e8', 16);
+  bigButton(60, 472, 118, 42, '寵物小屋', () => { SFX.click(); goPets('levels'); }, '#d8ffe8', 16);
+  if (save.pet && petUnlocked(save.pet) && save.useShop !== false) drawPet(save.pet, petStage(petLv(save.pet)), 318, 600 + Math.sin(T * 2) * 3, 1.1, T);
   // 樓層／站
   const selK = list.indexOf(save.sel);
   { const r = floorRect(selK); drawGlow(r.x + r.w / 2, r.y + r.h / 2, 230, '#ffe46b', 0.35 + Math.sin(T * 3) * 0.08); }
@@ -1498,6 +1501,7 @@ function drawEndlessResult() {
   circ(W / 2, y + 130, 42 * (0.7 + 0.3 * pop)); fillStroke('#ffe0f0', 4);
   txt('∞', W / 2 - 18, y + 128, 26, '#d0508a'); txt(String(E.cores), W / 2 + 12, y + 131, 34, OUT);
   if (E.better) { ctx.save(); ctx.translate(W / 2 + 120, y + 110); ctx.rotate(-0.15); rrect(-60, -18, 120, 36, 18); fillStroke('#ff8fb8', 3); txt('新紀錄！', 0, 1, 18, '#ffffff', 'center', 3); ctx.restore(); }
+  drawPetGainBadge(x + 104, y + 128);
   if (G.coinGain) {
     const cx = x + w - 92, cy = y + 128;
     rrect(cx - 62, cy - 24, 124, 48, 24); fillStroke('#fff2b0', 3);
@@ -1997,6 +2001,127 @@ function drawCodexStory() {
   txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 612, 13, '#c9b8e8');
 }
 
+// ============================================================
+//  魔法寵物小屋：看寵物、帶牠出門、餵點心升級
+// ============================================================
+const petUI = { sel: 'bunny', from: 'levels', parts: [], act: 0, flash: 0, msg: '' };
+function goPets(from) { petUI.from = from; petUI.sel = save.pet || 'bunny'; petUI.parts = []; petUI.flash = 0; petUI.msg = ''; state = 'pets'; aim = null; info = null; showHelp = false; savePanel = null; staffPanel = false; G = null; setMusic('title'); }
+function petUnlockText(P) { const i = LEVELS.findIndex(l => l.id === P.unlock); return i < 0 ? '' : '打贏「' + lvTitle(i) + '」就會來找你'; }
+function petCheer(id, big) {
+  const P = petDef(id), fx = { shape: 'star', colors: [P.color, '#ffffff', '#ffe46b'], g: 0.4 };
+  suitBurst(fx, 230, 360, big ? 40 : 14, big ? 260 : 150, petUI.parts); petUI.act = 0.5;
+}
+function drawPetCardInfo(P, x, y, own) {
+  const L = petLv(P.id), e = petExp(P.id);
+  txt(P.name, x, y, 26, '#ffe46b', 'left', 6);
+  txt(P.kind, x + 4 + P.name.length * 27, y + 4, 15, '#c9b8e8', 'left');
+  if (!own) { txt('還沒遇到牠', x, y + 40, 16, '#ffb0d0', 'left'); wrapText(petUnlockText(P), x, y + 66, 270, 20, 14, '#ffffff'); return; }
+  rrect(x, y + 26, 62, 26, 13); fillStroke('#ffe46b', 2.5); txt('Lv ' + L, x + 31, y + 40, 15, OUT);
+  const lo = PET_EXP[L - 1], hi = PET_EXP[L] || lo, k = L >= PET_MAX ? 1 : (e - lo) / (hi - lo);
+  rrect(x + 72, y + 32, 196, 14, 7); ctx.fillStyle = '#2a1a44'; ctx.fill();
+  rrect(x + 72, y + 32, Math.max(14, 196 * k), 14, 7); ctx.fillStyle = P.color; ctx.fill();
+  txt(L >= PET_MAX ? '滿級了！' : (e - lo) + ' / ' + (hi - lo) + ' 經驗', x + 170, y + 62, 12, '#c9b8e8');
+  txt('技能「' + P.skill + '」', x, y + 92, 17, '#ffffff', 'left', 4);
+  const lines = wrapText(P.text(L, P), x, y + 116, 280, 19, 14, '#fff6e8');
+  if (L < PET_MAX) wrapText('下一級：' + P.text(L + 1, P), x, y + 124 + lines * 19, 280, 18, 12.5, '#a8f0c8');
+}
+function drawPets() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#1f2a50'); sky.addColorStop(1, '#3e2a5e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 50; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`; circ(rnd(i + 3) * W, rnd(i + 40) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('魔法寵物小屋', 60, 60, 38, '#ffe46b', 'left', 9);
+  coinPill(1060, 26);
+  const P = petDef(petUI.sel), own = petUnlocked(P.id), L = petLv(P.id), st = petStage(L);
+  petUI.act = Math.max(0, petUI.act - 1 / 60); petUI.flash = Math.max(0, petUI.flash - 1 / 60);
+  for (const p of petUI.parts) { p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 260 * p.g / 60; p.life -= 1 / 60; p.rot += p.spin / 60; }
+  petUI.parts = petUI.parts.filter(p => p.life > 0);
+  // ---- 左邊：大大的寵物 ----
+  rrect(40, 96, 600, 524, 26); ctx.fillStyle = 'rgba(20,12,40,.55)'; ctx.fill(); ctx.strokeStyle = P.color; ctx.lineWidth = 3; ctx.stroke();
+  drawGlow(230, 340, 150, P.color, own ? 0.35 : 0.12);
+  ell(230, 452, 110, 22); fillStroke('#5a8a5a', 3); ell(230, 448, 104, 18); ctx.fillStyle = '#7ec07e'; ctx.fill();
+  for (let i = 0; i < 7; i++) { const gx = 140 + i * 30, gy = 446 + Math.sin(i * 2) * 4; ctx.strokeStyle = '#5aa05a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 3, gy - 8); ctx.moveTo(gx, gy); ctx.lineTo(gx + 3, gy - 7); ctx.stroke(); }
+  drawPet(P.id, own ? st : 0, 230, 448, 3.6, T, petUI.act, !own);
+  if (!own) txt('？', 230, 340, 60, '#ffffff', 'center', 8);
+  if (petUI.flash > 0) { ctx.globalAlpha = Math.min(1, petUI.flash * 2); txt(petUI.msg, 230, 150, 30, '#ffe46b', 'center', 7); ctx.globalAlpha = 1; }
+  for (const p of petUI.parts) { ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6); drawSuitPart(p); }
+  ctx.globalAlpha = 1;
+  if (own) { hit(80, 150, 300, 310, () => { petCheer(P.id); SFX.pop(); }); buttons[buttons.length - 1].label = '摸摸寵物'; }
+  drawPetCardInfo(P, 350, 130, own);
+  // 進化路線
+  txt('進化', 66, 500, 15, '#c9b8e8', 'left');
+  [[0, 'Lv1', '小時候'], [1, 'Lv3', '進化'], [2, 'Lv5', '最終進化']].forEach(([k, lab, lab2], i) => {
+    const cx = 170 + i * 170, cy = 556, got = own && st >= k;
+    rrect(cx - 70, cy - 46, 140, 92, 16); ctx.fillStyle = got ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.25)'; ctx.fill();
+    if (st === k && own) { ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    ctx.save(); rrect(cx - 70, cy - 46, 140, 92, 16); ctx.clip();
+    drawPet(P.id, k, cx - 26, cy + 32, 1.1, T + i, 0, !got);
+    ctx.restore();
+    txt(lab, cx + 34, cy - 20, 15, got ? '#ffe46b' : '#8a7aa8');
+    txt(lab2, cx + 34, cy + 2, 12.5, got ? '#ffffff' : '#8a7aa8');
+    txt(got ? '✓' : '？', cx + 34, cy + 26, 16, got ? '#a8f0c8' : '#8a7aa8');
+    if (i < 2) txt('▶', cx + 85, cy, 14, '#c9b8e8');
+  });
+  // 按鈕
+  const out = save.pet === P.id;
+  bigButton(40, 636, 116, 54, petUI.from === 'shop' ? '回商店' : '回選關', () => { SFX.click(); if (petUI.from === 'shop') goShop(); else goLevels(); }, '#fff6e8', 17);
+  bigButton(170, 636, 220, 54, out ? '出門中 ✓' : '帶牠出門', () => {
+    if (!own) { SFX.fizzle(); return; }
+    save.pet = out ? null : P.id; writeSave(); SFX.click(); if (!out) petCheer(P.id);
+  }, out ? '#a8f0c8' : own ? '#ffe46b' : '#d9cfe8', 20);
+  buttons[buttons.length - 1].label = '帶寵物出門';
+  const canFeed = own && L < PET_MAX && save.coins >= PET_SNACK.cost;
+  bigButton(404, 636, 236, 54, '', () => {
+    if (!canFeed) { SFX.fizzle(); return; }
+    const st0 = petStage(petLv(P.id)), lv0 = petLv(P.id);
+    feedPet(P.id); SFX.coin();
+    const lv = petLv(P.id);
+    if (petStage(lv) > st0) { petUI.msg = P.name + '進化了！'; petUI.flash = 2.2; petCheer(P.id, true); SFX.win(); }
+    else if (lv > lv0) { petUI.msg = '升到 Lv ' + lv + '！'; petUI.flash = 1.6; petCheer(P.id, true); SFX.star(); }
+    else petCheer(P.id);
+  }, canFeed ? '#ffd0e2' : '#d9cfe8', 18);
+  buttons[buttons.length - 1].label = '餵點心';
+  drawCoin(446, 658, 10); txt('餵點心 ' + PET_SNACK.cost, 516, 659, 18, canFeed ? OUT : '#8a7aa8');
+  txt(own && L >= PET_MAX ? '已經滿級了' : '+' + PET_SNACK.exp + ' 經驗', 516, 679, 11, canFeed ? '#8a4a6a' : '#8a7aa8');
+  // ---- 右邊：四隻寵物 ----
+  PETS.forEach((Q, i) => {
+    const cw = 290, ch = 250, x = 660 + (i % 2) * (cw + 12), y = 96 + Math.floor(i / 2) * (ch + 12), ok = petUnlocked(Q.id), on = petUI.sel === Q.id, hv = hovered(x, y, cw, ch), ql = petLv(Q.id);
+    rrect(x, y, cw, ch, 20); fillStroke(on ? '#fff2b0' : hv ? '#ffffff' : ok ? '#fff6e8' : '#d9cfe8', on ? 4 : 2.5);
+    ctx.save(); rrect(x + 4, y + 4, cw - 8, ch - 70, 16); ctx.clip();
+    ctx.fillStyle = ok ? '#eef8f0' : '#cfc4e0'; ctx.fillRect(x, y, cw, ch);
+    drawGlow(x + cw / 2, y + 110, 70, Q.color, ok ? 0.5 : 0);
+    drawPet(Q.id, ok ? petStage(ql) : 0, x + cw / 2, y + 160, 2, T + i * 1.3, 0, !ok);
+    ctx.restore();
+    if (!ok) drawLock(x + cw - 24, y + 24, 0.7);
+    if (save.pet === Q.id) { rrect(x + 12, y + 12, 70, 26, 13); fillStroke('#a8f0c8', 2); txt('出門中', x + 47, y + 26, 13, OUT); }
+    txt(ok ? Q.name + '・' + Q.kind : '？？？', x + cw / 2, y + ch - 46, 19, OUT);
+    txt(ok ? 'Lv ' + ql + '・' + Q.skill : petUnlockText(Q).replace('就會來找你', ''), x + cw / 2, y + ch - 20, ok ? 14 : 11.5, ok ? '#8a6a9a' : '#a0306a');
+    hit(x, y, cw, ch, () => { if (petUI.sel !== Q.id) { petUI.flash = 0; petUI.parts = []; } petUI.sel = Q.id; SFX.click(); if (ok) petUI.act = 0.5; });
+    buttons[buttons.length - 1].label = '選寵物:' + Q.id;
+  });
+  txt('打仗就會得到經驗：過關 30＋每顆星 10，沒過也有 10；無盡挑戰每打壞一座再多 5。', 950, 640, 12.5, '#c9b8e8');
+  txt('寵物不用花糖晶，會自己找時機幫忙。家長模式關掉商店時，寵物也會一起休息。', 950, 662, 12.5, '#c9b8e8');
+  roundBtn(1236, 690, 20, 'sound', toggleSound);
+}
+// 結算畫面左上角：寵物得到的經驗
+function drawPetGainBadge(x, y) {
+  const g = G.petGain, nw = G.petNew && petDef(G.petNew);
+  if (!g && !nw) return;
+  const pop = Math.min(1, Math.max(0, (G.endT - 2.6) * 3));
+  ctx.save(); ctx.globalAlpha *= pop;
+  if (nw) {
+    rrect(x - 74, y - 30, 148, 60, 22); fillStroke('#e6fff0', 3);
+    drawPet(nw.id, 0, x - 46, y + 20, 0.8, T, 0);
+    txt('新寵物！', x + 18, y - 9, 13, '#2f8a5a'); txt(nw.name, x + 18, y + 12, 17, OUT);
+  } else {
+    const P = petDef(g.id), up = g.lv > g.lv0, evo = petStage(g.lv) > petStage(g.lv0);
+    rrect(x - 74, y - 30, 148, 60, 22); fillStroke(up ? '#fff2b0' : '#e6fff0', 3);
+    drawPet(g.id, petStage(g.lv), x - 46, y + 22, 0.8, T, up ? (T % 1) * 0.5 : 0);
+    txt(P.name + (up ? ' Lv' + g.lv : ''), x + 18, y - 9, 13, '#2f8a5a');
+    txt(evo ? '進化了！' : up ? '升級了！' : g.gain ? '+' + g.gain + ' 經驗' : '滿級', x + 18, y + 12, evo || up ? 16 : 15, evo || up ? '#d0508a' : OUT);
+  }
+  ctx.restore();
+}
 // ============================================================
 //  換裝室：大大的維維預覽＋試施法，服裝和法杖一起搭
 // ============================================================
@@ -2886,6 +3011,7 @@ function render() {
   else if (state === 'shop') drawShop();
   else if (state === 'codex') drawCodex();
   else if (state === 'wardrobe') drawWardrobe();
+  else if (state === 'pets') drawPets();
   else if (state === 'endless') drawEndless();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {

@@ -684,6 +684,7 @@ function drawCamp() {
   ctx.restore();
   if (!(G && state === 'play' && G.owl && G.owl.state !== 'home')) drawOwl(OWL.x, OWL.y, T, G && G.cast > 0 ? 1 : 0, 0.8);
   drawWizard(VIVI.x, VIVI.y, VIVI_S, T, G && G.cast > 0 ? 1 : 0, G && G.cast > 0 ? lastSpellColor : '#ffd84d');
+  if (G && G.pet) drawBattlePet();
   const M = G && state === 'play' ? G.moen : null;
   if (M) {                                               // 莫恩的召喚秘技
     const a = Math.min(1, M.t * 3, (3.2 - M.t) * 3), p = pathAt(150, G.route), open = Math.min(1, Math.max(0, (M.t - 0.4) * 2)) * Math.min(1, (3.2 - M.t) * 2);
@@ -2184,4 +2185,22 @@ function drawBolts() {
     drawGlow(b.x, b.y - 50, 70, '#fff8a0', 1 - k);
     ctx.restore();
   }
+}
+
+// 戰場上的寵物：飄在維維旁邊，放技能時跳一下並射出光
+function drawBattlePet() {
+  const p = G.pet, x = PET_POS.x, y = PET_POS.y + Math.sin(T * 2.2) * 3;
+  if (p.beam) {
+    const a = 1 - p.beam.t / 0.4;
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = p.beam.color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y - 20);
+    if (p.beam.zap) { const n = 6; for (let i = 1; i <= n; i++) { const k = i / n; ctx.lineTo(x + (p.beam.x - x) * k + (i < n ? (Math.random() - 0.5) * 16 : 0), y - 20 + (p.beam.y - y + 20) * k + (i < n ? (Math.random() - 0.5) * 16 : 0)); } }
+    else ctx.quadraticCurveTo((x + p.beam.x) / 2, Math.min(y, p.beam.y) - 60, p.beam.x, p.beam.y);
+    ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+  }
+  ell(x, PET_POS.y + 24, 12, 4); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
+  drawPet(p.id, petStage(p.lv), x, y + 20, 0.8, T, p.act);
+  const P = petDef(p.id), k = 1 - Math.max(0, p.cd) / P.cd(p.lv);
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 52, 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = P.color; ctx.beginPath(); ctx.arc(x, y - 52, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
 }

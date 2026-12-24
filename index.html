@@ -288,6 +288,80 @@ function drawSpellIcon(id, x, y, s = 1) {
 const STAFF_CAST = 0.95;
 const WIZ_PAL = { boot: '#6b4a3a', robe: '#4f7cf0', trim: '#ffd84d', hair: '#8a5a3c', skin: '#ffe3c8', eye: OUT, blush: 'rgba(255,120,150,.55)', hat: '#7a4fe0', brim: '#6a3fd0', staff: '#fdf6ff', orb: '#ff8fc8', acc: '' };
 // 章節服裝的帽子配件（hb：帽沿的高度、sw：帽尖的擺動）
+// 魔法寵物：id、進化階段 0/1/2，(x, y) 是腳底中央
+function petStar(x, y, r, c) { drawStar(x, y, r, c, OUT, Math.max(1, r * 0.25)); }
+function drawPet(id, st, x, y, s = 1, t = 0, act = 0, sil = false) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const C = sil ? () => '#3a2a4a' : c => c, lw = 2.4;
+  const eyes = (ex, ey, gap, r = 2.2) => { if (sil) return; for (const k of [-1, 1]) { circ(ex + k * gap, ey, r); ctx.fillStyle = OUT; ctx.fill(); circ(ex + k * gap + 0.7, ey - 0.8, r * 0.35); ctx.fillStyle = '#fff'; ctx.fill(); } };
+  const blush = (bx, by, gap) => { if (sil) return; ctx.fillStyle = 'rgba(255,120,160,.45)'; for (const k of [-1, 1]) { ell(bx + k * gap, by, 3, 1.8); ctx.fill(); } };
+  const bob = act > 0 ? -Math.sin(act * Math.PI * 2) * 4 : 0;
+  if (st === 2 && !sil) { const g = ctx.createRadialGradient(0, -22, 2, 0, -22, 34); g.addColorStop(0, 'rgba(255,240,180,.55)'); g.addColorStop(1, 'rgba(255,240,180,0)'); ctx.fillStyle = g; circ(0, -22, 34); ctx.fill(); }
+  ctx.translate(0, bob);
+  if (id === 'bunny') {
+    if (st === 2) for (const k of [-1, 1]) { ctx.save(); ctx.translate(k * 13, -22); ctx.rotate(k * (0.5 + Math.sin(t * 6) * 0.15)); ell(k * 8, 0, 10, 5.5); fillStroke(C('#ffffff'), lw); ctx.restore(); }
+    const ew = Math.sin(t * 2) * 0.08;
+    for (const k of [-1, 1]) { ctx.save(); ctx.translate(k * 6, -32); ctx.rotate(k * (0.18 + ew)); ell(0, -10, 4.8, 12); fillStroke(C('#ffe0ec'), lw); if (!sil) { ell(0, -9, 2.2, 8); ctx.fillStyle = '#ff9fc4'; ctx.fill(); } ctx.restore(); }
+    ell(0, -16, 15, 14); fillStroke(C('#ffe0ec'), lw);
+    for (const k of [-1, 1]) { ell(k * 8, -2, 5, 3); fillStroke(C('#ffd0e2'), lw); }
+    eyes(0, -19, 5.5); blush(0, -14, 9);
+    if (!sil) { ctx.strokeStyle = OUT; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-2, -13); ctx.quadraticCurveTo(0, -11, 2, -13); ctx.stroke(); }
+    if (st >= 1 && !sil) { ctx.save(); ctx.translate(0, -29); ctx.scale(0.45, 0.45); drawCrystal(0, 0, 1); ctx.restore();
+      rrect(-11, -7, 22, 5, 2.5); fillStroke('#ff6a8a', 1.6); for (let i = 0; i < 3; i++) { ctx.fillStyle = '#fff'; ctx.fillRect(-8 + i * 7, -7, 2.5, 5); } }
+    if (st === 2 && !sil) petStar(0, -60 + Math.sin(t * 3) * 2, 5, '#ffe46b');
+  } else if (id === 'lulu') {
+    ctx.translate(0, -6 + Math.sin(t * 2.4) * 3);
+    const flap = 0.55 + 0.45 * Math.abs(Math.sin(t * (act > 0 ? 14 : 7))), big = 1 + st * 0.18;
+    const wc = st === 2 ? '#d8fff0' : st === 1 ? '#c8f8e6' : '#bff5e0', edge = st === 2 ? '#ffd84d' : OUT;
+    for (const k of [-1, 1]) {
+      ctx.save(); ctx.scale(k * flap, 1);
+      ell(12 * big, -30, 12 * big, 9.5 * big); fillStroke(C(wc), lw, sil ? OUT : edge);
+      ell(9 * big, -16, 8 * big, 6.5 * big); fillStroke(C(st ? '#a8eed8' : '#ccf8ea'), lw, sil ? OUT : edge);
+      if (st >= 1 && !sil) { ctx.save(); ctx.translate(13 * big, -31); crescentPath(0, 0, 4.2); ctx.fillStyle = '#ffe46b'; ctx.fill(); ctx.restore(); circ(9 * big, -16, 2); ctx.fillStyle = '#fff'; ctx.fill(); }
+      ctx.restore();
+    }
+    ell(0, -24, 3.8, 11); fillStroke(C('#6ac8a8'), lw);
+    circ(0, -38, 6.5); fillStroke(C('#8ee0c4'), lw);
+    eyes(0, -38.5, 2.6, 1.6);
+    for (const k of [-1, 1]) { ctx.strokeStyle = C(OUT); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(k * 2, -44); ctx.quadraticCurveTo(k * 5, -52, k * 8, -53); ctx.stroke();
+      if (st === 2 && !sil) petStar(k * 8, -54, 3.2, '#ffe46b'); else { circ(k * 8, -53, 1.8); ctx.fillStyle = C('#ffe46b'); ctx.fill(); } }
+  } else if (id === 'meme') {
+    if (st === 2 && !sil) {                                 // 頭上的小雷雲
+      ctx.save(); ctx.translate(0, -52 + Math.sin(t * 2) * 2);
+      for (const [cx, cy, r] of [[-7, 0, 6], [0, -3, 7.5], [7, 0, 6]]) { circ(cx, cy, r); fillStroke('#c8c0e0', 1.8); }
+      ctx.fillStyle = '#ffe46b'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-1, 4); ctx.lineTo(3, 4); ctx.lineTo(0, 9); ctx.lineTo(3, 9); ctx.lineTo(-3, 16); ctx.lineTo(-1, 10); ctx.lineTo(-3, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    for (const lx of [-9, -3, 4, 10]) { rrect(lx - 2, -8, 4.5, 8, 2); fillStroke(C('#5a4a6a'), 1.8); }
+    if (st >= 1 && !sil) { ctx.fillStyle = '#ffe46b'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-15, -18); ctx.lineTo(-24, -22); ctx.lineTo(-20, -16); ctx.lineTo(-27, -15); ctx.lineTo(-16, -12); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (const [cx, cy, r] of [[-10, -16, 8], [-3, -22, 9], [6, -21, 8.5], [11, -14, 7.5], [0, -12, 9]]) { circ(cx, cy, r); fillStroke(C('#fffaf0'), lw); }
+    for (const [cx, cy, r] of [[-10, -16, 8], [-3, -22, 9], [6, -21, 8.5], [11, -14, 7.5], [0, -12, 9]]) { circ(cx, cy, r - 1.3); ctx.fillStyle = C('#fffaf0'); ctx.fill(); }
+    if (st === 2 && !sil) for (const k of [-1, 1]) { ctx.strokeStyle = '#e0a830'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(k * 9, -29, 4.5, k > 0 ? Math.PI : 0, k > 0 ? Math.PI * 2.4 : -Math.PI * 1.4, k < 0); ctx.stroke(); }
+    ell(1, -19, 7.5, 8.5); fillStroke(C('#f6dcc4'), lw);
+    for (const k of [-1, 1]) { ell(k * 9, -22, 4, 2.2); fillStroke(C('#f6dcc4'), 1.6); }
+    eyes(1, -20, 3, 1.8);
+    if (st >= 1 && !sil) { ctx.fillStyle = 'rgba(255,220,90,.75)'; for (const k of [-1, 1]) { circ(1 + k * 5.2, -15.5, 1.8); ctx.fill(); } } else blush(1, -15.5, 5);
+  } else if (id === 'kiki') {
+    const tails = st + 1;
+    for (let i = 0; i < tails; i++) {
+      const a = (i - (tails - 1) / 2) * 0.5 - 0.5 + Math.sin(t * 3 + i) * 0.1;
+      ctx.save(); ctx.translate(-8, -10); ctx.rotate(a - 0.6);
+      ell(0, -12, 6.5, 13); fillStroke(C('#c8b8ff'), lw);
+      if (!sil) { ell(0, -22, 4, 4.5); ctx.fillStyle = st === 2 ? '#fff6c0' : '#ffffff'; ctx.fill(); if (st === 2) { const gg = ctx.createRadialGradient(0, -23, 0, 0, -23, 9); gg.addColorStop(0, 'rgba(255,240,150,.8)'); gg.addColorStop(1, 'rgba(255,240,150,0)'); ctx.fillStyle = gg; circ(0, -23, 9); ctx.fill(); } }
+      ctx.restore();
+    }
+    ell(2, -12, 11, 10); fillStroke(C('#c8b8ff'), lw);
+    for (const lx of [-4, 7]) { ell(lx, -2, 3.5, 2.6); fillStroke(C('#b0a0f0'), 1.6); }
+    for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(4 + k * 4, -34); ctx.lineTo(4 + k * 11, -46); ctx.lineTo(4 + k * 12, -31); ctx.closePath(); fillStroke(C('#c8b8ff'), lw);
+      if (!sil) { ctx.beginPath(); ctx.moveTo(4 + k * 6, -35); ctx.lineTo(4 + k * 10.5, -42); ctx.lineTo(4 + k * 10.5, -34); ctx.closePath(); ctx.fillStyle = '#ffd0e8'; ctx.fill(); } }
+    circ(4, -27, 11); fillStroke(C('#d6caff'), lw);
+    if (!sil) { ell(4, -22, 6.5, 4.5); ctx.fillStyle = '#ffffff'; ctx.fill(); circ(4, -24, 1.6); ctx.fillStyle = OUT; ctx.fill(); }
+    eyes(4, -29, 4.4, 1.9); blush(4, -24, 7.5);
+    if (st >= 1 && !sil) petStar(4, -36.5, st === 2 ? 4.2 : 3, '#ffe46b');
+    if (st === 2 && !sil) for (let i = 0; i < 3; i++) { const a = t * 1.6 + i * 2.1; petStar(4 + Math.cos(a) * 20, -26 + Math.sin(a) * 10, 2.4, '#fff6c0'); }
+  }
+  ctx.restore();
+}
 function drawWizAcc(acc, hb, sw, t) {
   if (acc === 'gear') {                                   // 發條法師：帽子上的小齒輪
     ctx.save(); ctx.translate(-12, hb - 9); ctx.rotate(t * 1.5); drawGear(0, 0, 9, 7, 0, '#ffd84d', 2.5); ctx.restore();
@@ -1866,6 +1940,76 @@ function codexNeed(i) { return Math.ceil(codexCount()[1] * CODEX_MS[i].p); }
 function codexDone() { const [n, m] = codexCount(); return n >= m; }
 function codexReady(i) { return !save.codexGot.includes(i) && codexCount()[0] >= codexNeed(i); }
 function codexClaimable() { return CODEX_MS.some((m, i) => codexReady(i)); }
+// ============================================================
+//  魔法寵物：跟在維維身邊自動幫忙，打仗得到經驗升級（Lv1～5），Lv3、Lv5 會進化
+// ============================================================
+const PETS = [
+  { id: 'bunny', name: '波波', kind: '糖晶小兔', skill: '撿糖晶', color: '#ffb0d0',
+    cd: L => 13 - L, val: L => 4 + 2 * L, text: (L, P) => `每 ${P.cd(L)} 秒撿來 ${P.val(L)} 糖晶` },
+  { id: 'lulu', name: '露露', kind: '月光蝴蝶', skill: '月光治療', color: '#bff5e0', unlock: '9-5',
+    cd: L => 11 - L, val: L => 12 + 4 * L, text: (L, P) => `每 ${P.cd(L)} 秒替最前面的一群夥伴回復 ${P.val(L)}% 血量` },
+  { id: 'meme', name: '咩咩', kind: '雷雲小羊', skill: '小小雷雲', color: '#ffe46b', unlock: '11-4',
+    cd: L => 15 - L, val: L => +(1 + 0.3 * L).toFixed(1), text: (L, P) => `每 ${P.cd(L)} 秒電一下最前面夥伴附近的塔，讓它停擺 ${P.val(L)} 秒` },
+  { id: 'kiki', name: '琪琪', kind: '星光狐狸', skill: '星光補給', color: '#c8b8ff', unlock: '13-4',
+    cd: L => 14 - L, val: L => 4 + 2 * L, text: (L, P) => `每 ${P.cd(L)} 秒替維維補 ${P.val(L)} 點魔力` },
+];
+const PET_EXP = [0, 100, 260, 480, 760], PET_MAX = 5, PET_SNACK = { cost: 40, exp: 50 };
+function petDef(id) { return PETS.find(p => p.id === id); }
+function petUnlocked(id, sv = save) { const P = petDef(id); return !!P && (!P.unlock || Object.values((sv.best || {})[P.unlock] || {}).some(v => v > 0)); }
+function petExp(id) { return ((save.pets || {})[id] || {}).exp | 0; }
+function petLvOf(exp) { let L = 1; for (let i = 1; i < PET_EXP.length; i++) if (exp >= PET_EXP[i]) L = i + 1; return L; }
+function petLv(id) { return petLvOf(petExp(id)); }
+function petStage(L) { return L >= 5 ? 2 : L >= 3 ? 1 : 0; }
+function petActive() { return save.useShop !== false && save.pet && petUnlocked(save.pet) ? save.pet : null; }
+function petGain(n) {                                     // 打完一場：出門的寵物得到經驗
+  const id = petActive();
+  if (!id || n <= 0) return null;
+  const before = petExp(id), lv0 = petLvOf(before), after = Math.min(PET_EXP[PET_MAX - 1], before + n);
+  save.pets[id] = { exp: after };
+  return { id, gain: after - before, lv0, lv: petLvOf(after) };
+}
+function feedPet(id) {
+  if (!petUnlocked(id) || petLv(id) >= PET_MAX || save.coins < PET_SNACK.cost) return false;
+  save.coins -= PET_SNACK.cost;
+  save.pets[id] = { exp: Math.min(PET_EXP[PET_MAX - 1], petExp(id) + PET_SNACK.exp) };
+  writeSave();
+  return true;
+}
+const PET_POS = { x: VIVI.x - 54, y: VIVI.y - 96 };
+function petUpdate(dt) {
+  const p = G.pet;
+  if (!p || G.over) return;
+  p.act = Math.max(0, p.act - dt);
+  if (p.beam) { p.beam.t += dt; if (p.beam.t > 0.4) p.beam = null; }
+  p.cd -= dt;
+  if (p.cd > 0) return;
+  const P = petDef(p.id), L = p.lv, v = P.val(L);
+  const front = G.units.reduce((a, u) => (!a || u.d > a.d ? u : a), null);
+  if (p.id === 'bunny') {
+    G.gold += v; addText(PET_POS.x, PET_POS.y - 34, '+' + v + ' 糖晶', '#ff9fd8', 15);
+    burst(PET_POS.x, PET_POS.y - 10, 8, '#ff9fd8', 90, 3, 'star'); SFX.coin();
+  } else if (p.id === 'lulu') {
+    if (!front) { p.cd = 1; return; }
+    let n = 0;
+    for (const u of G.units) if (Math.hypot(u.x - front.x, u.y - front.y) < 130 && u.hp < u.max) { u.hp = Math.min(u.max, u.hp + u.max * v / 100); n++; }
+    if (!n) { p.cd = 1; return; }
+    p.beam = { x: front.x, y: front.y - 20, t: 0, color: '#bff5e0' };
+    ring(front.x, front.y, 130, '#bff5e0', 0.5); burst(front.x, front.y - 20, 12, '#bff5e0', 80, 4, 'plus');
+    addText(front.x, front.y - 50, '月光治療！', '#bff5e0', 15);
+  } else if (p.id === 'meme') {
+    if (!front) { p.cd = 1; return; }
+    const t = G.towers.filter(t => !(t.build > 0 && !t.upgrading) && t.jam <= 0).sort((a, b) => Math.hypot(a.x - front.x, a.y - front.y) - Math.hypot(b.x - front.x, b.y - front.y))[0];
+    if (!t) { p.cd = 1; return; }
+    jamTower(t, v, 'pet');
+    p.beam = { x: t.x, y: t.y - 30, t: 0, color: '#ffe46b', zap: true };
+    burst(t.x, t.y - 30, 10, '#ffe46b', 120, 3, 'star'); SFX.tick();
+  } else if (p.id === 'kiki') {
+    G.mp = Math.min(G.mpMax, G.mp + v);
+    p.beam = { x: VIVI.x, y: VIVI.y - 60, t: 0, color: '#c8b8ff' };
+    burst(VIVI.x, VIVI.y - 60, 10, '#c8b8ff', 80, 3, 'star'); addText(VIVI.x + 10, VIVI.y - 100, '+' + v + ' 魔力', '#c8b8ff', 15);
+  }
+  p.act = 0.5; p.cd = P.cd(L);
+}
 function staffOK() { return save.codexGot.includes(1); }
 // 法杖收藏：條件看存檔裡的紀錄（sv 可以是還沒套用的存檔，讀檔時用來檢查）
 function maxCores(sv) { let m = 0; const e = sv.endless && typeof sv.endless === 'object' ? sv.endless : {}; for (const id in e) for (const k in e[id] || {}) m = Math.max(m, ((e[id][k] || {}).cores) | 0); return m; }
@@ -1910,7 +2054,7 @@ const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, seenIntro14: false, seenEnd14: false, seenIntro15: false, seenEnd15: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
-           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null, codexGot: [], staff: 'base' };
+           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null, codexGot: [], staff: 'base', pets: {}, pet: 'bunny' };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -1962,6 +2106,9 @@ function normalizeSave(s) {
   d.coins = Math.max(0, Math.floor(+d.coins || 0));
   if (!d.coinsInit) { d.coins += starCoinsOf(d.best); d.coinsInit = true; }   // 商店出現以前拿到的星星，補發星幣
   d.useShop = d.useShop !== false;
+  d.pets = {};
+  for (const P of PETS) { const e = ((s.pets || {})[P.id] || {}).exp; d.pets[P.id] = { exp: Math.max(0, Math.min(PET_EXP[PET_MAX - 1], Number.isFinite(e) ? Math.floor(e) : 0)) }; }
+  d.pet = s.pet === null ? null : PETS.some(P => P.id === s.pet) && petUnlocked(s.pet, d) ? s.pet : 'bunny';
   if (Object.values(d.best['9-5'] || {}).some(v => v > 0)) d.unlocked = Math.max(d.unlocked, 6);   // 第二版打完頂樓的人，直接開放第十章
   d.unlocked = Math.max(1, Math.min(LEVELS.length, d.unlocked | 0));
   d.sel = Math.max(0, Math.min(d.unlocked - 1, d.sel | 0));
@@ -2094,6 +2241,7 @@ function newGame(level, diff, endless) {
     owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
     thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
     tips: {}, toast: null, toastQ: [], late: false, moen: null, moenCd: 0,
+    pet: petActive() ? { id: petActive(), lv: petLv(petActive()), cd: 5, act: 0, beam: null } : null, petGain: null, petNew: null,
     endless: endless && !LV.boss ? { cores: 0, deadline: MATCH_MIN, base: core, tdm: 1, aim: 1, fx: 0, forge: 0 } : null,
   };
   for (const [slot, type] of LV.start) addTower(slot, type, true);
@@ -2380,7 +2528,7 @@ function castSpellRaw(id, x, y) {
   G.stats.spells++;
   return true;
 }
-const UNIT_JAM = ['punch', 'fire', 'paw', 'bomb'];      // 夥伴造成的停擺（不是魔法）
+const UNIT_JAM = ['punch', 'fire', 'paw', 'bomb', 'pet'];      // 夥伴造成的停擺（不是魔法）
 function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
   if (G.endless && UNIT_JAM.includes(kind)) {            // 無盡挑戰：被夥伴打停擺過的塔，會頂住一陣子（越後面越久）
@@ -2390,7 +2538,7 @@ function jamTower(t, dur, kind) {
   if (t.shadeT > 0 && kind !== 'star') { addText(t.x, t.y - 74, '影子擋住了！', '#c9b0ff', 14); return; }   // 小影的影子護盾
   if (G.ai && !G.over && kind !== 'owl' && kind !== 'meteor') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
-  const TXT = { ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'], meteor: ['被流星砸到！', '#ffb070'], star_m: ['流星命中！', '#ffd08a'], paw: ['貓掌拍！', '#ffd0f0'] };
+  const TXT = { pet: ['麻麻的！', '#ffe46b'], ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'], meteor: ['被流星砸到！', '#ffb070'], star_m: ['流星命中！', '#ffd08a'], paw: ['貓掌拍！', '#ffd0f0'] };
   if (kind !== 'star') { const [w, c] = TXT[kind] || ['停擺！', '#ffe46b']; addText(t.x, t.y - 74, w, c, 16); }
 }
 
@@ -2555,6 +2703,7 @@ function update(dt) {
   moenUpdate(dt);
   G.seal = Math.max(0, G.seal - dt);
   tipsUpdate();
+  petUpdate(dt);
   suitAmbient(dt);
   updateFx(dt);
   g.banner = Math.max(0, g.banner - dt);
@@ -3931,9 +4080,10 @@ function endlessEnd() {
 }
 function endGame(win) {
   G.over = win ? 'win' : 'lose'; G.endT = 0;
-  if (G.endless) { G.stars = 0; endlessEnd(); hold = null; aim = null; if (typeof setMusic === 'function') setMusic('title'); return; }
+  if (G.endless) { G.stars = 0; G.petGain = petGain(10 + 5 * G.endless.cores); endlessEnd(); hold = null; aim = null; if (typeof setMusic === 'function') setMusic('title'); return; }
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
   if (win) {
+    const petsWas = PETS.filter(P => petUnlocked(P.id)).map(P => P.id);
     const b = save.best[LV.id] = save.best[LV.id] || {}, prev = b[G.diff] || 0, hadSuit = chHard3(LV.ch);
     b[G.diff] = Math.max(prev, G.stars);
     const suit = OUTFITS.find(o => o.ch === LV.ch);
@@ -3944,11 +4094,13 @@ function endGame(win) {
     save.coins += G.coinGain;
     save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, G.level + 2));
     G.rewards = grantRewards();
+    G.petGain = petGain(30 + 10 * G.stars);
+    G.petNew = (PETS.find(P => !petsWas.includes(P.id) && petUnlocked(P.id)) || {}).id || null;
     writeSave();
     for (const t of G.towers) { t.jam = 99; t.jamMax = 99; t.jamKind = 'star'; }
     for (let i = 0; i < 5; i++) burst(CORE.x - 40 + Math.random() * 80, CORE.y - 60 - Math.random() * 160, 24, i % 2 ? '#ffd84d' : '#ff9fd8', 260, 6, 'star');
     SFX.win();
-  } else SFX.lose();
+  } else { G.petGain = petGain(10); writeSave(); SFX.lose(); }
   hold = null; aim = null;
   if (typeof setMusic === 'function') setMusic(win ? 'title' : null);
 }
@@ -4638,6 +4790,7 @@ function drawCamp() {
   ctx.restore();
   if (!(G && state === 'play' && G.owl && G.owl.state !== 'home')) drawOwl(OWL.x, OWL.y, T, G && G.cast > 0 ? 1 : 0, 0.8);
   drawWizard(VIVI.x, VIVI.y, VIVI_S, T, G && G.cast > 0 ? 1 : 0, G && G.cast > 0 ? lastSpellColor : '#ffd84d');
+  if (G && G.pet) drawBattlePet();
   const M = G && state === 'play' ? G.moen : null;
   if (M) {                                               // 莫恩的召喚秘技
     const a = Math.min(1, M.t * 3, (3.2 - M.t) * 3), p = pathAt(150, G.route), open = Math.min(1, Math.max(0, (M.t - 0.4) * 2)) * Math.min(1, (3.2 - M.t) * 2);
@@ -6140,6 +6293,24 @@ function drawBolts() {
   }
 }
 
+// 戰場上的寵物：飄在維維旁邊，放技能時跳一下並射出光
+function drawBattlePet() {
+  const p = G.pet, x = PET_POS.x, y = PET_POS.y + Math.sin(T * 2.2) * 3;
+  if (p.beam) {
+    const a = 1 - p.beam.t / 0.4;
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = p.beam.color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y - 20);
+    if (p.beam.zap) { const n = 6; for (let i = 1; i <= n; i++) { const k = i / n; ctx.lineTo(x + (p.beam.x - x) * k + (i < n ? (Math.random() - 0.5) * 16 : 0), y - 20 + (p.beam.y - y + 20) * k + (i < n ? (Math.random() - 0.5) * 16 : 0)); } }
+    else ctx.quadraticCurveTo((x + p.beam.x) / 2, Math.min(y, p.beam.y) - 60, p.beam.x, p.beam.y);
+    ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+  }
+  ell(x, PET_POS.y + 24, 12, 4); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
+  drawPet(p.id, petStage(p.lv), x, y + 20, 0.8, T, p.act);
+  const P = petDef(p.id), k = 1 - Math.max(0, p.cd) / P.cd(p.lv);
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 52, 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = P.color; ctx.beginPath(); ctx.arc(x, y - 52, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+}
+
 // ============================================================
 //  介面共用
 // ============================================================
@@ -7121,6 +7292,7 @@ function drawResult() {
     const s = got ? 0.6 + pop * 0.4 + Math.sin(Math.min(1, pop) * Math.PI) * 0.2 : 1;
     drawStar(W / 2 + (i - 1) * 86, y + 128, 32 * s, got ? '#ffe46b' : '#ddd4e6', OUT, 4);
   }
+  drawPetGainBadge(x + 104, y + 128);
   if (win && G.coinGain) {
     const cx = x + w - 92, cy = y + 128, pop = Math.min(1, Math.max(0, (G.endT - 2.4) * 3));
     ctx.save(); ctx.globalAlpha *= pop;
@@ -7476,6 +7648,8 @@ function drawLevels() {
   drawOwl(110, 600, T, 0, 1.2);
   drawWizard(236, 610, 1.2, T, Math.sin(T * 0.8) > 0.6 ? 1 : 0, '#ffd84d');
   bigButton(60, 420, 118, 42, '換裝室', () => { SFX.click(); goWardrobe('levels'); }, '#fff6e8', 16);
+  bigButton(60, 472, 118, 42, '寵物小屋', () => { SFX.click(); goPets('levels'); }, '#d8ffe8', 16);
+  if (save.pet && petUnlocked(save.pet) && save.useShop !== false) drawPet(save.pet, petStage(petLv(save.pet)), 318, 600 + Math.sin(T * 2) * 3, 1.1, T);
   // 樓層／站
   const selK = list.indexOf(save.sel);
   { const r = floorRect(selK); drawGlow(r.x + r.w / 2, r.y + r.h / 2, 230, '#ffe46b', 0.35 + Math.sin(T * 3) * 0.08); }
@@ -7639,6 +7813,7 @@ function drawEndlessResult() {
   circ(W / 2, y + 130, 42 * (0.7 + 0.3 * pop)); fillStroke('#ffe0f0', 4);
   txt('∞', W / 2 - 18, y + 128, 26, '#d0508a'); txt(String(E.cores), W / 2 + 12, y + 131, 34, OUT);
   if (E.better) { ctx.save(); ctx.translate(W / 2 + 120, y + 110); ctx.rotate(-0.15); rrect(-60, -18, 120, 36, 18); fillStroke('#ff8fb8', 3); txt('新紀錄！', 0, 1, 18, '#ffffff', 'center', 3); ctx.restore(); }
+  drawPetGainBadge(x + 104, y + 128);
   if (G.coinGain) {
     const cx = x + w - 92, cy = y + 128;
     rrect(cx - 62, cy - 24, 124, 48, 24); fillStroke('#fff2b0', 3);
@@ -8138,6 +8313,127 @@ function drawCodexStory() {
   txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 612, 13, '#c9b8e8');
 }
 
+// ============================================================
+//  魔法寵物小屋：看寵物、帶牠出門、餵點心升級
+// ============================================================
+const petUI = { sel: 'bunny', from: 'levels', parts: [], act: 0, flash: 0, msg: '' };
+function goPets(from) { petUI.from = from; petUI.sel = save.pet || 'bunny'; petUI.parts = []; petUI.flash = 0; petUI.msg = ''; state = 'pets'; aim = null; info = null; showHelp = false; savePanel = null; staffPanel = false; G = null; setMusic('title'); }
+function petUnlockText(P) { const i = LEVELS.findIndex(l => l.id === P.unlock); return i < 0 ? '' : '打贏「' + lvTitle(i) + '」就會來找你'; }
+function petCheer(id, big) {
+  const P = petDef(id), fx = { shape: 'star', colors: [P.color, '#ffffff', '#ffe46b'], g: 0.4 };
+  suitBurst(fx, 230, 360, big ? 40 : 14, big ? 260 : 150, petUI.parts); petUI.act = 0.5;
+}
+function drawPetCardInfo(P, x, y, own) {
+  const L = petLv(P.id), e = petExp(P.id);
+  txt(P.name, x, y, 26, '#ffe46b', 'left', 6);
+  txt(P.kind, x + 4 + P.name.length * 27, y + 4, 15, '#c9b8e8', 'left');
+  if (!own) { txt('還沒遇到牠', x, y + 40, 16, '#ffb0d0', 'left'); wrapText(petUnlockText(P), x, y + 66, 270, 20, 14, '#ffffff'); return; }
+  rrect(x, y + 26, 62, 26, 13); fillStroke('#ffe46b', 2.5); txt('Lv ' + L, x + 31, y + 40, 15, OUT);
+  const lo = PET_EXP[L - 1], hi = PET_EXP[L] || lo, k = L >= PET_MAX ? 1 : (e - lo) / (hi - lo);
+  rrect(x + 72, y + 32, 196, 14, 7); ctx.fillStyle = '#2a1a44'; ctx.fill();
+  rrect(x + 72, y + 32, Math.max(14, 196 * k), 14, 7); ctx.fillStyle = P.color; ctx.fill();
+  txt(L >= PET_MAX ? '滿級了！' : (e - lo) + ' / ' + (hi - lo) + ' 經驗', x + 170, y + 62, 12, '#c9b8e8');
+  txt('技能「' + P.skill + '」', x, y + 92, 17, '#ffffff', 'left', 4);
+  const lines = wrapText(P.text(L, P), x, y + 116, 280, 19, 14, '#fff6e8');
+  if (L < PET_MAX) wrapText('下一級：' + P.text(L + 1, P), x, y + 124 + lines * 19, 280, 18, 12.5, '#a8f0c8');
+}
+function drawPets() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#1f2a50'); sky.addColorStop(1, '#3e2a5e');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 50; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`; circ(rnd(i + 3) * W, rnd(i + 40) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('魔法寵物小屋', 60, 60, 38, '#ffe46b', 'left', 9);
+  coinPill(1060, 26);
+  const P = petDef(petUI.sel), own = petUnlocked(P.id), L = petLv(P.id), st = petStage(L);
+  petUI.act = Math.max(0, petUI.act - 1 / 60); petUI.flash = Math.max(0, petUI.flash - 1 / 60);
+  for (const p of petUI.parts) { p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 260 * p.g / 60; p.life -= 1 / 60; p.rot += p.spin / 60; }
+  petUI.parts = petUI.parts.filter(p => p.life > 0);
+  // ---- 左邊：大大的寵物 ----
+  rrect(40, 96, 600, 524, 26); ctx.fillStyle = 'rgba(20,12,40,.55)'; ctx.fill(); ctx.strokeStyle = P.color; ctx.lineWidth = 3; ctx.stroke();
+  drawGlow(230, 340, 150, P.color, own ? 0.35 : 0.12);
+  ell(230, 452, 110, 22); fillStroke('#5a8a5a', 3); ell(230, 448, 104, 18); ctx.fillStyle = '#7ec07e'; ctx.fill();
+  for (let i = 0; i < 7; i++) { const gx = 140 + i * 30, gy = 446 + Math.sin(i * 2) * 4; ctx.strokeStyle = '#5aa05a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 3, gy - 8); ctx.moveTo(gx, gy); ctx.lineTo(gx + 3, gy - 7); ctx.stroke(); }
+  drawPet(P.id, own ? st : 0, 230, 448, 3.6, T, petUI.act, !own);
+  if (!own) txt('？', 230, 340, 60, '#ffffff', 'center', 8);
+  if (petUI.flash > 0) { ctx.globalAlpha = Math.min(1, petUI.flash * 2); txt(petUI.msg, 230, 150, 30, '#ffe46b', 'center', 7); ctx.globalAlpha = 1; }
+  for (const p of petUI.parts) { ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6); drawSuitPart(p); }
+  ctx.globalAlpha = 1;
+  if (own) { hit(80, 150, 300, 310, () => { petCheer(P.id); SFX.pop(); }); buttons[buttons.length - 1].label = '摸摸寵物'; }
+  drawPetCardInfo(P, 350, 130, own);
+  // 進化路線
+  txt('進化', 66, 500, 15, '#c9b8e8', 'left');
+  [[0, 'Lv1', '小時候'], [1, 'Lv3', '進化'], [2, 'Lv5', '最終進化']].forEach(([k, lab, lab2], i) => {
+    const cx = 170 + i * 170, cy = 556, got = own && st >= k;
+    rrect(cx - 70, cy - 46, 140, 92, 16); ctx.fillStyle = got ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.25)'; ctx.fill();
+    if (st === k && own) { ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    ctx.save(); rrect(cx - 70, cy - 46, 140, 92, 16); ctx.clip();
+    drawPet(P.id, k, cx - 26, cy + 32, 1.1, T + i, 0, !got);
+    ctx.restore();
+    txt(lab, cx + 34, cy - 20, 15, got ? '#ffe46b' : '#8a7aa8');
+    txt(lab2, cx + 34, cy + 2, 12.5, got ? '#ffffff' : '#8a7aa8');
+    txt(got ? '✓' : '？', cx + 34, cy + 26, 16, got ? '#a8f0c8' : '#8a7aa8');
+    if (i < 2) txt('▶', cx + 85, cy, 14, '#c9b8e8');
+  });
+  // 按鈕
+  const out = save.pet === P.id;
+  bigButton(40, 636, 116, 54, petUI.from === 'shop' ? '回商店' : '回選關', () => { SFX.click(); if (petUI.from === 'shop') goShop(); else goLevels(); }, '#fff6e8', 17);
+  bigButton(170, 636, 220, 54, out ? '出門中 ✓' : '帶牠出門', () => {
+    if (!own) { SFX.fizzle(); return; }
+    save.pet = out ? null : P.id; writeSave(); SFX.click(); if (!out) petCheer(P.id);
+  }, out ? '#a8f0c8' : own ? '#ffe46b' : '#d9cfe8', 20);
+  buttons[buttons.length - 1].label = '帶寵物出門';
+  const canFeed = own && L < PET_MAX && save.coins >= PET_SNACK.cost;
+  bigButton(404, 636, 236, 54, '', () => {
+    if (!canFeed) { SFX.fizzle(); return; }
+    const st0 = petStage(petLv(P.id)), lv0 = petLv(P.id);
+    feedPet(P.id); SFX.coin();
+    const lv = petLv(P.id);
+    if (petStage(lv) > st0) { petUI.msg = P.name + '進化了！'; petUI.flash = 2.2; petCheer(P.id, true); SFX.win(); }
+    else if (lv > lv0) { petUI.msg = '升到 Lv ' + lv + '！'; petUI.flash = 1.6; petCheer(P.id, true); SFX.star(); }
+    else petCheer(P.id);
+  }, canFeed ? '#ffd0e2' : '#d9cfe8', 18);
+  buttons[buttons.length - 1].label = '餵點心';
+  drawCoin(446, 658, 10); txt('餵點心 ' + PET_SNACK.cost, 516, 659, 18, canFeed ? OUT : '#8a7aa8');
+  txt(own && L >= PET_MAX ? '已經滿級了' : '+' + PET_SNACK.exp + ' 經驗', 516, 679, 11, canFeed ? '#8a4a6a' : '#8a7aa8');
+  // ---- 右邊：四隻寵物 ----
+  PETS.forEach((Q, i) => {
+    const cw = 290, ch = 250, x = 660 + (i % 2) * (cw + 12), y = 96 + Math.floor(i / 2) * (ch + 12), ok = petUnlocked(Q.id), on = petUI.sel === Q.id, hv = hovered(x, y, cw, ch), ql = petLv(Q.id);
+    rrect(x, y, cw, ch, 20); fillStroke(on ? '#fff2b0' : hv ? '#ffffff' : ok ? '#fff6e8' : '#d9cfe8', on ? 4 : 2.5);
+    ctx.save(); rrect(x + 4, y + 4, cw - 8, ch - 70, 16); ctx.clip();
+    ctx.fillStyle = ok ? '#eef8f0' : '#cfc4e0'; ctx.fillRect(x, y, cw, ch);
+    drawGlow(x + cw / 2, y + 110, 70, Q.color, ok ? 0.5 : 0);
+    drawPet(Q.id, ok ? petStage(ql) : 0, x + cw / 2, y + 160, 2, T + i * 1.3, 0, !ok);
+    ctx.restore();
+    if (!ok) drawLock(x + cw - 24, y + 24, 0.7);
+    if (save.pet === Q.id) { rrect(x + 12, y + 12, 70, 26, 13); fillStroke('#a8f0c8', 2); txt('出門中', x + 47, y + 26, 13, OUT); }
+    txt(ok ? Q.name + '・' + Q.kind : '？？？', x + cw / 2, y + ch - 46, 19, OUT);
+    txt(ok ? 'Lv ' + ql + '・' + Q.skill : petUnlockText(Q).replace('就會來找你', ''), x + cw / 2, y + ch - 20, ok ? 14 : 11.5, ok ? '#8a6a9a' : '#a0306a');
+    hit(x, y, cw, ch, () => { if (petUI.sel !== Q.id) { petUI.flash = 0; petUI.parts = []; } petUI.sel = Q.id; SFX.click(); if (ok) petUI.act = 0.5; });
+    buttons[buttons.length - 1].label = '選寵物:' + Q.id;
+  });
+  txt('打仗就會得到經驗：過關 30＋每顆星 10，沒過也有 10；無盡挑戰每打壞一座再多 5。', 950, 640, 12.5, '#c9b8e8');
+  txt('寵物不用花糖晶，會自己找時機幫忙。家長模式關掉商店時，寵物也會一起休息。', 950, 662, 12.5, '#c9b8e8');
+  roundBtn(1236, 690, 20, 'sound', toggleSound);
+}
+// 結算畫面左上角：寵物得到的經驗
+function drawPetGainBadge(x, y) {
+  const g = G.petGain, nw = G.petNew && petDef(G.petNew);
+  if (!g && !nw) return;
+  const pop = Math.min(1, Math.max(0, (G.endT - 2.6) * 3));
+  ctx.save(); ctx.globalAlpha *= pop;
+  if (nw) {
+    rrect(x - 74, y - 30, 148, 60, 22); fillStroke('#e6fff0', 3);
+    drawPet(nw.id, 0, x - 46, y + 20, 0.8, T, 0);
+    txt('新寵物！', x + 18, y - 9, 13, '#2f8a5a'); txt(nw.name, x + 18, y + 12, 17, OUT);
+  } else {
+    const P = petDef(g.id), up = g.lv > g.lv0, evo = petStage(g.lv) > petStage(g.lv0);
+    rrect(x - 74, y - 30, 148, 60, 22); fillStroke(up ? '#fff2b0' : '#e6fff0', 3);
+    drawPet(g.id, petStage(g.lv), x - 46, y + 22, 0.8, T, up ? (T % 1) * 0.5 : 0);
+    txt(P.name + (up ? ' Lv' + g.lv : ''), x + 18, y - 9, 13, '#2f8a5a');
+    txt(evo ? '進化了！' : up ? '升級了！' : g.gain ? '+' + g.gain + ' 經驗' : '滿級', x + 18, y + 12, evo || up ? 16 : 15, evo || up ? '#d0508a' : OUT);
+  }
+  ctx.restore();
+}
 // ============================================================
 //  換裝室：大大的維維預覽＋試施法，服裝和法杖一起搭
 // ============================================================
@@ -9027,6 +9323,7 @@ function render() {
   else if (state === 'shop') drawShop();
   else if (state === 'codex') drawCodex();
   else if (state === 'wardrobe') drawWardrobe();
+  else if (state === 'pets') drawPets();
   else if (state === 'endless') drawEndless();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {
