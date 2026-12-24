@@ -324,6 +324,15 @@ function drawWizAcc(acc, hb, sw, t) {
     }
   }
 }
+// 月牙的形狀：大圓減掉右上角的小圓（算出兩個圓的交點，畫成一個封閉的形狀）
+function crescentPath(cx, cy, r0) {
+  const dx = r0 * 0.4, dy = -r0 * 0.27, r1 = r0 * 0.83, d = Math.hypot(dx, dy), al = Math.atan2(dy, dx);
+  const be = Math.acos((r0 * r0 + d * d - r1 * r1) / (2 * r0 * d));
+  const p1 = [cx + r0 * Math.cos(al + be), cy + r0 * Math.sin(al + be)], p2 = [cx + r0 * Math.cos(al - be), cy + r0 * Math.sin(al - be)];
+  ctx.beginPath(); ctx.arc(cx, cy, r0, al + be, al - be + Math.PI * 2, false);
+  ctx.arc(cx + dx, cy + dy, r1, Math.atan2(p2[1] - cy - dy, p2[0] - cx - dx), Math.atan2(p1[1] - cy - dy, p1[0] - cx - dx), true);
+  ctx.closePath();
+}
 // 法杖（原點在手握的地方，杖頭在上面 (0, -72)）；pal.top 決定杖頭的樣子
 function drawStaff(pal, t, cast, glowColor) {
   rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
@@ -350,13 +359,7 @@ function drawStaff(pal, t, cast, glowColor) {
     drawStar(0, -78, 15, pal.orb, OUT, 3);
     drawStar(0, -78, 6, '#fff6c0', OUT, 0);
   } else if (top === 'moon') {
-    // 月牙：大圓減掉右上角的小圓（算出兩個圓的交點，畫成一個封閉的形狀）
-    const r0 = 15, cx = 0, cy = -76, dx = 6, dy = -4, r1 = 12.5, d = Math.hypot(dx, dy), al = Math.atan2(dy, dx);
-    const be = Math.acos((r0 * r0 + d * d - r1 * r1) / (2 * r0 * d));
-    const p1 = [cx + r0 * Math.cos(al + be), cy + r0 * Math.sin(al + be)], p2 = [cx + r0 * Math.cos(al - be), cy + r0 * Math.sin(al - be)];
-    ctx.beginPath(); ctx.arc(cx, cy, r0, al + be, al - be + Math.PI * 2, false);
-    ctx.arc(cx + dx, cy + dy, r1, Math.atan2(p2[1] - cy - dy, p2[0] - cx - dx), Math.atan2(p1[1] - cy - dy, p1[0] - cx - dx), true);
-    ctx.closePath(); fillStroke(pal.orb, 3);
+    crescentPath(0, -76, 15); fillStroke(pal.orb, 3);
     drawStar(10, -84, 4, '#fff6c0', OUT, 0); drawStar(14, -70, 2.6, '#fff6c0', OUT, 0);
   } else if (top === 'star') {
     drawGlow(0, -76, 26, '#ffe46b', 0.5 + Math.sin(t * 4) * 0.15);

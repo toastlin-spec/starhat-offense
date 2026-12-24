@@ -966,8 +966,26 @@ function castSpell(id, x, y) {
     if (x != null && y != null && !big) { suitBurst(fx, x, y, 10, 110); ring(x, y, fx.implode ? 30 : 46, fx.ring, 0.5, fx.implode ? 1.6 : 0.2); }
     if (big) for (let i = 0; i < 6; i++) suitBurst(fx, 300 + Math.random() * 900, 140 + Math.random() * 400, 6, 120);
   }
+  const sf = ok && STAFF_FX[save.staff];                  // 法杖特效：和服裝特效疊在一起
+  if (sf) {
+    const tip = staffTip(), big = id === 'ult';
+    suitBurst(sf, tip.x, tip.y, big ? 16 : 8, 120);
+    if (x != null && y != null && !big) stamp(x, y, sf.stamp);
+    if (big) for (let i = 0; i < 5; i++) stamp(320 + Math.random() * 860, 160 + Math.random() * 380, sf.stamp);
+  }
   return ok;
 }
+// 法杖的施法特效：杖頭噴出的小粒子＋魔法落點蓋一個大大的印記（只改外觀）
+const STAFF_FX = {
+  rainbow: { shape: 'orb',   colors: ['#ff6a8a', '#ffb03d', '#ffe46b', '#7be38a', '#7ad7ff', '#a98bff'], g: 0.4, stamp: 'rainbow' },
+  clock:   { shape: 'gear',  colors: ['#ffd84d', '#d89a52'], g: 0.8, stamp: 'gear' },
+  frost:   { shape: 'shard', colors: ['#e8faff', '#9fe6ff', '#bfe8ff'], g: 0.6, stamp: 'crystal' },
+  paw:     { shape: 'paw',   colors: ['#ff9fc8', '#ffffff', '#e8d0f8'], g: 0.5, stamp: 'paw' },
+  comet:   { shape: 'spark', colors: ['#ffd84d', '#ff8a3d'], g: 1, sp: 1.3, stamp: 'comet' },
+  moon:    { shape: 'moon',  colors: ['#fff4b0', '#ffe46b'], g: 0.2, stamp: 'moon' },
+  star:    { shape: 'star',  colors: ['#ffe46b', '#fff6c0', '#ffffff'], g: -0.1, stamp: 'star' },
+};
+function stamp(x, y, kind) { (G.stamps = G.stamps || []).push({ x, y, kind, t: 0, dur: 1.1, rot: (Math.random() - 0.5) * 0.6 }); }
 function suitAmbient(dt) {                                // 平常站著：服裝偶爾飄出一個小粒子
   const fx = suitFx();
   if (!fx || G.over) return;
@@ -1743,6 +1761,7 @@ function updateFx(dt) {
   G.parts = G.parts.filter(p => p.life > 0);
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter(r => r.t < r.dur);
+  if (G.stamps) { for (const s of G.stamps) s.t += dt; G.stamps = G.stamps.filter(s => s.t < s.dur); }
   for (const b of G.beams) b.t += dt;
   G.beams = G.beams.filter(b => b.t < b.dur);
   for (const b of G.bolts) b.t += dt;

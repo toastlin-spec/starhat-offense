@@ -3,6 +3,30 @@
 //  背景：每一層樓有自己的主題（快取成一張圖）
 // ============================================================
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 法杖印記：魔法落點先放大再慢慢淡掉
+function drawStamp(s) {
+  const k = s.t / s.dur, pop = Math.min(1, s.t / 0.12), a = (1 - k) * 0.85, sc = 0.7 + 0.3 * pop + k * 0.15;
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.scale(sc, sc); ctx.globalAlpha = a;
+  if (s.kind === 'rainbow') {
+    ['#ff6a8a', '#ffb03d', '#ffe46b', '#7be38a', '#7ad7ff', '#a98bff'].forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 14, 50 - i * 5, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); });
+  } else if (s.kind === 'gear') {
+    drawGear(0, 0, 30, 10, s.t * 3, 'rgba(255,216,77,.85)', 3); circ(0, 0, 9); fillStroke('rgba(255,246,232,.9)', 2.5);
+  } else if (s.kind === 'crystal') {
+    for (let i = 0; i < 6; i++) { ctx.save(); ctx.rotate(i * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, -18); ctx.lineTo(0, -38); ctx.lineTo(-6, -18); ctx.closePath(); fillStroke('rgba(200,240,255,.9)', 2); ctx.restore(); }
+  } else if (s.kind === 'paw') {
+    ell(0, 10, 17, 14); fillStroke('#ff9fc8', 3, '#ffffff');
+    for (const [x, y] of [[-19, -10], [-7, -22], [7, -22], [19, -10]]) { ell(x, y, 7, 8); fillStroke('#ff9fc8', 3, '#ffffff'); }
+  } else if (s.kind === 'comet') {
+    drawGlow(0, 0, 50, '#ff8a3d', 0.7);
+    for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4, r1 = 14 + k * 30; ctx.strokeStyle = i % 2 ? '#ffd84d' : '#ff8a3d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); ctx.lineTo(Math.cos(an) * (r1 + 14), Math.sin(an) * (r1 + 14)); ctx.stroke(); }
+    drawStar(0, 0, 14, '#fff0a0', OUT, 2.5);
+  } else if (s.kind === 'moon') {
+    drawGlow(0, 0, 44, '#fff4b0', 0.5); crescentPath(0, 0, 28); fillStroke('rgba(255,244,176,.9)', 3);
+  } else if (s.kind === 'star') {
+    drawGlow(0, 0, 50, '#ffe46b', 0.6); drawStar(0, 0, 30, 'rgba(255,228,107,.9)', OUT, 3); drawStar(0, 0, 12, '#ffffff', OUT, 0);
+  }
+  ctx.restore();
+}
 // 章節服裝的粒子
 function drawSuitPart(p) {
   const r = p.size * (p.shape === 'paw' ? 1.4 : 1);
@@ -19,6 +43,9 @@ function drawSuitPart(p) {
   } else if (p.shape === 'spark') {
     drawGlow(0, 0, r * 3, p.color, 0.5); ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.5, 0); ctx.lineTo(0, r * 1.8); ctx.lineTo(-r * 0.5, 0); ctx.closePath(); ctx.fill();
   } else if (p.shape === 'snow') snowflake(0, 0, r * 1.3, p.color);
+  else if (p.shape === 'orb') { ctx.fillStyle = p.color; circ(0, 0, r * 0.9); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(-r * 0.3, -r * 0.3, r * 0.3); ctx.fill(); }
+  else if (p.shape === 'shard') { ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.6, 0); ctx.lineTo(0, r * 1.8); ctx.lineTo(-r * 0.6, 0); ctx.closePath(); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = 'rgba(90,140,200,.6)'; ctx.lineWidth = 1; ctx.stroke(); }
+  else if (p.shape === 'moon') { crescentPath(0, 0, r * 1.2); ctx.fillStyle = p.color; ctx.fill(); }
   else if (p.shape === 'page') {
     rrect(-r, -r * 1.3, r * 2, r * 2.6, 1.5); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = 'rgba(58,42,74,.5)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.beginPath(); for (let k = -1; k <= 1; k++) { ctx.moveTo(-r * 0.6, k * r * 0.6); ctx.lineTo(r * 0.6, k * r * 0.6); } ctx.stroke();
@@ -2030,6 +2057,7 @@ function drawFx() {
     ctx.globalAlpha = 1; drawGlow(hx, hy, 20, b.color, 1 - k);
   }
   ctx.globalAlpha = 1;
+  for (const s of G.stamps || []) drawStamp(s);
   for (const p of G.parts) {
     ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
     if (p.shape === 'star') drawStar(p.x, p.y, p.size * 1.3, p.color, OUT, 0);

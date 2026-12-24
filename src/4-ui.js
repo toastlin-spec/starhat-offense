@@ -1588,6 +1588,7 @@ function drawTeamStrip(x, y) {
 function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; staffPanel = false; }
 // 法杖收藏面板：8 支法杖，達成條件就能換上
 let staffPanel = false;
+const STAFF_STAMP = { rainbow: '一道彩虹', clock: '一個大齒輪', frost: '一朵冰晶', paw: '一個貓掌印', comet: '一顆爆開的流星', moon: '一彎月亮', star: '一顆大星星' };
 function drawStaffIcon(st, x, y, s, lit) {
   const pal = Object.assign({}, WIZ_BASE, (OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]).pal, { top: '' }, staffPal(st));
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(0.3); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -1611,10 +1612,17 @@ function drawStaffPanel() {
     ctx.fillStyle = own ? '#efe6ff' : '#cfc4e0'; ctx.fillRect(cx, cy, cw, 132);
     if (!own) { ctx.filter = 'brightness(0)'; ctx.globalAlpha = 0.6; }
     drawStaffIcon(st, cx + cw / 2 - 4, cy + 122, 0.95, on);
+    const sf = own && STAFF_FX[st.id];
+    if (sf && (on || hv)) for (let k = 0; k < 6; k++) {    // 預覽：杖頭旁邊飄著這支法杖的粒子
+      const f = (T * 0.6 + k / 6) % 1, an = k * 1.05 + T;
+      ctx.globalAlpha = Math.sin(f * Math.PI);
+      drawSuitPart({ x: cx + cw / 2 + 22 + Math.cos(an) * (16 + f * 34), y: cy + 44 + Math.sin(an) * 20 - f * 20, size: 4.5, rot: T * 2 + k, color: sf.colors[k % sf.colors.length], shape: sf.shape });
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
     if (!own) drawLock(cx + cw - 22, cy + 22, 0.6);
     txt(st.name, cx + cw / 2, cy + 152, 18, OUT);
-    if (own) wrapText(st.desc, cx + 14, cy + 178, cw - 28, 17, 12, '#6a4f8a');
+    if (own) { wrapText(st.desc, cx + 14, cy + 178, cw - 28, 17, 12, '#6a4f8a'); if (STAFF_FX[st.id]) txt('施法會在落點蓋' + STAFF_STAMP[st.id], cx + 14, cy + 220, 11, '#d0508a', 'left'); }
     else {
       wrapText(st.cond, cx + 14, cy + 176, cw - 28, 17, 12, '#a0306a');
       rrect(cx + 14, cy + 208, cw - 28, 12, 6); ctx.fillStyle = '#d8cce8'; ctx.fill();

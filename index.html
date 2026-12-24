@@ -324,6 +324,15 @@ function drawWizAcc(acc, hb, sw, t) {
     }
   }
 }
+// 月牙的形狀：大圓減掉右上角的小圓（算出兩個圓的交點，畫成一個封閉的形狀）
+function crescentPath(cx, cy, r0) {
+  const dx = r0 * 0.4, dy = -r0 * 0.27, r1 = r0 * 0.83, d = Math.hypot(dx, dy), al = Math.atan2(dy, dx);
+  const be = Math.acos((r0 * r0 + d * d - r1 * r1) / (2 * r0 * d));
+  const p1 = [cx + r0 * Math.cos(al + be), cy + r0 * Math.sin(al + be)], p2 = [cx + r0 * Math.cos(al - be), cy + r0 * Math.sin(al - be)];
+  ctx.beginPath(); ctx.arc(cx, cy, r0, al + be, al - be + Math.PI * 2, false);
+  ctx.arc(cx + dx, cy + dy, r1, Math.atan2(p2[1] - cy - dy, p2[0] - cx - dx), Math.atan2(p1[1] - cy - dy, p1[0] - cx - dx), true);
+  ctx.closePath();
+}
 // 法杖（原點在手握的地方，杖頭在上面 (0, -72)）；pal.top 決定杖頭的樣子
 function drawStaff(pal, t, cast, glowColor) {
   rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
@@ -350,13 +359,7 @@ function drawStaff(pal, t, cast, glowColor) {
     drawStar(0, -78, 15, pal.orb, OUT, 3);
     drawStar(0, -78, 6, '#fff6c0', OUT, 0);
   } else if (top === 'moon') {
-    // 月牙：大圓減掉右上角的小圓（算出兩個圓的交點，畫成一個封閉的形狀）
-    const r0 = 15, cx = 0, cy = -76, dx = 6, dy = -4, r1 = 12.5, d = Math.hypot(dx, dy), al = Math.atan2(dy, dx);
-    const be = Math.acos((r0 * r0 + d * d - r1 * r1) / (2 * r0 * d));
-    const p1 = [cx + r0 * Math.cos(al + be), cy + r0 * Math.sin(al + be)], p2 = [cx + r0 * Math.cos(al - be), cy + r0 * Math.sin(al - be)];
-    ctx.beginPath(); ctx.arc(cx, cy, r0, al + be, al - be + Math.PI * 2, false);
-    ctx.arc(cx + dx, cy + dy, r1, Math.atan2(p2[1] - cy - dy, p2[0] - cx - dx), Math.atan2(p1[1] - cy - dy, p1[0] - cx - dx), true);
-    ctx.closePath(); fillStroke(pal.orb, 3);
+    crescentPath(0, -76, 15); fillStroke(pal.orb, 3);
     drawStar(10, -84, 4, '#fff6c0', OUT, 0); drawStar(14, -70, 2.6, '#fff6c0', OUT, 0);
   } else if (top === 'star') {
     drawGlow(0, -76, 26, '#ffe46b', 0.5 + Math.sin(t * 4) * 0.15);
@@ -2186,8 +2189,26 @@ function castSpell(id, x, y) {
     if (x != null && y != null && !big) { suitBurst(fx, x, y, 10, 110); ring(x, y, fx.implode ? 30 : 46, fx.ring, 0.5, fx.implode ? 1.6 : 0.2); }
     if (big) for (let i = 0; i < 6; i++) suitBurst(fx, 300 + Math.random() * 900, 140 + Math.random() * 400, 6, 120);
   }
+  const sf = ok && STAFF_FX[save.staff];                  // 法杖特效：和服裝特效疊在一起
+  if (sf) {
+    const tip = staffTip(), big = id === 'ult';
+    suitBurst(sf, tip.x, tip.y, big ? 16 : 8, 120);
+    if (x != null && y != null && !big) stamp(x, y, sf.stamp);
+    if (big) for (let i = 0; i < 5; i++) stamp(320 + Math.random() * 860, 160 + Math.random() * 380, sf.stamp);
+  }
   return ok;
 }
+// 法杖的施法特效：杖頭噴出的小粒子＋魔法落點蓋一個大大的印記（只改外觀）
+const STAFF_FX = {
+  rainbow: { shape: 'orb',   colors: ['#ff6a8a', '#ffb03d', '#ffe46b', '#7be38a', '#7ad7ff', '#a98bff'], g: 0.4, stamp: 'rainbow' },
+  clock:   { shape: 'gear',  colors: ['#ffd84d', '#d89a52'], g: 0.8, stamp: 'gear' },
+  frost:   { shape: 'shard', colors: ['#e8faff', '#9fe6ff', '#bfe8ff'], g: 0.6, stamp: 'crystal' },
+  paw:     { shape: 'paw',   colors: ['#ff9fc8', '#ffffff', '#e8d0f8'], g: 0.5, stamp: 'paw' },
+  comet:   { shape: 'spark', colors: ['#ffd84d', '#ff8a3d'], g: 1, sp: 1.3, stamp: 'comet' },
+  moon:    { shape: 'moon',  colors: ['#fff4b0', '#ffe46b'], g: 0.2, stamp: 'moon' },
+  star:    { shape: 'star',  colors: ['#ffe46b', '#fff6c0', '#ffffff'], g: -0.1, stamp: 'star' },
+};
+function stamp(x, y, kind) { (G.stamps = G.stamps || []).push({ x, y, kind, t: 0, dur: 1.1, rot: (Math.random() - 0.5) * 0.6 }); }
 function suitAmbient(dt) {                                // 平常站著：服裝偶爾飄出一個小粒子
   const fx = suitFx();
   if (!fx || G.over) return;
@@ -2963,6 +2984,7 @@ function updateFx(dt) {
   G.parts = G.parts.filter(p => p.life > 0);
   for (const r of G.rings) r.t += dt;
   G.rings = G.rings.filter(r => r.t < r.dur);
+  if (G.stamps) { for (const s of G.stamps) s.t += dt; G.stamps = G.stamps.filter(s => s.t < s.dur); }
   for (const b of G.beams) b.t += dt;
   G.beams = G.beams.filter(b => b.t < b.dur);
   for (const b of G.bolts) b.t += dt;
@@ -3935,6 +3957,30 @@ function endGame(win) {
 //  背景：每一層樓有自己的主題（快取成一張圖）
 // ============================================================
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 法杖印記：魔法落點先放大再慢慢淡掉
+function drawStamp(s) {
+  const k = s.t / s.dur, pop = Math.min(1, s.t / 0.12), a = (1 - k) * 0.85, sc = 0.7 + 0.3 * pop + k * 0.15;
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.scale(sc, sc); ctx.globalAlpha = a;
+  if (s.kind === 'rainbow') {
+    ['#ff6a8a', '#ffb03d', '#ffe46b', '#7be38a', '#7ad7ff', '#a98bff'].forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 14, 50 - i * 5, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); });
+  } else if (s.kind === 'gear') {
+    drawGear(0, 0, 30, 10, s.t * 3, 'rgba(255,216,77,.85)', 3); circ(0, 0, 9); fillStroke('rgba(255,246,232,.9)', 2.5);
+  } else if (s.kind === 'crystal') {
+    for (let i = 0; i < 6; i++) { ctx.save(); ctx.rotate(i * Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(6, -18); ctx.lineTo(0, -38); ctx.lineTo(-6, -18); ctx.closePath(); fillStroke('rgba(200,240,255,.9)', 2); ctx.restore(); }
+  } else if (s.kind === 'paw') {
+    ell(0, 10, 17, 14); fillStroke('#ff9fc8', 3, '#ffffff');
+    for (const [x, y] of [[-19, -10], [-7, -22], [7, -22], [19, -10]]) { ell(x, y, 7, 8); fillStroke('#ff9fc8', 3, '#ffffff'); }
+  } else if (s.kind === 'comet') {
+    drawGlow(0, 0, 50, '#ff8a3d', 0.7);
+    for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4, r1 = 14 + k * 30; ctx.strokeStyle = i % 2 ? '#ffd84d' : '#ff8a3d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); ctx.lineTo(Math.cos(an) * (r1 + 14), Math.sin(an) * (r1 + 14)); ctx.stroke(); }
+    drawStar(0, 0, 14, '#fff0a0', OUT, 2.5);
+  } else if (s.kind === 'moon') {
+    drawGlow(0, 0, 44, '#fff4b0', 0.5); crescentPath(0, 0, 28); fillStroke('rgba(255,244,176,.9)', 3);
+  } else if (s.kind === 'star') {
+    drawGlow(0, 0, 50, '#ffe46b', 0.6); drawStar(0, 0, 30, 'rgba(255,228,107,.9)', OUT, 3); drawStar(0, 0, 12, '#ffffff', OUT, 0);
+  }
+  ctx.restore();
+}
 // 章節服裝的粒子
 function drawSuitPart(p) {
   const r = p.size * (p.shape === 'paw' ? 1.4 : 1);
@@ -3951,6 +3997,9 @@ function drawSuitPart(p) {
   } else if (p.shape === 'spark') {
     drawGlow(0, 0, r * 3, p.color, 0.5); ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.5, 0); ctx.lineTo(0, r * 1.8); ctx.lineTo(-r * 0.5, 0); ctx.closePath(); ctx.fill();
   } else if (p.shape === 'snow') snowflake(0, 0, r * 1.3, p.color);
+  else if (p.shape === 'orb') { ctx.fillStyle = p.color; circ(0, 0, r * 0.9); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.7)'; circ(-r * 0.3, -r * 0.3, r * 0.3); ctx.fill(); }
+  else if (p.shape === 'shard') { ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.6, 0); ctx.lineTo(0, r * 1.8); ctx.lineTo(-r * 0.6, 0); ctx.closePath(); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = 'rgba(90,140,200,.6)'; ctx.lineWidth = 1; ctx.stroke(); }
+  else if (p.shape === 'moon') { crescentPath(0, 0, r * 1.2); ctx.fillStyle = p.color; ctx.fill(); }
   else if (p.shape === 'page') {
     rrect(-r, -r * 1.3, r * 2, r * 2.6, 1.5); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = 'rgba(58,42,74,.5)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.beginPath(); for (let k = -1; k <= 1; k++) { ctx.moveTo(-r * 0.6, k * r * 0.6); ctx.lineTo(r * 0.6, k * r * 0.6); } ctx.stroke();
@@ -5962,6 +6011,7 @@ function drawFx() {
     ctx.globalAlpha = 1; drawGlow(hx, hy, 20, b.color, 1 - k);
   }
   ctx.globalAlpha = 1;
+  for (const s of G.stamps || []) drawStamp(s);
   for (const p of G.parts) {
     ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6);
     if (p.shape === 'star') drawStar(p.x, p.y, p.size * 1.3, p.color, OUT, 0);
@@ -7679,6 +7729,7 @@ function drawTeamStrip(x, y) {
 function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; staffPanel = false; }
 // 法杖收藏面板：8 支法杖，達成條件就能換上
 let staffPanel = false;
+const STAFF_STAMP = { rainbow: '一道彩虹', clock: '一個大齒輪', frost: '一朵冰晶', paw: '一個貓掌印', comet: '一顆爆開的流星', moon: '一彎月亮', star: '一顆大星星' };
 function drawStaffIcon(st, x, y, s, lit) {
   const pal = Object.assign({}, WIZ_BASE, (OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]).pal, { top: '' }, staffPal(st));
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(0.3); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -7702,10 +7753,17 @@ function drawStaffPanel() {
     ctx.fillStyle = own ? '#efe6ff' : '#cfc4e0'; ctx.fillRect(cx, cy, cw, 132);
     if (!own) { ctx.filter = 'brightness(0)'; ctx.globalAlpha = 0.6; }
     drawStaffIcon(st, cx + cw / 2 - 4, cy + 122, 0.95, on);
+    const sf = own && STAFF_FX[st.id];
+    if (sf && (on || hv)) for (let k = 0; k < 6; k++) {    // 預覽：杖頭旁邊飄著這支法杖的粒子
+      const f = (T * 0.6 + k / 6) % 1, an = k * 1.05 + T;
+      ctx.globalAlpha = Math.sin(f * Math.PI);
+      drawSuitPart({ x: cx + cw / 2 + 22 + Math.cos(an) * (16 + f * 34), y: cy + 44 + Math.sin(an) * 20 - f * 20, size: 4.5, rot: T * 2 + k, color: sf.colors[k % sf.colors.length], shape: sf.shape });
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
     if (!own) drawLock(cx + cw - 22, cy + 22, 0.6);
     txt(st.name, cx + cw / 2, cy + 152, 18, OUT);
-    if (own) wrapText(st.desc, cx + 14, cy + 178, cw - 28, 17, 12, '#6a4f8a');
+    if (own) { wrapText(st.desc, cx + 14, cy + 178, cw - 28, 17, 12, '#6a4f8a'); if (STAFF_FX[st.id]) txt('施法會在落點蓋' + STAFF_STAMP[st.id], cx + 14, cy + 220, 11, '#d0508a', 'left'); }
     else {
       wrapText(st.cond, cx + 14, cy + 176, cw - 28, 17, 12, '#a0306a');
       rrect(cx + 14, cy + 208, cw - 28, 12, 6); ctx.fillStyle = '#d8cce8'; ctx.fill();
