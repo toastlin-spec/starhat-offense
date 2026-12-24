@@ -19,7 +19,10 @@ function drawSuitPart(p) {
   } else if (p.shape === 'spark') {
     drawGlow(0, 0, r * 3, p.color, 0.5); ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -r * 1.8); ctx.lineTo(r * 0.5, 0); ctx.lineTo(0, r * 1.8); ctx.lineTo(-r * 0.5, 0); ctx.closePath(); ctx.fill();
   } else if (p.shape === 'snow') snowflake(0, 0, r * 1.3, p.color);
-  else if (p.shape === 'paw') {
+  else if (p.shape === 'page') {
+    rrect(-r, -r * 1.3, r * 2, r * 2.6, 1.5); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = 'rgba(58,42,74,.5)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); for (let k = -1; k <= 1; k++) { ctx.moveTo(-r * 0.6, k * r * 0.6); ctx.lineTo(r * 0.6, k * r * 0.6); } ctx.stroke();
+  } else if (p.shape === 'paw') {
     ctx.fillStyle = p.color; ell(0, r * 0.4, r * 0.9, r * 0.75); ctx.fill();
     for (const [x, y] of [[-r * 0.9, -r * 0.5], [-r * 0.3, -r * 1.05], [r * 0.3, -r * 1.05], [r * 0.9, -r * 0.5]]) { circ(x, y, r * 0.35); ctx.fill(); }
   } else drawStar(0, 0, r * 1.3, p.color, OUT, 0);

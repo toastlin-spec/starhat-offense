@@ -1157,6 +1157,7 @@ function drawTitle() {
   bigButton(W / 2 - 290, 476, 180, 54, '怎麼玩', () => { showHelp = true; SFX.click(); }, '#fff6e8', 20);
   bigButton(W / 2 - 90, 476, 180, 54, '看劇情', () => { SFX.click(); playStory(INTRO, goLevels); }, '#fff6e8', 20);
   bigButton(W / 2 + 110, 476, 180, 54, '圖鑑', () => { SFX.click(); goCodex('title'); }, '#ffe46b', 20);
+  codexBadge(W / 2 + 284, 478);
   txt('沿用《星帽小法師》的角色・塔防反過來玩的攻塔對戰', W / 2, 590, 14, 'rgba(255,255,255,.75)');
   roundBtn(1236, 40, 24, 'sound', toggleSound);
   bigButton(1060, 636, 180, 50, '家長設定', () => { SFX.click(); openParent(); }, '#fff6e8', 18);
@@ -1393,6 +1394,7 @@ function drawLevels() {
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
   bigButton(1110, 634, 130, 50, '圖鑑', () => { SFX.click(); goCodex('levels'); }, '#fff6e8', 18);
+  codexBadge(1234, 636);
   coinPill(650, 26);
   drawTeamStrip(470, 636);
   const msg = mn ? (save.seenEnd15 ? '全部完成！你就是真正的星帽小法師！' : '') : sn ? (save.seenEnd14 ? '第十四章完成！上面的「第十五章」可以前往月蝕之夜' : '') : pk ? (save.seenEnd13 ? '第十三章完成！上面的「第十四章」可以前往霜雪之國' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
@@ -1665,36 +1667,46 @@ function drawShop() {
       drawSuitPart({ x: px + 110 + Math.cos(a) * (30 + f * 50), y: py + 140 - f * 60 * (fx.g < 0.3 ? 0.4 : -0.6) + Math.sin(a) * 30, size: 4.5, rot: T * (i % 2 ? 2 : -2) + i, color: fx.colors[i % fx.colors.length], shape: fx.shape });
     }
     ctx.globalAlpha = 1; }
-  markSeen(OUTFITS.filter(o => o.ch && outfitOwned(o)).map(o => 'suit_' + o.id));
+  markSeen(OUTFITS.filter(o => (o.ch || o.codex) && outfitOwned(o)).map(o => 'suit_' + o.id));
   // 服裝格子：一排 4 個（滑鼠移上去，上面會顯示那一套的介紹）
   const cols = 4, tw = 82, th = 92;
   let show = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0], showHv = false;
   OUTFITS.forEach((o, i) => {
     const x = px + 18 + (i % cols) * (tw + 4), y = py + 210 + Math.floor(i / cols) * (th + 6), owned = outfitOwned(o), wearing = save.outfit === o.id;
-    const hv = hovered(x, y, tw, th), can = owned || (!o.ch && save.coins >= o.cost);
+    const hv = hovered(x, y, tw, th), can = owned || (!o.ch && !o.codex && save.coins >= o.cost);
     if (hv) { show = o; showHv = true; }
     rrect(x, y, tw, th, 14); fillStroke(wearing ? '#fff2b0' : hv ? '#ffffff' : owned ? '#fff6e8' : '#e4dcef', wearing ? 4 : 2.5);
     ctx.save(); rrect(x + 3, y + 3, tw - 6, th - 30, 11); ctx.clip();
-    ctx.fillStyle = o.ch ? '#ffe6f2' : '#efe6ff'; ctx.fillRect(x, y, tw, th);
-    if (!owned && o.ch) ctx.globalAlpha = 0.35;
+    ctx.fillStyle = o.codex ? '#e2f0ff' : o.ch ? '#ffe6f2' : '#efe6ff'; ctx.fillRect(x, y, tw, th);
+    if (!owned && (o.ch || o.codex)) ctx.globalAlpha = 0.35;
     drawWizard(x + tw / 2 - 4, y + th - 8, 0.36, T + i, 0, null, Object.assign({}, WIZ_BASE, o.pal));
     ctx.restore();
-    if (o.ch && !owned) drawLock(x + tw - 16, y + 16, 0.5);
+    if ((o.ch || o.codex) && !owned) drawLock(x + tw - 16, y + 16, 0.5);
+    if (o.codex) { circ(x + 14, y + 14, 10); fillStroke('#5a8ad8', 2); txt('鑑', x + 14, y + 14.5, 10, '#ffffff'); }
     if (o.ch) { circ(x + 14, y + 14, 10); fillStroke('#ff8fb8', 2); txt(String(o.ch), x + 14, y + 14.5, 10, '#ffffff'); }
     txt(o.name, x + tw / 2, y + th - 17, o.name.length > 4 ? 11 : 12, OUT);
     if (wearing) txt('穿著中', x + tw / 2, y + th - 5, 10, '#d0508a');
     else if (owned) txt('點一下穿上', x + tw / 2, y + th - 5, 9.5, '#8a6a9a');
+    else if (o.codex) { const [n, m] = codexCount(); txt('圖鑑 ' + n + '/' + m, x + tw / 2, y + th - 5, 9.5, '#2f5a9a'); }
     else if (o.ch) { const [n, m] = chHardCount(o.ch); txt('困難三星 ' + n + '/' + m, x + tw / 2, y + th - 5, 9.5, '#a0306a'); }
     else { drawCoin(x + tw / 2 - 16, y + th - 6, 6); txt(String(o.cost), x + tw / 2 + 6, y + th - 5, 11, can ? OUT : '#a89ab8'); }
     hit(x, y, tw, th, () => {
       if (wearing) return;
       if (buyOutfit(o.id)) owned ? SFX.click() : SFX.star(); else SFX.fizzle();
     });
-    buttons[buttons.length - 1].label = (owned ? '穿上' : o.ch ? '鎖' : '買') + o.name;
+    buttons[buttons.length - 1].label = (owned ? '穿上' : o.ch || o.codex ? '鎖' : '買') + o.name;
   });
   txt((showHv ? '' : '穿著：') + show.name, px + 214, py + 100, 18, '#ffffff', 'left');
   wrapText(show.desc, px + 214, py + 126, 156, 18, 13, '#c9b8e8');
   if (SUIT_FX[show.id]) txt('出戰特效：' + SUIT_FX[show.id].name, px + 214, py + 166, 12, '#ffe46b', 'left');
+  if (staffOK() && !(showHv && !outfitOwned(show))) {     // 圖鑑收集一半送的彩虹法杖：可以換回原本的
+    const rb = save.staff === 'rainbow', bx = px + 214, by = py + 180, hv = hovered(bx, by, 150, 30);
+    rrect(bx, by, 150, 30, 15); fillStroke(hv ? '#ffffff' : rb ? '#fff2b0' : '#efe6ff', 2.5);
+    txt(rb ? '法杖：彩虹' : '法杖：原本的', bx + 75, by + 16, 13, OUT);
+    hit(bx, by, 150, 30, () => { save.staff = rb ? 'base' : 'rainbow'; applyOutfit(); writeSave(); SFX.click(); });
+    buttons[buttons.length - 1].label = '換法杖';
+  }
+  if (show.codex && !outfitOwned(show)) wrapText('冒險圖鑑全部收集完就會得到！', px + 214, py + 186, 156, 15, 12, '#a8d8ff');
   if (show.ch && !outfitOwned(show)) wrapText('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][show.ch - 9] + '章的每一關都用「困難」拿到三星就會得到！', px + 214, py + 186, 156, 15, 12, '#ffb0d0');
   shopFooter();
 }
@@ -1782,8 +1794,45 @@ function drawCodex() {
   });
   if (codexTab === 'story') drawCodexStory(); else drawCodexGrid();
   bigButton(40, 634, 170, 50, codexFrom === 'levels' ? '回選關' : '回標題', codexBack, '#fff6e8', 18);
+  drawCodexRewards();
   roundBtn(1236, 680, 22, 'sound', toggleSound);
 }
+// 收集獎勵的進度條：25%、50%、75%、100%
+function drawCodexRewards() {
+  const [n, m] = codexCount(), x0 = 250, x1 = 1170, y = 652;
+  rrect(x0, y - 7, x1 - x0, 14, 7); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+  if (n > 0) { rrect(x0, y - 7, Math.max(14, (x1 - x0) * n / m), 14, 7); ctx.fillStyle = '#ffe46b'; ctx.fill(); }
+  txt('收集獎勵', x0, y - 22, 13, '#c9b8e8', 'left');
+  CODEX_MS.forEach((M, i) => {
+    const x = x0 + (x1 - x0) * M.p - (i === 3 ? 22 : 0), got = save.codexGot.includes(i), ready = codexReady(i), need = codexNeed(i);
+    if (ready) drawGlow(x, y, 34 + Math.sin(T * 5) * 4, '#ffe46b', 0.8);
+    circ(x, y, 22); fillStroke(got ? '#7be38a' : ready ? '#ffe46b' : '#5a4a78', 3);
+    if (got) { ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x - 2, y + 7); ctx.lineTo(x + 10, y - 7); ctx.stroke(); }
+    else if (M.suit) hatSwatch(Object.assign({}, WIZ_BASE, OUTFITS.find(o => o.id === M.suit).pal), x, y + 4, 0.55);
+    else if (M.staff) { ctx.save(); ctx.translate(x, y); ctx.rotate(0.6); rrect(-2.5, -4, 5, 22, 2); fillStroke('#ffffff', 2); circ(0, -8, 8); ctx.fillStyle = (() => { const g = ctx.createLinearGradient(-8, -16, 8, 0); ['#ff6a8a', '#ffe46b', '#7be38a', '#7ad7ff', '#a98bff'].forEach((c, k) => g.addColorStop(k / 4, c)); return g; })(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); }
+    else drawCoin(x, y, 12);
+    txt(ready ? '領取！' : got ? '已領取' : need + ' 個', x, y - 32, 12, ready ? '#ffe46b' : got ? '#7be38a' : '#c9b8e8');
+    txt(M.gift, x, y + 36, 11, got ? '#a898c8' : '#ffffff');
+    hit(x - 24, y - 24, 48, 48, () => {
+      if (codexClaim(i)) { SFX.star(); codexToast = { i, t: 2.2 }; }
+      else SFX.fizzle();
+    });
+    buttons[buttons.length - 1].label = '獎勵' + (i + 1);
+  });
+  if (codexToast && codexToast.t > 0) {
+    const M = CODEX_MS[codexToast.i], a = Math.min(1, codexToast.t * 2);
+    ctx.globalAlpha = a;
+    rrect(W / 2 - 230, 300, 460, 90, 22); fillStroke('#fff6e8', 4);
+    drawCoin(W / 2 - 180, 345, 18);
+    txt('收集到 ' + Math.round(M.p * 100) + '%！', W / 2 + 20, 330, 22, '#d0508a');
+    txt('得到 ' + M.gift + (M.staff ? '（已經換上）' : M.suit ? '（已經換上）' : ''), W / 2 + 20, 362, 15, OUT);
+    ctx.globalAlpha = 1;
+    codexToast.t -= 1 / 60;
+  }
+}
+let codexToast = null;
+// 標題、選關的「圖鑑」按鈕：有獎勵可以領的時候畫一個驚嘆號
+function codexBadge(x, y) { if (codexClaimable()) { circ(x, y, 11); fillStroke('#ff5a7a', 2.5); txt('!', x, y + 1, 14, '#ffffff'); } }
 function drawCodexGrid() {
   const tab = codexTab, items = codexItems(tab), people = tab === 'people';
   const cols = people ? 4 : 7, cw = people ? 182 : 104, ch = people ? 150 : 112, gap = people ? 10 : 6, gx = 40, gy = 134;
@@ -1887,7 +1936,7 @@ function drawCodexStory() {
       x += w + 8;
     }
   });
-  txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 622, 14, '#c9b8e8');
+  txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 612, 13, '#c9b8e8');
 }
 
 // 夥伴分頁：買新夥伴、決定出戰隊伍
@@ -1963,7 +2012,7 @@ function drawShopUnits(list) {
 function newBadge(tab) {
   if (tab === 'adv') return REWARD_UNITS.some(u => save.units.includes(u) && !save.seenNew.includes(u));
   if (tab === 'spells') return SPELLS.some(S => !BASE_SPELLS.includes(S.id) && spellOwned(S.id) && !save.seenNew.includes(S.id));
-  if (tab === 'perks') return OUTFITS.some(o => o.ch && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
+  if (tab === 'perks') return OUTFITS.some(o => (o.ch || o.codex) && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
   return false;
 }
 function markSeen(list) { let ch = false; for (const id of list) if (!save.seenNew.includes(id)) { save.seenNew.push(id); ch = true; } if (ch) writeSave(); }
@@ -2623,7 +2672,19 @@ function drawPlayWarn() {
 //  主迴圈
 // ============================================================
 const SIM = /[?&]sim\b/.test(location.search);
+let codexChecked = false;
+// 存檔裡寫的「已領取」要真的收集到才算（讀檔時圖鑑還算不出來，所以等第一次畫畫面再檢查）
+function codexVerify() {
+  codexChecked = true;
+  const n = codexCount()[0];
+  save.codexGot = save.codexGot.filter(i => n >= codexNeed(i));
+  if (!staffOK()) save.staff = 'base';
+  const o = OUTFITS.find(o => o.id === save.outfit);
+  if (o && o.codex && !codexDone()) save.outfit = 'star';
+  applyOutfit();
+}
 function render() {
+  if (!codexChecked) codexVerify();
   buttons = [];
   ctx.setTransform(K, 0, 0, K, 0, 0);
   ctx.clearRect(0, 0, W, H);

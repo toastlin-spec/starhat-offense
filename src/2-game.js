@@ -625,12 +625,42 @@ const OUTFITS = [
   { id: 'void',      ch: 12, name: '虛空星袍',   desc: '小星星會繞著帽子轉，諾克斯也想要一件。', pal: { hat: '#14143a', brim: '#0a0a28', robe: '#22225a', trim: '#7af0ff', orb: '#a98bff', acc: 'stars' } },
   { id: 'comet',     ch: 13, name: '流星披風',   desc: '帽尖拖著一條流星尾巴，跑起來超帥。', pal: { hat: '#ff8a3d', brim: '#e06a20', robe: '#ffb070', trim: '#fff0a0', orb: '#ffd84d', acc: 'comet' } },
   { id: 'frost',     ch: 14, name: '雪姬冰晶裝', desc: '雪姬的冰晶小皇冠，摸起來涼涼的。', pal: { hat: '#bfe8ff', brim: '#8fd0f0', robe: '#e8f6ff', trim: '#6aa8e0', orb: '#9fe6ff', staff: '#e8faff', acc: 'snow' } },
+  { id: 'doctor',    codex: true, name: '圖鑑博士', desc: '圖鑑全收集的證明。戴上圓眼鏡，什麼都看得清楚！', pal: { hat: '#2f4a7a', brim: '#22385e', robe: '#3f5f96', trim: '#ffd84d', orb: '#ffe46b', acc: 'glasses' } },
   { id: 'kitty',     ch: 15, name: '月貓睡衣',   desc: '月貓王最喜歡的睡衣，有貓耳朵喔！', pal: { hat: '#d8b8f0', brim: '#b890d8', robe: '#e8d0f8', trim: '#fff0b8', orb: '#fff4b0', acc: 'ears' } },
 ];
 // 章節服裝：那一章的每一關都在困難難度拿到三星
 function chHard3(ch) { const ids = LEVELS.filter(L => L.ch === ch).map(L => L.id); return ids.length > 0 && ids.every(id => ((save.best[id] || {}).hard | 0) >= 3); }
 function chHardCount(ch) { const ids = LEVELS.filter(L => L.ch === ch).map(L => L.id); return [ids.filter(id => ((save.best[id] || {}).hard | 0) >= 3).length, ids.length]; }
-function outfitOwned(o) { return o.ch ? chHard3(o.ch) : save.outfits.includes(o.id); }
+function outfitOwned(o) { return o.ch ? chHard3(o.ch) : o.codex ? codexDone() : save.outfits.includes(o.id); }
+// 圖鑑收集獎勵：收集到 25%、50%、75%、100% 各送一份（星幣要按「領取」，法杖和服裝看收集數就有）
+const CODEX_MS = [
+  { p: 0.25, coins: 50,  gift: '50 星幣' },
+  { p: 0.5,  coins: 100, gift: '100 星幣＋彩虹法杖', staff: true },
+  { p: 0.75, coins: 150, gift: '150 星幣' },
+  { p: 1,    coins: 200, gift: '200 星幣＋圖鑑博士服裝', suit: 'doctor' },
+];
+function codexNeed(i) { return Math.ceil(codexCount()[1] * CODEX_MS[i].p); }
+function codexDone() { const [n, m] = codexCount(); return n >= m; }
+function codexReady(i) { return !save.codexGot.includes(i) && codexCount()[0] >= codexNeed(i); }
+function codexClaimable() { return CODEX_MS.some((m, i) => codexReady(i)); }
+function staffOK() { return save.codexGot.includes(1); }
+function codexClaim(i) {
+  if (!codexReady(i)) return false;
+  const M = CODEX_MS[i];
+  save.coins += M.coins; save.codexGot.push(i);
+  if (M.staff) save.staff = 'rainbow';
+  if (M.suit) save.outfit = M.suit;
+  applyOutfit(); writeSave();
+  return true;
+}
+let RAINBOW = null;
+function rainbowOrb() {                                   // 彩虹法杖的球：漸層在畫的時候才換算到法杖的位置
+  if (!RAINBOW) {
+    RAINBOW = ctx.createLinearGradient(-13, -84, 13, -60);
+    ['#ff6a8a', '#ffb03d', '#ffe46b', '#7be38a', '#7ad7ff', '#a98bff'].forEach((c, i, a) => RAINBOW.addColorStop(i / (a.length - 1), c));
+  }
+  return RAINBOW;
+}
 const STAR_COIN = { easy: 10, normal: 15, hard: 20 }, REPLAY_COIN = 3;   // 每顆「新」星星換的星幣；每次過關另外 +3
 const WIZ_BASE = Object.assign({}, WIZ_PAL);
 
@@ -639,7 +669,7 @@ const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, seenIntro14: false, seenEnd14: false, seenIntro15: false, seenEnd15: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
-           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null };
+           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null, codexGot: [], staff: 'base' };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -661,8 +691,10 @@ function normalizeSave(s) {
     d.best[L.id] = b;
   }
   for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
-  if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id && !o.ch) && !d.outfits.includes(id)) d.outfits.push(id);
-  { const o = OUTFITS.find(o => o.id === d.outfit), ok = o && (o.ch ? (() => { const ids = LEVELS.filter(L => L.ch === o.ch).map(L => L.id); return ids.every(id => ((d.best[id] || {}).hard | 0) >= 3); })() : d.outfits.includes(o.id)); if (!ok) d.outfit = 'star'; }
+  if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id && !o.ch && !o.codex) && !d.outfits.includes(id)) d.outfits.push(id);
+  d.codexGot = Array.isArray(s.codexGot) ? [...new Set(s.codexGot.filter(i => Number.isInteger(i) && i >= 0 && i < CODEX_MS.length))] : [];
+  d.staff = s.staff === 'rainbow' && d.codexGot.includes(1) ? 'rainbow' : 'base';
+  { const o = OUTFITS.find(o => o.id === d.outfit), ok = o && (o.codex ? d.codexGot.includes(3) : o.ch ? (() => { const ids = LEVELS.filter(L => L.ch === o.ch).map(L => L.id); return ids.every(id => ((d.best[id] || {}).hard | 0) >= 3); })() : d.outfits.includes(o.id)); if (!ok) d.outfit = 'star'; }
   d.units = BASE_UNITS.slice();
   if (Array.isArray(s.units)) for (const id of s.units) if (ALL_UNITS.includes(id) && !d.units.includes(id)) d.units.push(id);
   d.team = [];
@@ -754,11 +786,14 @@ function toggleTeam(id) {
   writeSave();
   return true;
 }
-function applyOutfit() { const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal); }
+function applyOutfit() {
+  const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal);
+  if (save.staff === 'rainbow' && staffOK()) Object.assign(WIZ_PAL, { staff: '#ffffff', orb: rainbowOrb() });
+}
 function buyOutfit(id) {
   const o = OUTFITS.find(o => o.id === id);
   if (!o) return false;
-  if (o.ch) { if (!chHard3(o.ch)) return false; }
+  if (o.ch || o.codex) { if (!outfitOwned(o)) return false; }
   else if (!save.outfits.includes(id)) { if (save.coins < o.cost) return false; save.coins -= o.cost; save.outfits.push(id); }
   save.outfit = id; applyOutfit(); writeSave();
   return true;
@@ -778,7 +813,7 @@ function parseSaveFile(text) {
   if (o.game !== SAVE_FILE_ID) throw new Error(o.game === 'starhat-wizard' ? '這是《守護糖霜城》的存檔，不能用在這裡' : '這不是《午夜前的反攻》的存檔');
   return { save: normalizeSave(Object.assign({}, o.save, { coinsInit: o.save.coinsInit !== false })), savedAt: +o.savedAt || 0 };
 }
-function useSave(s) { save = normalizeSave(s); applyOutfit(); writeSave(); }
+function useSave(s) { save = normalizeSave(s); applyOutfit(); writeSave(); if (typeof codexChecked !== 'undefined') codexChecked = false; }
 
 // ============================================================
 //  對戰狀態
@@ -892,6 +927,7 @@ const SUIT_FX = {
   void:      { name: '星星漩渦', shape: 'star',    colors: ['#a98bff', '#7af0ff', '#ffffff'], g: -0.15, ring: '#a98bff', implode: true, amb: 1 },
   comet:     { name: '流星火花', shape: 'spark',   colors: ['#ffd84d', '#ff8a3d', '#fff0a0'], g: 1.1, ring: '#ff8a3d', sp: 1.5, amb: 1 },
   frost:     { name: '雪花', shape: 'snow',    colors: ['#e8faff', '#9fe6ff', '#ffffff'], g: 0.1, ring: '#9fe6ff', amb: 1 },
+  doctor:    { name: '書頁', shape: 'page', colors: ['#ffffff', '#fff2b0', '#bfe8ff'], g: 0.15, ring: '#ffd84d', amb: 1 },
   kitty:     { name: '貓掌印', shape: 'paw',     colors: ['#fff4b0', '#ff9fc8', '#e8d0f8'], g: 0.5, ring: '#fff0b8', amb: 1 },
 };
 function suitFx() { return G && save ? SUIT_FX[save.outfit] || null : null; }
