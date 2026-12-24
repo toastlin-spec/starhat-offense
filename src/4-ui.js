@@ -1154,8 +1154,9 @@ function drawTitle() {
   const n = totalStars();
   drawStar(W / 2 - 74, 436, 11, '#ffe46b', OUT, 2);
   txt('收集到 ' + n + ' / ' + LEVELS.length * 9 + ' 顆星', W / 2 + 10, 437, 17, '#ffffff', 'center', 4);
-  bigButton(W / 2 - 230, 476, 210, 54, '怎麼玩', () => { showHelp = true; SFX.click(); }, '#fff6e8', 20);
-  bigButton(W / 2 + 20, 476, 210, 54, '看劇情', () => { SFX.click(); playStory(INTRO, goLevels); }, '#fff6e8', 20);
+  bigButton(W / 2 - 290, 476, 180, 54, '怎麼玩', () => { showHelp = true; SFX.click(); }, '#fff6e8', 20);
+  bigButton(W / 2 - 90, 476, 180, 54, '看劇情', () => { SFX.click(); playStory(INTRO, goLevels); }, '#fff6e8', 20);
+  bigButton(W / 2 + 110, 476, 180, 54, '圖鑑', () => { SFX.click(); goCodex('title'); }, '#ffe46b', 20);
   txt('沿用《星帽小法師》的角色・塔防反過來玩的攻塔對戰', W / 2, 590, 14, 'rgba(255,255,255,.75)');
   roundBtn(1236, 40, 24, 'sound', toggleSound);
   bigButton(1060, 636, 180, 50, '家長設定', () => { SFX.click(); openParent(); }, '#fff6e8', 18);
@@ -1391,6 +1392,7 @@ function drawLevels() {
   bigButton(40, 34 + 600, 150, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
+  bigButton(1110, 634, 130, 50, '圖鑑', () => { SFX.click(); goCodex('levels'); }, '#fff6e8', 18);
   coinPill(650, 26);
   drawTeamStrip(470, 636);
   const msg = mn ? (save.seenEnd15 ? '全部完成！你就是真正的星帽小法師！' : '') : sn ? (save.seenEnd14 ? '第十四章完成！上面的「第十五章」可以前往月蝕之夜' : '') : pk ? (save.seenEnd13 ? '第十三章完成！上面的「第十四章」可以前往霜雪之國' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
@@ -1703,6 +1705,191 @@ function shopFooter() {
   roundBtn(1236, 680, 22, 'sound', toggleSound);
   for (const k in shopFlash) shopFlash[k] -= 1 / 60;
 }
+// ============================================================
+//  圖鑑：夥伴、塔、魔法、人物、劇情（看過、拿到的才會顯示）
+// ============================================================
+const CODEX_TABS = [['units', '夥伴'], ['towers', '塔'], ['spells', '魔法'], ['people', '人物'], ['story', '劇情']];
+const CN_NUM = { 9: '九', 10: '十', 11: '十一', 12: '十二', 13: '十三', 14: '十四', 15: '十五' };
+const PEOPLE = [
+  { id: 'vivi',   role: '主角', bio: '戴著星帽、拿著棒棒糖法杖的見習小法師。這次不守城了，換她帶著夥伴們一路反攻，把大家救回來！' },
+  { id: 'owl',    role: '搭檔', bio: '維維的貓頭鷹搭檔，什麼都知道一點，負責提醒和偵察。最喜歡點心，看到糖晶眼睛會發亮。' },
+  { id: 'master', role: '師父', bio: '維維的師父，溫柔又有智慧。被困在鐘塔、又被拉進夢裡，等著維維來叫醒他。' },
+  { id: 'moen',   role: '大法師', bio: '曾經在黑暗裡待過很久的大法師，後來成了維維的好夥伴。緊要關頭會被召喚出來幫忙。' },
+  { id: 'clock',  ch: 9,  boss: '9-5',  role: '第九章的對手', bio: '發條鐘塔的主人，滿屋子都是齒輪和鬧鐘。會倒轉時間，把夥伴往回拉。被打敗後，答應用發條準時叫太陽起床。' },
+  { id: 'raven',  ch: 10, boss: '10-4', role: '第十章的對手', bio: '夢之彼岸的渡鴉，喜歡躲在霧裡，還會偷走存太多的糖晶。後來負責划船，載大家去看日出。' },
+  { id: 'night',  ch: 11, boss: '11-4', role: '第十一章的對手', bio: '夢魘之心的主人，會封印維維的魔法。其實只是不想一個人待在黑漆漆的夢裡。' },
+  { id: 'nox',    ch: 12, boss: '12-4', role: '第十二章的對手', bio: '從虛空裂縫來的諾克斯，會蓋黑洞塔把夥伴吸過去。他只是想看看星星長什麼樣子。' },
+  { id: 'shade',  ch: 13, boss: '13-4', role: '第十三章的對手', bio: '維維的影子。因為大家只抬頭看星星，從來沒人低頭看看影子，就把流星拉了下來。後來變成了夥伴。' },
+  { id: 'yuki',   ch: 14, boss: '14-4', role: '第十四章的對手', bio: '霜雪之國的雪姬，會蓋雪牆擋住夥伴。她是雪做的，很怕朋友們會融化不見。' },
+  { id: 'cat',    ch: 15, boss: '15-4', role: '最終章的對手', bio: '住在月亮奶盤上的月貓王，想把月亮吃掉。因為每天晚上只有月亮陪他，他怕哪天月亮也不見了。' },
+];
+let codexTab = 'units', codexFrom = 'title';
+const codexSel = {};
+function goCodex(from) { if (from) codexFrom = from; state = 'codex'; aim = null; info = null; showHelp = false; savePanel = null; G = null; setMusic('title'); }
+function codexBack() { SFX.click(); if (codexFrom === 'levels') goLevels(); else goTitle(); }
+function seenIntroCh(ch) { return !!save[ch === 9 ? 'seenIntro' : 'seenIntro' + ch]; }
+function seenEndCh(ch) { return !!save[ch === 9 ? 'seenEnd' : 'seenEnd' + ch]; }
+function towerLevels(type) { return LEVELS.filter(L => L.towers.includes(type)); }
+function towerSeen(type) { return towerLevels(type).some(L => clearedLevel(L.id)); }
+function personMet(p) { return !p.ch || seenIntroCh(p.ch); }
+function levelName(id) { const L = LEVELS.find(L => L.id === id); return L ? '第' + CN_NUM[L.ch] + '章「' + L.name + '」' : ''; }
+// 每個分頁的條目：{ id, known, name, hint }
+function codexItems(tab) {
+  if (tab === 'units') return ALL_UNITS.map(id => {
+    const r = rewardOf('unit', id), known = save.units.includes(id);
+    return { id, known, name: UNIT[id].name, hint: SHOP_UNITS.includes(id) ? '在星星小舖用星幣買就會加入。' : r ? '打過' + levelName(r.at) + '就會加入。' : '' };
+  });
+  if (tab === 'towers') return TOWER_TYPES.map(id => {
+    const L = towerLevels(id)[0];
+    return { id, known: towerSeen(id), name: TOWER[id].name, hint: L ? '打過' + levelName(L.id) + '就會記下來。' : '' };
+  });
+  if (tab === 'spells') return SPELLS.map(S => {
+    const r = rewardOf('spell', S.id);
+    return { id: S.id, known: spellOwned(S.id), name: S.name, hint: r ? '打過' + levelName(r.at) + '就會學會。' : '' };
+  });
+  if (tab === 'people') return PEOPLE.map(p => ({ id: p.id, known: personMet(p), name: NAMES[p.id], hint: p.ch ? '打到第' + CN_NUM[p.ch] + '章就會遇到。' : '' }));
+  return [];
+}
+function codexCount() {
+  let n = 0, m = 0;
+  for (const [tab] of CODEX_TABS) for (const it of codexItems(tab)) { m++; if (it.known) n++; }
+  return [n, m];
+}
+function drawCodexThumb(tab, id, x, y, s) {   // (x, y) 是格子的中心
+  if (tab === 'units') drawUnitIcon(id, x, y + 26 * s, s * (UNIT[id].big ? 0.8 : 1.1));
+  else if (tab === 'towers') {
+    const L = towerLevels(id)[0];
+    ctx.save(); ctx.translate(x, y + 18 * s); ctx.scale(0.62 * s, 0.62 * s); drawTower(Object.assign(fakeTower(id, 0), { skin: (L && L.skin) || 'base' }), false); ctx.restore();
+  } else if (tab === 'spells') drawSpellIcon(SPELL[id].icon, x, y, 1.25 * s);
+  else if (tab === 'people') drawPortrait(id, x, y, 30 * s);
+}
+function drawCodex() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#1c1240'); sky.addColorStop(1, '#3a2458');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`; circ(rnd(i + 7) * W, rnd(i + 70) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('維維的冒險圖鑑', 60, 64, 40, '#ffe46b', 'left', 9);
+  const [cn, cm] = codexCount();
+  txt('收集 ' + cn + ' / ' + cm, 60, 104, 16, '#c9b8e8', 'left');
+  CODEX_TABS.forEach(([id, label], i) => {
+    const x = 470 + i * 150, y = 36, on = codexTab === id, hv = hovered(x, y, 138, 48);
+    rrect(x, y + 4, 138, 48, 20); ctx.fillStyle = OUT; ctx.fill();
+    rrect(x, y + (hv && !on ? 2 : 0), 138, 48, 20); fillStroke(on ? '#ffe46b' : '#e4dcef', 3);
+    txt(label, x + 69, y + 25, 19, OUT);
+    if (id !== 'story') { const its = codexItems(id); txt(its.filter(t => t.known).length + '/' + its.length, x + 124, y + 40, 10, '#8a6a9a', 'right'); }
+    hit(x, y, 138, 48, () => { codexTab = id; SFX.click(); });
+    buttons[buttons.length - 1].label = '圖鑑' + label;
+  });
+  if (codexTab === 'story') drawCodexStory(); else drawCodexGrid();
+  bigButton(40, 634, 170, 50, codexFrom === 'levels' ? '回選關' : '回標題', codexBack, '#fff6e8', 18);
+  roundBtn(1236, 680, 22, 'sound', toggleSound);
+}
+function drawCodexGrid() {
+  const tab = codexTab, items = codexItems(tab), people = tab === 'people';
+  const cols = people ? 4 : 7, cw = people ? 182 : 104, ch = people ? 150 : 112, gap = people ? 10 : 6, gx = 40, gy = 134;
+  if (!items.some(t => t.id === codexSel[tab])) codexSel[tab] = (items.find(t => t.known) || items[0]).id;
+  items.forEach((it, i) => {
+    const x = gx + (i % cols) * (cw + gap), y = gy + Math.floor(i / cols) * (ch + gap), sel = codexSel[tab] === it.id, hv = hovered(x, y, cw, ch);
+    rrect(x, y, cw, ch, 16); fillStroke(sel ? '#fff2b0' : hv ? '#ffffff' : it.known ? '#fff6e8' : '#4a3a6a', sel ? 4 : 2.5);
+    const cx = x + cw / 2, cy = y + ch / 2 - 12;
+    ctx.save(); rrect(x + 2, y + 2, cw - 4, ch - 26, 14); ctx.clip();
+    if (it.known) drawCodexThumb(tab, it.id, cx, cy, people ? 1.3 : 1);
+    else {                                                  // 還沒遇到：只看得到剪影
+      ctx.save(); ctx.globalAlpha = 0.85; ctx.filter = 'brightness(0)'; drawCodexThumb(tab, it.id, cx, cy, people ? 1.3 : 1); ctx.restore();
+      txt('？', cx, cy, 24, '#c9b8e8', 'center', 4);
+    }
+    ctx.restore();
+    txt(it.known ? it.name : '？？？', cx, y + ch - 14, it.known && it.name.length > 5 ? 12 : 14, it.known ? OUT : '#c9b8e8');
+    hit(x, y, cw, ch, () => { codexSel[tab] = it.id; SFX.click(); });
+    buttons[buttons.length - 1].label = '條目' + (it.known ? it.name : it.id);
+  });
+  drawCodexDetail(tab, items.find(t => t.id === codexSel[tab]));
+}
+function statRow(label, val, x, y, w) {
+  txt(label, x, y, 14, '#c9b8e8', 'left');
+  txt(String(val), x + w, y, 15, '#ffffff', 'right');
+}
+function drawCodexDetail(tab, it) {
+  const px = 820, py = 120, pw = 420, ph = 496;
+  panel(px, py, pw, ph, 22);
+  const cx = px + pw / 2, top = py + 20;
+  circ(cx, top + 92, 82); ctx.fillStyle = it.known ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.25)'; ctx.fill();
+  if (it.known) drawCodexThumb(tab, it.id, cx, top + 86, tab === 'people' ? 2.4 : 2);
+  else { ctx.save(); ctx.filter = 'brightness(0)'; ctx.globalAlpha = 0.85; drawCodexThumb(tab, it.id, cx, top + 86, tab === 'people' ? 2.4 : 2); ctx.restore(); txt('？', cx, top + 86, 48, '#c9b8e8', 'center', 6); }
+  const tx = px + 28, tw = pw - 56;
+  if (!it.known) {
+    txt('？？？', cx, top + 210, 28, '#ffe46b', 'center', 6);
+    txt('還沒遇到', cx, top + 248, 16, '#c9b8e8');
+    if (it.hint) wrapText(it.hint, cx - tw / 2, top + 290, tw, 22, 16, '#ffb0d0');
+    return;
+  }
+  let y = top + 204;
+  txt(it.name, cx, y, 28, '#ffe46b', 'center', 6); y += 34;
+  if (tab === 'units') {
+    const U = UNIT[it.id], lv = (save.ulv && save.ulv[it.id]) || 1, tags = [U.air && '會飛', U.armor && '硬殼', U.big && '巨型'].filter(Boolean);
+    txt(U.from + (tags.length ? '・' + tags.join('・') : '') + (lv > 1 ? '・Lv' + lv : ''), cx, y, 14, '#ffd0e8'); y += 26;
+    y += wrapText(typeof U.desc === 'function' ? U.desc() : U.desc, tx, y, tw, 20, 15, '#ffffff') * 20 + 4;
+    const half = (tw - 24) / 2;
+    [['價格', U.cost + ' 糖晶'], ['血量', U.hp], ['速度', U.speed], ['收入', '+' + U.eco], ['打核心', U.breach], ['能派出', U.unlock ? '開打 ' + U.unlock + ' 分後' : '一開始']].forEach(([a, b], i) =>
+      statRow(a, b, tx + (i % 2) * (half + 24), y + Math.floor(i / 2) * 26, half));
+  } else if (tab === 'towers') {
+    const D = TOWER[it.id], L = towerLevels(it.id)[0];
+    txt('第' + CN_NUM[L.ch] + '章開始出現', cx, y, 14, '#ffd0e8'); y += 26;
+    y += wrapText(D.desc, tx, y, tw, 20, 15, '#ffffff') * 20;
+    if (D.hits || D.shell) { txt([D.hits, D.shell].filter(Boolean).join('・'), tx, y, 13, '#c9b8e8', 'left'); y += 24; }
+    const half = (tw - 24) / 2, rows = [['價格', D.cost + ' 金幣'], ['射程', D.range]];
+    if (D.dmg) rows.push(['傷害', D.dmg], ['間隔', D.rate + ' 秒']);
+    rows.forEach(([a, b], i) => statRow(a, b, tx + (i % 2) * (half + 24), y + Math.floor(i / 2) * 26, half));
+    y += Math.ceil(rows.length / 2) * 26 + 6;
+    const alt = Object.keys(SKIN).filter(k => SKIN[k][it.id]).map(k => '「' + SKIN[k][it.id].name + '」');
+    if (alt.length) wrapText('在夢之彼岸的樣子叫做' + alt.join('、') + '。', tx, y, tw, 18, 13, '#a8e8ff');
+  } else if (tab === 'spells') {
+    const S = SPELL[it.id], lv = (save.slv && save.slv[it.id]) || 1;
+    txt('快捷鍵 ' + S.key + (lv > 1 ? '・Lv' + lv : ''), cx, y, 14, '#ffd0e8'); y += 26;
+    y += wrapText(S.desc, tx, y, tw, 20, 15, '#ffffff') * 20 + 4;
+    const half = (tw - 24) / 2;
+    [['魔力', S.cost], ['冷卻', S.cd + ' 秒'], ['範圍', S.r || '全場']].forEach(([a, b], i) => statRow(a, b, tx + (i % 2) * (half + 24), y + Math.floor(i / 2) * 26, half));
+  } else if (tab === 'people') {
+    const p = PEOPLE.find(p => p.id === it.id), beat = p.boss && clearedLevel(p.boss);
+    txt(p.role + (beat ? '・已經打敗' : ''), cx, y, 14, beat ? '#7be38a' : '#ffd0e8'); y += 28;
+    wrapText(p.bio, tx, y, tw, 22, 15, '#ffffff');
+  }
+}
+// 劇情：每一章的開場、每一關的關前劇情、結局
+function storyFor(ch, kind, L) {
+  if (kind === 'intro') return ch === 9 ? INTRO : { 10: INTRO10, 11: INTRO11, 12: INTRO12, 13: INTRO13, 14: INTRO14, 15: INTRO15 }[ch];
+  if (kind === 'end') return ch === 9 ? ENDING : { 10: ENDING10, 11: ENDING11, 12: ENDING12, 13: ENDING13, 14: ENDING14, 15: ENDING15 }[ch];
+  return STORIES[L.id];
+}
+function replayStory(lines, lvIdx) { SFX.click(); loadLevel(lvIdx); playStory(lines, () => goCodex()); }
+function drawCodexStory() {
+  const chs = Object.keys(CHAPTERS).map(Number);
+  chs.forEach((ch, r) => {
+    const y = 132 + r * 68, C = CHAPTERS[ch], idx = chLevels(ch), met = seenIntroCh(ch);
+    rrect(40, y, 1200, 60, 18); ctx.fillStyle = met ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.2)'; ctx.fill();
+    drawPortrait(C.foe, 76, y + 30, 22);
+    if (!met) { ctx.save(); circ(76, y + 30, 22); ctx.fillStyle = 'rgba(20,12,40,.85)'; ctx.fill(); ctx.restore(); txt('？', 76, y + 30, 18, '#c9b8e8'); }
+    txt('第' + CN_NUM[ch] + '章', 110, y + 20, 13, '#c9b8e8', 'left');
+    txt(met ? C.name : '？？？', 110, y + 42, 19, met ? '#ffe46b' : '#8a7aa8', 'left');
+    const btns = [['開場', 'intro', null, met, idx[0]]];
+    idx.forEach((i, k) => btns.push([String(k + 1) + '・' + LEVELS[i].name, 'level', LEVELS[i], i < save.unlocked && met, i]));
+    btns.push(['結局', 'end', null, seenEndCh(ch), idx[idx.length - 1]]);
+    let x = 260;
+    for (const [label, kind, L, ok, li] of btns) {
+      const w = kind === 'level' ? Math.max(110, label.length * 15 + 24) : 80, hv = ok && hovered(x, y + 10, w, 40);
+      rrect(x, y + 10, w, 40, 16); fillStroke(!ok ? '#5a4a78' : kind === 'level' ? (hv ? '#ffffff' : '#fff6e8') : (hv ? '#fff2b0' : '#ffe46b'), 2.5);
+      txt(ok ? label : kind === 'level' ? label.split('・')[0] + '・？？？' : '？？？', x + w / 2, y + 31, 14, ok ? OUT : '#a898c8');
+      if (ok) {
+        const lines = storyFor(ch, kind, L);
+        hit(x, y + 10, w, 40, () => replayStory(lines, li));
+        buttons[buttons.length - 1].label = '劇情' + ch + '-' + (kind === 'level' ? L.id : kind);
+      }
+      x += w + 8;
+    }
+  });
+  txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 622, 14, '#c9b8e8');
+}
+
 // 夥伴分頁：買新夥伴、決定出戰隊伍
 function drawShopUnits(list) {
   const adv = list === REWARD_UNITS, pg = adv ? curPage('adv') : 0;
@@ -2443,6 +2630,7 @@ function render() {
   if (state === 'title') drawTitle();
   else if (state === 'levels') drawLevels();
   else if (state === 'shop') drawShop();
+  else if (state === 'codex') drawCodex();
   else if (state === 'endless') drawEndless();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {
