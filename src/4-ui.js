@@ -531,7 +531,7 @@ function secret(id, x, y, w, h, fn) {
   hit(x, y, w, h, () => {
     const now = performance.now();
     tapRun = tapRun.id === id && now - tapRun.t < TAP_GAP ? { id, n: tapRun.n + 1, t: now } : { id, n: 1, t: now };
-    if (tapRun.n >= TAP_N) { tapRun = { id: '', n: 0, t: 0 }; fn(); }
+    if (tapRun.n >= TAP_N) { tapRun = { id: '', n: 0, t: 0 }; if (G) G.cheated = true; fn(); }
   });
 }
 function cheatFx(x, y, text, color = '#ffe46b') {
@@ -1399,6 +1399,8 @@ function drawLevels() {
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
   bigButton(1110, 634, 130, 50, '圖鑑', () => { SFX.click(); goCodex('levels'); }, '#fff6e8', 18);
   codexBadge(1234, 636);
+  bigButton(966, 634, 132, 50, '成就', () => { SFX.click(); goAch('levels'); }, '#ffe9b8', 18);
+  achBadge(1092, 636);
   coinPill(650, 26);
   drawTeamStrip(470, 636);
   const msg = mn ? (save.seenEnd15 ? '全部完成！你就是真正的星帽小法師！' : '') : sn ? (save.seenEnd14 ? '第十四章完成！上面的「第十五章」可以前往月蝕之夜' : '') : pk ? (save.seenEnd13 ? '第十三章完成！上面的「第十四章」可以前往霜雪之國' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
@@ -2001,6 +2003,120 @@ function drawCodexStory() {
   txt('還沒看過的劇情會顯示「？？？」，打到那裡就能重看。', 640, 612, 13, '#c9b8e8');
 }
 
+// ============================================================
+//  成就畫面：24 枚獎章，達成就能領星幣
+// ============================================================
+const achUI = { from: 'levels', toast: null, cat: 'all' };
+function goAch(from) { achUI.from = from; achUI.toast = null; state = 'ach'; aim = null; info = null; showHelp = false; savePanel = null; staffPanel = false; G = null; setMusic('title'); }
+function achBadge(x, y) { if (achClaimable().length) { circ(x, y, 11); fillStroke('#ff5a7a', 2.5); txt('!', x, y + 1, 14, '#ffffff'); } }
+function drawAchIcon(icon, x, y, r) {
+  const [k, v] = icon.split(':');
+  ctx.save(); circ(x, y, r - 2); ctx.clip();
+  if (k === 'u') drawUnitIcon(v, x, y + r * 0.62, r / 40);
+  else if (k === 's') drawSpellIcon(v, x, y, r / 26);
+  else if (k === 'p') { ctx.restore(); drawPortrait(v, x, y, r - 3); return; }
+  else if (k === 'pet') drawPet(v, 2, x, y + r * 0.7, r / 34, T);
+  else if (k === 'star') drawStar(x, y, r * 0.6, '#ffe46b', OUT, 3);
+  else if (k === 'stars') { drawStar(x - r * 0.3, y + r * 0.15, r * 0.38, '#ffe46b', OUT, 2.5); drawStar(x + r * 0.32, y + r * 0.2, r * 0.32, '#ffb0d0', OUT, 2.5); drawStar(x, y - r * 0.35, r * 0.3, '#bff0ff', OUT, 2.5); }
+  else if (k === 'hard') { drawStar(x, y + 2, r * 0.58, '#ff6a8a', OUT, 3); txt('難', x, y + 4, r * 0.42, '#ffffff', 'center', 3); }
+  else if (k === 'flag') { ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - r * 0.3, y + r * 0.6); ctx.lineTo(x - r * 0.3, y - r * 0.6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - r * 0.3, y - r * 0.6); ctx.lineTo(x + r * 0.5, y - r * 0.35); ctx.lineTo(x - r * 0.3, y - r * 0.08); ctx.closePath(); fillStroke('#ff8fb8', 2.5); drawStar(x + r * 0.02, y - r * 0.34, r * 0.13, '#ffe46b', OUT, 1); }
+  else if (k === 'nospell') { drawSpellIcon('haste', x, y, r / 30); ctx.strokeStyle = '#ff5a7a'; ctx.lineWidth = 5; circ(x, y, r * 0.62); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - r * 0.44, y - r * 0.44); ctx.lineTo(x + r * 0.44, y + r * 0.44); ctx.stroke(); }
+  else if (k === 'clock') { circ(x, y, r * 0.6); fillStroke('#fff6e8', 3); ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - r * 0.4); ctx.moveTo(x, y); ctx.lineTo(x + r * 0.3, y + r * 0.1); ctx.stroke();
+    ctx.fillStyle = '#ffe46b'; ctx.strokeStyle = OUT; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + r * 0.55, y - r * 0.7); ctx.lineTo(x + r * 0.3, y - r * 0.25); ctx.lineTo(x + r * 0.5, y - r * 0.25); ctx.lineTo(x + r * 0.3, y + r * 0.15); ctx.lineTo(x + r * 0.72, y - r * 0.38); ctx.lineTo(x + r * 0.52, y - r * 0.38); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (k === 'ult') { drawGlow(x, y, r, '#ffe46b', 0.7); drawStar(x, y, r * 0.55, '#fff2b0', OUT, 3); for (let i = 0; i < 3; i++) drawStar(x - r * 0.5 + i * r * 0.5, y - r * 0.62 + (i % 2) * 6, r * 0.13, '#ffe46b', OUT, 1); }
+  else if (k === 'suit') drawWizard(x - 2, y + r * 1.35, r / 52, T, 0, null, Object.assign({}, WIZ_BASE, (OUTFITS.find(o => o.id === 'comet') || OUTFITS[0]).pal, { top: '' }));
+  else if (k === 'staff') drawStaffIcon(STAVES.find(s => s.id === 'moon') || STAVES[0], x - 2, y + r * 0.72, r / 46, true);
+  else if (k === 'book') { rrect(x - r * 0.5, y - r * 0.5, r, r, 5); fillStroke('#8fd0ff', 3); rrect(x - r * 0.38, y - r * 0.4, r * 0.76, r * 0.8, 3); fillStroke('#ffffff', 2); drawStar(x, y, r * 0.22, '#ffe46b', OUT, 1.5); }
+  else if (k === 'inf' || k === 'inf2') { txt('∞', x, y - 2, r * (k === 'inf2' ? 1.1 : 0.9), k === 'inf2' ? '#d0508a' : '#ff8fb8', 'center', 4); if (k === 'inf2') { drawStar(x - r * 0.5, y - r * 0.45, r * 0.15, '#ffe46b', OUT, 1); drawStar(x + r * 0.5, y + r * 0.45, r * 0.15, '#ffe46b', OUT, 1); } }
+  else if (k === 'up') { ctx.fillStyle = '#a8f0c8'; ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - r * 0.62); ctx.lineTo(x + r * 0.5, y - r * 0.05); ctx.lineTo(x + r * 0.2, y - r * 0.05); ctx.lineTo(x + r * 0.2, y + r * 0.55); ctx.lineTo(x - r * 0.2, y + r * 0.55); ctx.lineTo(x - r * 0.2, y - r * 0.05); ctx.lineTo(x - r * 0.5, y - r * 0.05); ctx.closePath(); ctx.fill(); ctx.stroke(); txt('3', x, y + r * 0.22, r * 0.36, OUT); }
+  else if (k === 'crown') { ctx.fillStyle = '#ffe46b'; ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - r * 0.55, y + r * 0.35); ctx.lineTo(x - r * 0.6, y - r * 0.35); ctx.lineTo(x - r * 0.25, y - r * 0.05); ctx.lineTo(x, y - r * 0.5); ctx.lineTo(x + r * 0.25, y - r * 0.05); ctx.lineTo(x + r * 0.6, y - r * 0.35); ctx.lineTo(x + r * 0.55, y + r * 0.35); ctx.closePath(); ctx.fill(); ctx.stroke(); for (const k2 of [-1, 0, 1]) { circ(x + k2 * r * 0.28, y + r * 0.15, 3); ctx.fillStyle = k2 ? '#ff8fb8' : '#8fd0ff'; ctx.fill(); } }
+  ctx.restore();
+}
+function drawMedal(a, x, y, r, state) {                   // state：0 還沒達成、1 可以領、2 領過了
+  const col = ACH_CATS[a.cat][1];
+  if (state > 0) for (const k of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + k * r * 0.25, y + r * 0.6); ctx.lineTo(x + k * r * 0.62, y + r * 1.35); ctx.lineTo(x + k * r * 0.2, y + r * 1.15); ctx.lineTo(x, y + r * 0.7); ctx.closePath(); fillStroke(k < 0 ? col : '#fff6e8', 2.5); }
+  if (state === 1) drawGlow(x, y, r * 1.7 + Math.sin(T * 4) * 4, '#ffe46b', 0.7);
+  circ(x, y, r + 4); fillStroke(state === 2 ? '#ffd84d' : state === 1 ? '#fff2b0' : '#b8aed0', 3);
+  circ(x, y, r - 1); ctx.fillStyle = state ? '#fffaf0' : '#e4dcef'; ctx.fill();
+  ctx.save(); if (!state) { ctx.filter = 'grayscale(1)'; ctx.globalAlpha *= 0.45; }
+  drawAchIcon(a.icon, x, y, r);
+  ctx.restore();
+  if (state === 2) { circ(x + r * 0.78, y - r * 0.72, 10); fillStroke('#a8f0c8', 2.5); txt('✓', x + r * 0.78, y - r * 0.71, 13, OUT); }
+}
+function drawAch() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#2a1a4a'); sky.addColorStop(1, '#4a2a5a');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 50; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.5})`; circ(rnd(i + 9) * W, rnd(i + 90) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('成就獎章', 60, 56, 38, '#ffe46b', 'left', 9);
+  const done = ACH.filter(achDone).length, got = save.ach.claimed.length, claim = achClaimable();
+  txt('達成 ' + done + ' / ' + ACH.length, 270, 58, 18, '#ffffff', 'left', 4);
+  rrect(400, 50, 240, 16, 8); ctx.fillStyle = '#1a1030'; ctx.fill();
+  if (done) { rrect(400, 50, Math.max(16, 240 * done / ACH.length), 16, 8); ctx.fillStyle = '#ffd84d'; ctx.fill(); }
+  coinPill(1060, 26);
+  // 分類
+  [['all', '全部', '#ffe46b'], ...Object.entries(ACH_CATS).map(([k, [n, c]]) => [k, n, c])].forEach(([k, n, c], i) => {
+    const x = 664 + i * 74, y = 38, on = achUI.cat === k, hv = hovered(x, y, 68, 34);
+    rrect(x, y, 68, 34, 17); fillStroke(on ? c : hv ? '#ffffff' : '#d9cfe8', on ? 3 : 2);
+    txt(n, x + 34, y + 18, 15, OUT);
+    hit(x, y, 68, 34, () => { achUI.cat = k; SFX.click(); }); buttons[buttons.length - 1].label = '成就分類:' + n;
+  });
+  const list = ACH.filter(a => achUI.cat === 'all' || a.cat === achUI.cat);
+  const cols = 6, cw = 192, ch = 118, gx = 40, gy = 96;
+  list.forEach((a, i) => {
+    const x = gx + (i % cols) * (cw + 8), y = gy + Math.floor(i / cols) * (ch + 8), [n, m] = achProg(a);
+    const st = save.ach.claimed.includes(a.id) ? 2 : n >= m ? 1 : 0, hv = hovered(x, y, cw, ch);
+    rrect(x, y, cw, ch, 16); fillStroke(st === 1 ? '#fff2b0' : st === 2 ? '#fff6e8' : hv ? '#f2ecfa' : '#ddd4ea', st === 1 ? 4 : 2.5, st === 1 ? '#d0508a' : OUT);
+    rrect(x + 10, y + 8, 36, 16, 8); ctx.fillStyle = ACH_CATS[a.cat][1]; ctx.fill(); txt(ACH_CATS[a.cat][0], x + 28, y + 16.5, 10.5, '#ffffff', 'center', 2.5);
+    drawMedal(a, x + 38, y + 64, 25, st);
+    txt(a.name, x + 74, y + 22, 15.5, OUT, 'left');
+    wrapText(a.desc, x + 74, y + 44, cw - 82, 15, 11.5, '#6a5a7a');
+    if (st === 1) {
+      const bx = x + 80, by = y + 82, bh = hovered(bx, by, 98, 28);
+      rrect(bx, by + 3, 98, 28, 14); ctx.fillStyle = OUT; ctx.fill();
+      rrect(bx, by + (bh ? 1 : 0), 98, 28, 14); fillStroke('#ffe46b', 2.5);
+      drawCoin(bx + 18, by + 14, 8); txt('領 +' + a.coins, bx + 58, by + 15, 14, OUT);
+      hit(bx, by, 98, 28, () => { if (achClaim(a.id)) { SFX.coin(); achUI.toast = { a, t: 0 }; } }); buttons[buttons.length - 1].label = '領成就:' + a.id;
+    } else if (st === 2) { drawCoin(x + 84, y + 96, 7); txt('+' + a.coins + ' 領過了', x + 96, y + 97, 12, '#8a6a9a', 'left'); }
+    else {
+      rrect(x + 74, y + 90, cw - 86, 10, 5); ctx.fillStyle = '#cfc4e0'; ctx.fill();
+      if (n > 0) { rrect(x + 74, y + 90, Math.max(10, (cw - 86) * n / m), 10, 5); ctx.fillStyle = ACH_CATS[a.cat][1]; ctx.fill(); }
+      txt(n + ' / ' + m, x + cw - 12, y + 80, 11, '#8a6a9a', 'right');
+      drawCoin(x + 80, y + 79, 6); txt(String(a.coins), x + 90, y + 80, 11, '#8a6a9a', 'left');
+    }
+  });
+  bigButton(40, 634, 150, 54, achUI.from === 'shop' ? '回商店' : '回選關', () => { SFX.click(); if (achUI.from === 'shop') goShop(); else goLevels(); }, '#fff6e8', 18);
+  if (claim.length > 1) {
+    bigButton(210, 634, 250, 54, '全部領取（' + claim.length + '）', () => { let c = 0, last = null; for (const a of achClaimable()) if (achClaim(a.id)) { c += a.coins; last = a; } if (last) { SFX.coin(); achUI.toast = { a: last, t: 0, sum: c }; } }, '#ffe46b', 18);
+    buttons[buttons.length - 1].label = '全部領取';
+  }
+  txt('打仗、收集、挑戰都會讓獎章慢慢亮起來。亮起來的獎章點「領」就能拿到星幣！', 820, 662, 13.5, '#c9b8e8');
+  if (achUI.toast) {
+    const t = achUI.toast; t.t += 1 / 60;
+    if (t.t > 2.2) achUI.toast = null;
+    else {
+      const a2 = Math.min(1, (2.2 - t.t) * 3), s = Math.min(1, t.t * 5);
+      ctx.save(); ctx.globalAlpha = a2; ctx.translate(W / 2, 360); ctx.scale(s, s);
+      rrect(-220, -70, 440, 140, 30); fillStroke('#fff6e8', 5);
+      drawMedal(t.a, -140, -6, 40, 2);
+      txt(t.sum ? '一次領了好多獎章！' : '「' + t.a.name + '」', 60, -26, 22, '#d0508a');
+      drawCoin(10, 20, 14); txt('+' + (t.sum || t.a.coins) + ' 星幣', 80, 21, 24, OUT);
+      ctx.restore();
+    }
+  }
+  roundBtn(1236, 690, 20, 'sound', toggleSound);
+}
+// 結算畫面上方：這場新達成的成就
+function drawAchToastResult() {
+  const L = G.achNew;
+  if (!L || !L.length || G.endT < 3) return;
+  const a = ACH.find(a => a.id === L[0]), pop = Math.min(1, (G.endT - 3) * 4);
+  ctx.save(); ctx.translate(W / 2, 62); ctx.scale(pop, pop);
+  rrect(-230, -26, 460, 52, 26); fillStroke('#fff2b0', 3.5, '#d0508a');
+  drawMedal(a, -196, -2, 18, 1);
+  txt('達成成就「' + a.name + '」' + (L.length > 1 ? '等 ' + L.length + ' 個' : '') + '！到成就獎章領星幣', 18, 1, 16, OUT);
+  ctx.restore();
+}
 // ============================================================
 //  魔法寵物小屋：看寵物、帶牠出門、餵點心升級
 // ============================================================
@@ -2999,6 +3115,7 @@ function codexVerify() {
   if (!staffOwned(save.staff)) save.staff = 'base';
   const o = OUTFITS.find(o => o.id === save.outfit);
   if (o && o.codex && !codexDone()) save.outfit = 'star';
+  save.ach.claimed = save.ach.claimed.filter(id => achDone(ACH.find(a => a.id === id)));
   applyOutfit();
 }
 function render() {
@@ -3012,6 +3129,7 @@ function render() {
   else if (state === 'codex') drawCodex();
   else if (state === 'wardrobe') drawWardrobe();
   else if (state === 'pets') drawPets();
+  else if (state === 'ach') drawAch();
   else if (state === 'endless') drawEndless();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {
@@ -3024,7 +3142,7 @@ function render() {
     drawWarn();
     drawBanner();
     drawTooltip();
-    if (G.over) drawResult();
+    if (G.over) { drawResult(); drawAchToastResult(); }
     else if (G.paused && !showHelp) drawPause();
   }
   if (showHelp) drawHelp();

@@ -713,6 +713,65 @@ function petUpdate(dt) {
   }
   p.act = 0.5; p.cd = P.cd(L);
 }
+// ============================================================
+//  成就：24 個小目標，達成後到成就畫面領星幣
+// ============================================================
+const ACH_CATS = { adv: ['冒險', '#ff8fb8'], war: ['戰鬥', '#ffb070'], col: ['收集', '#8fd0ff'], chal: ['挑戰', '#c8a8ff'] };
+const ACH_TALLY = ['sent', 'spells', 'ults', 'jams', 'wins'], ACH_REC = ['send', 'noSpell', 'fast', 'oneKind'];
+function achT(k) { return save.ach.tally[k] | 0; }
+function achR(k) { return save.ach.rec[k] | 0; }
+function lastOfCh(ch) { const l = LEVELS.filter(l => l.ch === ch); return l.length ? l[l.length - 1].id : ''; }
+function endlessBest() { let n = 0; for (const id in save.endless || {}) for (const k in save.endless[id]) n = Math.max(n, save.endless[id][k].cores | 0); return n; }
+const ACH = [
+  { id: 'first', cat: 'adv', name: '第一次攻破', desc: '打贏任何一關', coins: 20, icon: 'flag', prog: () => [LEVELS.some(l => clearedLevel(l.id)) ? 1 : 0, 1] },
+  { id: 'ch9', cat: 'adv', name: '救出師父', desc: '打贏第九章最後一關', coins: 30, icon: 'p:master', prog: () => [clearedLevel(lastOfCh(9)) ? 1 : 0, 1] },
+  { id: 'fin', cat: 'adv', name: '午夜前的英雄', desc: '打贏第十五章最後一關', coins: 100, icon: 'p:cat', prog: () => [clearedLevel(lastOfCh(15)) ? 1 : 0, 1] },
+  { id: 'st50', cat: 'adv', name: '星星收集家', desc: '總共收集 50 顆星', coins: 40, icon: 'star', prog: () => [allStars(save), 50] },
+  { id: 'st150', cat: 'adv', name: '滿天星斗', desc: '總共收集 150 顆星', coins: 80, icon: 'stars', prog: () => [allStars(save), 150] },
+  { id: 'hard3', cat: 'adv', name: '困難也不怕', desc: '用「困難」在任何一關拿到三星', coins: 40, icon: 'hard', prog: () => [LEVELS.some(l => ((save.best[l.id] || {}).hard | 0) >= 3) ? 1 : 0, 1] },
+  { id: 'send100', cat: 'war', name: '人山人海', desc: '一場派出 100 隻夥伴', coins: 40, icon: 'u:bandit', prog: () => [achR('send'), 100] },
+  { id: 'sendAll', cat: 'war', name: '千軍萬馬', desc: '總共派出 3000 隻夥伴', coins: 60, icon: 'u:giant', prog: () => [achT('sent'), 3000] },
+  { id: 'noSpell', cat: 'war', name: '不靠魔法', desc: '一次魔法都不用，打贏一關', coins: 50, icon: 'nospell', prog: () => [achR('noSpell'), 1] },
+  { id: 'fast', cat: 'war', name: '閃電攻城', desc: '比三星時間再早 30 分鐘攻破核心', coins: 50, icon: 'clock', prog: () => [achR('fast'), 1] },
+  { id: 'oneKind', cat: 'war', name: '專一部隊', desc: '只派一種夥伴（10 隻以上）打贏一關', coins: 40, icon: 'u:slime', prog: () => [achR('oneKind'), 1] },
+  { id: 'ult', cat: 'war', name: '星辰隕落', desc: '總共放 10 次大招', coins: 30, icon: 'ult', prog: () => [achT('ults'), 10] },
+  { id: 'spell', cat: 'war', name: '魔法大師', desc: '總共施法 200 次', coins: 40, icon: 's:thunder', prog: () => [achT('spells'), 200] },
+  { id: 'jam', cat: 'war', name: '停擺專家', desc: '總共讓塔停擺 300 次', coins: 40, icon: 's:haste', prog: () => [achT('jams'), 300] },
+  { id: 'units', cat: 'col', name: '夥伴全員集合', desc: '收集全部的夥伴', coins: 60, icon: 'u:catking', prog: () => [ALL_UNITS.filter(u => save.units.includes(u)).length, ALL_UNITS.length] },
+  { id: 'suits', cat: 'col', name: '時尚小法師', desc: '擁有 5 套服裝', coins: 40, icon: 'suit', prog: () => [OUTFITS.filter(outfitOwned).length, 5] },
+  { id: 'staves', cat: 'col', name: '法杖收藏家', desc: '擁有 4 支法杖', coins: 40, icon: 'staff', prog: () => [STAVES.filter(s => staffOwned(s.id)).length, 4] },
+  { id: 'codex', cat: 'col', name: '圖鑑博士', desc: '冒險圖鑑全部收集完', coins: 80, icon: 'book', prog: () => typeof codexCount === 'function' ? codexCount() : [0, 1] },
+  { id: 'pet5', cat: 'col', name: '最好的朋友', desc: '把一隻寵物養到 Lv5', coins: 50, icon: 'pet:bunny', prog: () => [Math.max(...PETS.map(P => petLv(P.id))), PET_MAX] },
+  { id: 'pets', cat: 'col', name: '寵物小屋客滿', desc: '遇到全部四隻寵物', coins: 40, icon: 'pet:kiki', prog: () => [PETS.filter(P => petUnlocked(P.id)).length, PETS.length] },
+  { id: 'end3', cat: 'chal', name: '無盡的開始', desc: '無盡挑戰一場打壞 3 座核心', coins: 40, icon: 'inf', prog: () => [endlessBest(), 3] },
+  { id: 'end8', cat: 'chal', name: '停不下來', desc: '無盡挑戰一場打壞 8 座核心', coins: 100, icon: 'inf2', prog: () => [endlessBest(), 8] },
+  { id: 'ulv3', cat: 'chal', name: '特訓完成', desc: '把一隻夥伴升到 Lv3', coins: 30, icon: 'up', prog: () => [Math.max(1, ...Object.values(save.ulv || {}).map(v => v | 0)), 3] },
+  { id: 'chHard', cat: 'chal', name: '章節制霸', desc: '一整章都用「困難」拿到三星', coins: 60, icon: 'crown', prog: () => [OUTFITS.some(o => o.ch && chHard3(o.ch)) ? 1 : 0, 1] },
+];
+function achProg(a) { const [n, m] = a.prog(); return [Math.min(n, m), m]; }
+function achDone(a) { const [n, m] = achProg(a); return n >= m; }
+function achClaimable() { return ACH.filter(a => !save.ach.claimed.includes(a.id) && achDone(a)); }
+function achClaim(id) {
+  const a = ACH.find(a => a.id === id);
+  if (!a || save.ach.claimed.includes(id) || !achDone(a)) return false;
+  save.ach.claimed.push(id); save.coins += a.coins; writeSave();
+  return true;
+}
+function achSnap() { return ACH.filter(achDone).map(a => a.id); }
+function achRecord(win, was) {                            // 一場結束：把這場的紀錄加進成就統計（was：這場開始結算前已達成的）
+  const S = G.stats, T = save.ach.tally, R = save.ach.rec;
+  T.sent += S.sent; T.spells += S.spells; T.ults += S.ults | 0; T.jams += S.jams | 0; if (win) T.wins++;
+  if (!G.cheated) {
+    R.send = Math.min(5000, Math.max(R.send, S.sent));
+    if (win && !G.endless) {
+      if (!S.spells) R.noSpell = 1;
+      if (G.min <= 90) R.fast = 1;
+      const kinds = Object.keys(S.kinds || {});
+      if (kinds.length === 1 && S.sent >= 10) R.oneKind = 1;
+    }
+  }
+  return ACH.filter(a => !was.includes(a.id) && achDone(a)).map(a => a.id);
+}
 function staffOK() { return save.codexGot.includes(1); }
 // 法杖收藏：條件看存檔裡的紀錄（sv 可以是還沒套用的存檔，讀檔時用來檢查）
 function maxCores(sv) { let m = 0; const e = sv.endless && typeof sv.endless === 'object' ? sv.endless : {}; for (const id in e) for (const k in e[id] || {}) m = Math.max(m, ((e[id][k] || {}).cores) | 0); return m; }
@@ -757,7 +816,7 @@ const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, seenIntro14: false, seenEnd14: false, seenIntro15: false, seenEnd15: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
-           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null, codexGot: [], staff: 'base', pets: {}, pet: 'bunny' };
+           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null, codexGot: [], staff: 'base', pets: {}, pet: 'bunny', ach: { claimed: [], tally: {}, rec: {} } };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -809,6 +868,11 @@ function normalizeSave(s) {
   d.coins = Math.max(0, Math.floor(+d.coins || 0));
   if (!d.coinsInit) { d.coins += starCoinsOf(d.best); d.coinsInit = true; }   // 商店出現以前拿到的星星，補發星幣
   d.useShop = d.useShop !== false;
+  { const A = s.ach || {}, num = v => Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    d.ach = { claimed: Array.isArray(A.claimed) ? [...new Set(A.claimed.filter(id => ACH.some(a => a.id === id)))] : [], tally: {}, rec: {} };
+    for (const k of ACH_TALLY) d.ach.tally[k] = num((A.tally || {})[k]);
+    for (const k of ACH_TALLY) d.ach.tally[k] = Math.min(1e7, d.ach.tally[k]);
+    for (const k of ACH_REC) d.ach.rec[k] = k === 'send' ? Math.min(5000, num((A.rec || {})[k])) : (A.rec || {})[k] === 1 ? 1 : 0; }
   d.pets = {};
   for (const P of PETS) { const e = ((s.pets || {})[P.id] || {}).exp; d.pets[P.id] = { exp: Math.max(0, Math.min(PET_EXP[PET_MAX - 1], Number.isFinite(e) ? Math.floor(e) : 0)) }; }
   d.pet = s.pet === null ? null : PETS.some(P => P.id === s.pet) && petUnlocked(s.pet, d) ? s.pet : 'bunny';
@@ -979,7 +1043,7 @@ function send(type) {
   if (!canSend(type)) return false;
   const D = UNIT[type];
   G.gold -= D.cost; G.eco += D.eco;
-  G.stats.sent++; G.stats.maxEco = Math.max(G.stats.maxEco, G.eco);
+  G.stats.sent++; (G.stats.kinds = G.stats.kinds || {})[type] = 1; G.stats.maxEco = Math.max(G.stats.maxEco, G.eco);
   G.queue.push(type);
   if (D.copy) G.shadeQ.push(G.lastSent || 'bandit'); else G.lastSent = type;   // 小影：變成上一次派出的夥伴
   const th = G.ai.threat;
@@ -1034,6 +1098,7 @@ function suitBurst(fx, x, y, n, sp, arr = G.parts) {
 }
 function castSpell(id, x, y) {
   const ok = castSpellRaw(id, x, y), fx = ok && suitFx();
+  if (ok && id === 'ult') G.stats.ults = (G.stats.ults | 0) + 1;
   if (fx) {
     const tip = staffTip(), big = id === 'ult';
     suitBurst(fx, tip.x, tip.y, big ? 26 : 12, 140);
@@ -1239,6 +1304,7 @@ function jamTower(t, dur, kind) {
     t.jamImm = G.t + dur + 1.5 + 0.5 * G.endless.cores;
   }
   if (t.shadeT > 0 && kind !== 'star') { addText(t.x, t.y - 74, '影子擋住了！', '#c9b0ff', 14); return; }   // 小影的影子護盾
+  if (!G.over) G.stats.jams = (G.stats.jams | 0) + 1;
   if (G.ai && !G.over && kind !== 'owl' && kind !== 'meteor') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
   const TXT = { pet: ['麻麻的！', '#ffe46b'], ice: ['凍結！', '#bff0ff'], owl: ['嚇一跳！', '#ffe46b'], fire: ['著火了！', '#ffb070'], bolt: ['雷擊！', '#fff36b'], bomb: ['炸到了！', '#ffb03d'], lock: ['鎖住了！', '#bff8ff'], siphon: ['被吸金！', '#d9c8ff'], meteor: ['被流星砸到！', '#ffb070'], star_m: ['流星命中！', '#ffd08a'], paw: ['貓掌拍！', '#ffd0f0'] };
@@ -2783,7 +2849,8 @@ function endlessEnd() {
 }
 function endGame(win) {
   G.over = win ? 'win' : 'lose'; G.endT = 0;
-  if (G.endless) { G.stars = 0; G.petGain = petGain(10 + 5 * G.endless.cores); endlessEnd(); hold = null; aim = null; if (typeof setMusic === 'function') setMusic('title'); return; }
+  const achWas = achSnap();
+  if (G.endless) { G.stars = 0; G.petGain = petGain(10 + 5 * G.endless.cores); endlessEnd(); G.achNew = achRecord(false, achWas); writeSave(); hold = null; aim = null; if (typeof setMusic === 'function') setMusic('title'); return; }
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
   if (win) {
     const petsWas = PETS.filter(P => petUnlocked(P.id)).map(P => P.id);
@@ -2799,11 +2866,12 @@ function endGame(win) {
     G.rewards = grantRewards();
     G.petGain = petGain(30 + 10 * G.stars);
     G.petNew = (PETS.find(P => !petsWas.includes(P.id) && petUnlocked(P.id)) || {}).id || null;
+    G.achNew = achRecord(true, achWas);
     writeSave();
     for (const t of G.towers) { t.jam = 99; t.jamMax = 99; t.jamKind = 'star'; }
     for (let i = 0; i < 5; i++) burst(CORE.x - 40 + Math.random() * 80, CORE.y - 60 - Math.random() * 160, 24, i % 2 ? '#ffd84d' : '#ff9fd8', 260, 6, 'star');
     SFX.win();
-  } else { G.petGain = petGain(10); writeSave(); SFX.lose(); }
+  } else { G.petGain = petGain(10); G.achNew = achRecord(false, achWas); writeSave(); SFX.lose(); }
   hold = null; aim = null;
   if (typeof setMusic === 'function') setMusic(win ? 'title' : null);
 }
