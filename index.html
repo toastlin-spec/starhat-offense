@@ -1348,7 +1348,7 @@ const LV_DMG = [1, 1.5, 2.1], LV_RANGE = [1, 1.08, 1.16], LV_RATE = [1, 0.9, 0.8
 const upCost = (type, lv) => Math.round(TOWER[type].cost * (lv === 1 ? 0.75 : 1.15) / 5) * 5;
 function tstat(t) {
   const d = TOWER[t.type], i = t.lv - 1;
-  return { range: d.range * LV_RANGE[i] * (t.daz || 1), dmg: (d.dmg || 0) * LV_DMG[i], rate: (d.rate || 1) * LV_RATE[i], slow: d.slow ? LV_SLOW[i] : 0, hit: d.hit ? d.hit + 2 * i : 0, push: d.push ? d.push * [1, 1.3, 1.6][i] : 0 };
+  return { range: d.range * LV_RANGE[i] * (t.daz || 1), dmg: (d.dmg || 0) * LV_DMG[i] * (G && G.endless ? G.endless.tdm : 1), rate: (d.rate || 1) * LV_RATE[i], slow: d.slow ? LV_SLOW[i] : 0, hit: d.hit ? d.hit + 2 * i : 0, push: d.push ? d.push * [1, 1.3, 1.6][i] : 0 };
 }
 
 // ============================================================
@@ -1760,7 +1760,7 @@ const SAVE_KEY = 'starhat_offense_v2', SAVE_FILE_ID = 'starhat-offense';
 function defaultSave() {
   return { best: {}, seen: {}, unlocked: 1, sel: 0, muted: false, musicOff: false, seenIntro: false, seenEnd: false, seenIntro10: false, seenEnd10: false, seenIntro11: false, seenEnd11: false, seenIntro12: false, seenEnd12: false, seenIntro13: false, seenEnd13: false, seenIntro14: false, seenEnd14: false, seenIntro15: false, seenEnd15: false, diff: 'normal',
            coins: 0, coinsInit: false, shop: {}, outfits: ['star'], outfit: 'star', useShop: true, units: BASE_UNITS.slice(), team: BASE_UNITS.slice(), ulv: {},
-           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {} };
+           spells: BASE_SPELLS.slice(), got: [], seenNew: [], slv: {}, endless: {}, endSel: null };
 }
 function starCoinsOf(best) {
   let c = 0;
@@ -1797,6 +1797,13 @@ function normalizeSave(s) {
   if (!d.spells.length) d.spells = BASE_SPELLS.slice();
   d.slv = {};
   for (const S of SPELLS) { const v = s.slv && s.slv[S.id] | 0; if (v > 1 && ownSpell(S.id)) d.slv[S.id] = Math.min(3, v); }
+  d.endless = {};                                       // 無盡挑戰的最高紀錄：{ 關卡: { 難度: { cores, min } } }
+  if (s.endless && typeof s.endless === 'object') for (const L of LEVELS) {
+    const e = s.endless[L.id];
+    if (L.boss || !e || typeof e !== 'object') continue;
+    for (const k in DIFF) if (e[k] && (e[k].cores | 0) > 0) (d.endless[L.id] = d.endless[L.id] || {})[k] = { cores: Math.min(999, e[k].cores | 0), min: Math.max(0, Math.round(+e[k].min || 0)) };
+  }
+  d.endSel = LEVELS.some(L => L.id === s.endSel && !L.boss) ? s.endSel : null;
   d.ulv = {};
   for (const id of d.units) { const v = s.ulv && s.ulv[id] | 0; if (v > 1) d.ulv[id] = Math.min(3, v); }
   if (!DIFF[d.diff]) d.diff = 'normal';
@@ -1898,7 +1905,7 @@ function useSave(s) { save = normalizeSave(s); applyOutfit(); writeSave(); }
 // ============================================================
 let G = null;
 const cardFlash = {};
-function newGame(level, diff) {
+function newGame(level, diff, endless) {
   if (level !== LV_IDX) loadLevel(level);
   const D = DIFF[diff], core = Math.round(D.core * LV.coreMul);
   G = {
@@ -1930,6 +1937,7 @@ function newGame(level, diff) {
     owl: LV.owl ? { lv: 1, cd: 2, state: 'home', x: OWL.x, y: OWL.y - 40, tx: 0, ty: 0, light: null, fade: null, face: 1 } : null,
     thief: LV.thief ? { t: 32, warned: false, fly: null } : null,
     tips: {}, toast: null, toastQ: [], late: false, moen: null, moenCd: 0,
+    endless: endless && !LV.boss ? { cores: 0, deadline: MATCH_MIN, base: core, tdm: 1, aim: 1, fx: 0, forge: 0 } : null,
   };
   for (const [slot, type] of LV.start) addTower(slot, type, true);
 }
@@ -2156,8 +2164,13 @@ function castSpell(id, x, y) {
   G.stats.spells++;
   return true;
 }
+const UNIT_JAM = ['punch', 'fire', 'paw', 'bomb'];      // 夥伴造成的停擺（不是魔法）
 function jamTower(t, dur, kind) {
   if (t.build > 0 && !t.upgrading) return;
+  if (G.endless && UNIT_JAM.includes(kind)) {            // 無盡挑戰：被夥伴打停擺過的塔，會頂住一陣子（越後面越久）
+    if (t.jamImm > G.t) return;
+    t.jamImm = G.t + dur + 1.5 + 0.5 * G.endless.cores;
+  }
   if (t.shadeT > 0 && kind !== 'star') { addText(t.x, t.y - 74, '影子擋住了！', '#c9b0ff', 14); return; }   // 小影的影子護盾
   if (G.ai && !G.over && kind !== 'owl' && kind !== 'meteor') G.ai.threat.jam += kind === 'punch' ? 0.3 : 0.35;
   if (dur > t.jam) { t.jam = dur; t.jamMax = dur; t.jamKind = kind; }
@@ -2332,8 +2345,9 @@ function update(dt) {
   g.core.flash = Math.max(0, g.core.flash - dt);
   g.core.shake = Math.max(0, g.core.shake - dt * 30);
   if (!g.late && g.min >= 150) { g.late = true; if (typeof setMusic === 'function') setMusic('boss'); }
-  if (g.core.hp <= 0) endGame(true);
-  else if (g.min >= MATCH_MIN) endGame(false);
+  if (g.endless) g.endless.fx = Math.max(0, g.endless.fx - dt);
+  if (g.core.hp <= 0) { if (g.endless) endlessNext(); else endGame(true); }
+  else if (g.min >= matchLimit()) endGame(false);
 }
 function updateUnits(dt) {
   const g = G;
@@ -2886,12 +2900,18 @@ function aiSay(key, force) {
 function aiUpdate(dt) {
   const A = G.ai;
   A.incomeT -= dt;
-  if (A.incomeT <= 0) { A.incomeT += INCOME_IV; A.tick++; const inc = (BAL.aiBase + BAL.aiGrow * A.tick) * DIFF[G.diff].ai * LV.ai; A.gold += inc; G.stats.aiEarn += inc; }
+  if (A.incomeT <= 0) { A.incomeT += INCOME_IV; A.tick++; const inc = (BAL.aiBase + BAL.aiGrow * A.tick) * DIFF[G.diff].ai * LV.ai * (G.endless ? G.endless.aim : 1); A.gold += inc; G.stats.aiEarn += inc; }
   const k = Math.exp(-dt * Math.LN2 / 25);
   for (const key in A.threat) A.threat[key] *= k;
   const ku = Math.exp(-dt * Math.LN2 / 30);
   for (let r = 0; r < A.routeUse.length; r++) A.routeUse[r] = Math.max(0.5, A.routeUse[r] * ku);
   A.think -= dt; A.swapT = Math.max(0, (A.swapT || 0) - dt);
+  const E = G.endless;
+  if (E && A.gold > 400 && G.towers.length >= SLOTS.length && G.towers.every(t => t.lv >= 3 && !(t.build > 0))) {   // 無盡挑戰：塔都滿級了，多的金幣拿去鍛造
+    const k = A.gold - 250; A.gold = 250; E.forge += k;
+    E.tdm = Math.pow(1.15, E.cores) * (1 + E.forge / 2500);
+    if (E.forge >= (E.forgeSaid || 0) + 2500) { E.forgeSaid = E.forge; say(CH.foe, '金幣多到用不完……那就拿來把塔鍛造得更強！', 3); addText(CORE.x - 80, CORE.y - 160, '塔被鍛造了！傷害 ×' + E.tdm.toFixed(1), '#ffb0b0', 18); }
+  }
   if (A.think <= 0) { A.think = 1.2; aiThink(); }
 }
 function towerWorth(t) { return TOWER[t.type].cost + (t.lv > 1 ? upCost(t.type, 1) : 0) + (t.lv > 2 ? upCost(t.type, 2) : 0); }
@@ -3658,8 +3678,42 @@ function tipsUpdate() {
 }
 
 // ---------- 結束 ----------
+// ============================================================
+//  無盡挑戰：核心打壞了，下一座更硬的核心馬上出現；時間用完就結算
+// ============================================================
+const END_ADD = 100;                                    // 每打壞一座核心，多給的時間（遊戲裡的分鐘）
+function matchLimit() { return G && G.endless ? G.endless.deadline : MATCH_MIN; }
+function endlessNext() {
+  const E = G.endless;
+  E.cores++;
+  const r = E.cores;
+  E.deadline += END_ADD;
+  E.tdm = Math.pow(1.15, r) * (1 + E.forge / 2500);     // 塔越來越痛（再加上鍛造）
+  E.aim = Math.pow(1.2, r);                             // 對手收入越來越多
+  G.core.max = G.core.hp = Math.round(E.base * Math.pow(1.4, r));   // 核心越來越硬
+  G.core.flash = 0.6; G.core.shake = 12;
+  const bonus = 60 + 40 * r;
+  G.ai.gold += bonus; G.stats.aiEarn += bonus;
+  G.mp = Math.min(G.mpMax, G.mp + 30);                  // 維維也打起精神：魔力 +30
+  E.fx = 3;
+  for (let i = 0; i < 4; i++) burst(CORE.x - 40 + Math.random() * 80, CORE.y - 60 - Math.random() * 140, 20, i % 2 ? '#ffd84d' : '#ff9fd8', 240, 6, 'star');
+  addText(Math.min(CORE.x, W - 210), CORE.y - 190, '打壞 ' + r + ' 座！時間 +' + Math.floor(END_ADD / 60) + ':' + String(END_ADD % 60).padStart(2, '0'), '#ffe46b', 24);
+  say(CH.foe, r === 1 ? '還沒完呢！新的核心馬上就好！' : r < 4 ? '第 ' + (r + 1) + ' 座核心！這次更硬了！' : '怎麼還打得動……第 ' + (r + 1) + ' 座，上！', 2.8);
+  SFX.win();
+}
+function endlessEnd() {
+  const E = G.endless, rec = save.endless[LV.id] = save.endless[LV.id] || {}, prev = rec[G.diff] || { cores: 0, min: 0 };
+  const better = E.cores > prev.cores || (E.cores === prev.cores && E.cores > 0 && Math.min(G.min, E.deadline) > prev.min);
+  E.prev = prev.cores; E.better = better && E.cores > 0;
+  if (E.better) rec[G.diff] = { cores: E.cores, min: Math.round(Math.min(G.min, E.deadline)) };
+  G.coinGain = E.cores * 2 + (E.better ? 10 + 5 * Math.max(0, E.cores - prev.cores) : 0);   // 每座 2 星幣；破紀錄再加
+  save.coins += G.coinGain;
+  writeSave();
+  if (E.cores > 0) SFX.win(); else SFX.lose();
+}
 function endGame(win) {
   G.over = win ? 'win' : 'lose'; G.endT = 0;
+  if (G.endless) { G.stars = 0; endlessEnd(); hold = null; aim = null; if (typeof setMusic === 'function') setMusic('title'); return; }
   G.stars = win ? (G.min <= 120 ? 3 : G.min <= 150 ? 2 : 1) : 0;
   if (win) {
     const b = save.best[LV.id] = save.best[LV.id] || {}, prev = b[G.diff] || 0;
@@ -6266,8 +6320,9 @@ function bigButton(x, y, w, h, label, act, color = '#fff6e8', size = 24) {
   txt(label, x + w / 2, y + h / 2 + (hv ? 3 : 1), size, OUT);
   hit(x, y, w, h, act); buttons[buttons.length - 1].label = label;
 }
-function fmtClock(min) { const total = CH.hour * 60 + Math.floor(Math.min(MATCH_MIN, Math.max(0, min))); return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0'); }
-function fmtLeft(min) { const left = Math.max(0, Math.ceil(MATCH_MIN - min)); return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
+function clockAt(hour, min) { const total = hour * 60 + Math.floor(Math.max(0, min)); return Math.floor(total / 60) % 24 + ':' + String(total % 60).padStart(2, '0'); }
+function fmtClock(min) { return clockAt(CH.hour, Math.min(state === 'play' && G ? matchLimit() : MATCH_MIN, min)); }
+function fmtLeft(min) { const left = Math.max(0, Math.ceil((state === 'play' && G ? matchLimit() : MATCH_MIN) - min)); return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
 function infoTower() { return G && info != null ? G.towers.find(t => t.id === info) || null : null; }
 function drawPortrait(who, x, y, r) {
   circ(x, y, r); fillStroke(WHO_BG[who], 3);
@@ -6373,8 +6428,8 @@ function drawHUD() {
   panel(10, 8, 500, 56);
   drawClockFace(42, 36, 21, g.min, 3);
   txt(fmtClock(g.min), 72, 27, 24, '#ffffff', 'left', 4);
-  const left = MATCH_MIN - g.min;
-  txt(CH.end + '倒數 ' + fmtLeft(g.min), 72, 50, 13, left < 30 && Math.sin(T * 8) > 0 ? '#ff6a8a' : '#ffc2e8', 'left');
+  const left = matchLimit() - g.min;
+  txt((g.endless ? '時間用完倒數 ' : CH.end + '倒數 ') + fmtLeft(g.min), 72, 50, 13, left < 30 && Math.sin(T * 8) > 0 ? '#ff6a8a' : '#ffc2e8', 'left');
   ctx.beginPath(); ctx.arc(198, 36, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - g.incomeT / INCOME_IV));
   ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,159,216,.85)'; ctx.stroke();
   drawCrystal(198, 36, 1.1 + g.incomePulse * 0.6);
@@ -6398,7 +6453,8 @@ function drawHUD() {
   else if (B && B.kind === 'cat') label = B.shield > 0 ? '月貓王・月光護盾中！' : B.paw ? '月貓王・貓貓拳！' : '月貓王';
   else if (B && B.kind === 'shade') label = B.shield > 0 ? '小影・影子護盾中！' : g.mimic && g.mimic.cast ? '小影・影子魔法！' : '小影';
   else if (B) label = B.shield > 0 ? '夢魘・荊棘護盾中！' : g.seal > 0 ? '夢魘・封印魔法中！' : '夢魘';
-  txt(label, 836, 23, 13, busy ? '#ffd88a' : '#ffffff', 'left');
+  if (g.endless) label = '無盡・第 ' + (g.endless.cores + 1) + ' 座' + CH.core + (g.endless.tdm > 1.01 ? '・塔 ×' + g.endless.tdm.toFixed(1) : '');
+  txt(label, 836, 23, 13, busy || (g.endless && g.endless.fx > 0 && Math.sin(T * 10) > 0) ? '#ffd88a' : '#ffffff', 'left');
   txt(Math.ceil(g.core.hp) + ' / ' + g.core.max, 1126, 23, 13, '#ffc2e8', 'right');
   rrect(836, 33, 290, 18, 9); ctx.fillStyle = '#16102a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
   rrect(838, 35, 286 * g.core.hp / g.core.max, 14, 7); ctx.fillStyle = g.core.flash > 0 ? '#ffffff' : g.boss && g.boss.shield > 0 ? '#e0c07a' : '#ff6a8a'; ctx.fill();
@@ -6729,8 +6785,8 @@ function drawWarn() {
 // ============================================================
 //  暫停、結算、說明
 // ============================================================
-function startGame(level = G ? G.level : save.sel) {
-  newGame(level, save.diff);
+function startGame(level = G ? G.level : save.sel, endless = !!(G && G.endless)) {
+  newGame(level, save.diff, endless);
   G.tipIdx = Math.floor(Math.random() * LOSE_TIPS.length);
   state = 'play'; aim = null; info = null; hold = null; showHelp = false;
   setMusic(LV.boss ? 'boss' : CH.music);
@@ -6765,17 +6821,18 @@ function drawPause() {
   ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
   rrect(440, 130, 400, 460, 28); fillStroke('#fff6e8', 5);
   txt('暫停中', W / 2, 184, 38, OUT);
-  txt(lvTitle(G.level) + '・' + DIFF[G.diff].name, W / 2, 222, 15, '#8a6a9a');
-  txt(fmtClock(G.min) + '・離' + CH.end + '還有 ' + fmtLeft(G.min), W / 2, 246, 15, '#8a6a9a');
+  txt((G.endless ? '無盡挑戰・' + LV.name : lvTitle(G.level)) + '・' + DIFF[G.diff].name, W / 2, 222, 15, '#8a6a9a');
+  txt(fmtClock(G.min) + (G.endless ? '・已經打壞 ' + G.endless.cores + ' 座・還剩 ' : '・離' + CH.end + '還有 ') + fmtLeft(G.min), W / 2, 246, 15, '#8a6a9a');
   bigButton(490, 276, 300, 60, '繼續進攻', () => { G.paused = false; SFX.click(); }, '#ffe46b');
   bigButton(490, 352, 300, 60, '重新開始', () => { SFX.click(); startGame(); });
   bigButton(490, 428, 300, 60, '怎麼玩', () => { showHelp = true; SFX.click(); });
-  bigButton(490, 504, 300, 60, '回選關', () => { SFX.click(); goLevels(); });
+  bigButton(490, 504, 300, 60, G.endless ? '結束挑戰' : '回選關', () => { SFX.click(); if (G.endless) { G.paused = false; endGame(false); } else goLevels(); });
   if (PARENT.on) txt('這一輪還可以玩 ' + fmtMS(playLeft()), W / 2, 574, 13, '#8a6a9a');
 }
 function drawResult() {
   if (G.endT < 1.4) return;
   buttons = [];
+  if (G.endless) { drawEndlessResult(); return; }
   const a = Math.min(1, (G.endT - 1.4) * 3), win = G.over === 'win';
   ctx.save(); ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
@@ -6921,8 +6978,8 @@ function drawBanner() {
   const a = Math.min(1, G.banner * 2, (3 - G.banner) * 4);
   ctx.save(); ctx.globalAlpha = a;
   rrect(W / 2 - 330, 250, 660, 112, 26); fillStroke('rgba(30,22,58,.9)', 3, '#ffe46b');
-  txt(lvTitle(G.level), W / 2, 288, 36, '#ffe46b', 'center', 7);
-  txt(LV.special, W / 2, 334, 16, '#ffffff', 'center', 4);
+  txt(G.endless ? '無盡挑戰・' + LV.name : lvTitle(G.level), W / 2, 288, 36, '#ffe46b', 'center', 7);
+  txt(G.endless ? '打壞一座核心，更硬的下一座就會出現（時間 +1:40）。看你能打壞幾座！' : LV.special, W / 2, 334, 16, '#ffffff', 'center', 4);
   ctx.restore();
 }
 
@@ -7111,6 +7168,14 @@ function drawLevels() {
       save.sel = ids[ids.length - 1]; writeSave(); SFX.click();
     });
   });
+  { // 無盡挑戰的入口
+    const x = 536, y = 26, w = 100, h = 44, open = endlessOpen(), hv = open && hovered(x, y, w, h);
+    rrect(x, y, w, h, 16); fillStroke(!open ? '#5a5078' : hv ? '#ffffff' : '#ffd0e8', 3);
+    if (!open) { drawLock(x + 20, y + h / 2, 0.55); txt('無盡挑戰', x + 60, y + h / 2 + 1, 13, '#d0c8e0'); }
+    else { txt('∞', x + 18, y + h / 2, 22, '#d0508a'); txt('無盡挑戰', x + 60, y + h / 2 + 1, 14, OUT); }
+    hit(x, y, w, h, () => { if (!open) { SFX.fizzle(); return; } SFX.click(); goEndless(); });
+    buttons[buttons.length - 1].label = '無盡挑戰';
+  }
   txt(C.name, 60, 106, 44, '#ffe46b', 'left', 9);
   txt(C.sub, 60, 146, 16, '#ffffff', 'left', 4);
   // 難度
@@ -7174,7 +7239,7 @@ function drawLevels() {
   bigButton(40, 34 + 600, 150, 50, '回標題', () => { SFX.click(); goTitle(); }, '#fff6e8', 18);
   bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
   bigButton(350, 634, 100, 50, '存檔', () => { SFX.click(); savePanel = { msg: '' }; }, '#fff6e8', 18);
-  coinPill(560, 26);
+  coinPill(650, 26);
   drawTeamStrip(470, 636);
   const msg = mn ? (save.seenEnd15 ? '全部完成！你就是真正的星帽小法師！' : '') : sn ? (save.seenEnd14 ? '第十四章完成！上面的「第十五章」可以前往月蝕之夜' : '') : pk ? (save.seenEnd13 ? '第十三章完成！上面的「第十四章」可以前往霜雪之國' : '') : vd ? (save.seenEnd12 ? '第十二章完成！上面的「第十三章」可以前往流星之巔' : '') : ele ? (save.seenEnd11 ? '第十一章完成！上面的「第十二章」可以前往虛空裂縫' : '') : ten ? (save.seenEnd10 ? '第十章完成！上面的「第十一章」可以前往夢魘之心' : '') : save.seenEnd ? '第九章完成！上面的「第十章」可以前往夢之彼岸' : '';
   if (msg) txt(msg, 655, 702, 14, '#ffc2e8', 'center', 4);
@@ -7185,6 +7250,128 @@ function drawLevels() {
   });
   drawSecretFx();
   if (savePanel) drawSavePanel();
+}
+
+// ============================================================
+//  無盡挑戰：選地圖、看最高紀錄
+// ============================================================
+function endlessMaps() { return LEVELS.map((L, i) => i).filter(i => !LEVELS[i].boss); }
+function endlessOpen() { return endlessMaps().some(i => clearedLevel(LEVELS[i].id)); }
+function endlessRec(id, diff) { return (save.endless[id] && save.endless[id][diff]) || null; }
+function endlessSel() {
+  const maps = endlessMaps().filter(i => clearedLevel(LEVELS[i].id));
+  const cur = LEVELS.findIndex(L => L.id === save.endSel);
+  return maps.includes(cur) ? cur : maps[maps.length - 1];
+}
+function goEndless() {
+  state = 'endless'; aim = null; info = null; hold = null; showHelp = false; G = null; savePanel = null;
+  setMusic('title');
+}
+function drawEndless() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#140a30'); sky.addColorStop(1, '#3a1e50');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) { const a = 0.3 + 0.5 * Math.abs(Math.sin(T + i)); ctx.fillStyle = `rgba(255,255,255,${a * 0.55})`; circ(rnd(i + 11) * W, rnd(i + 61) * H, 1 + rnd(i) * 1.2); ctx.fill(); }
+  txt('∞', 78, 64, 46, '#ff9fd8', 'center', 8);
+  txt('無盡挑戰', 108, 64, 42, '#ffe46b', 'left', 9);
+  txt('打壞一座核心，下一座更硬的核心馬上出現；塔也會越來越痛。時間用完就結算，看你能打壞幾座！', 60, 108, 15, '#ffffff', 'left', 4);
+  coinPill(1080, 30, 160, 48);
+  const sel = endlessSel(), SL = LEVELS[sel];
+  // 地圖：一章一排（頭目關不能選）
+  const chs = [...new Set(endlessMaps().map(i => LEVELS[i].ch))];
+  chs.forEach((ch, row) => {
+    const y = 140 + row * 64;
+    txt('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][ch - 9] + '章', 60, y + 27, 15, '#c9b8e8', 'left');
+    endlessMaps().filter(i => LEVELS[i].ch === ch).forEach((i, k) => {
+      const L = LEVELS[i], x = 140 + k * 162, w = 154, h = 54, open = clearedLevel(L.id), on = i === sel, hv = open && hovered(x, y, w, h);
+      rrect(x, y, w, h, 16); fillStroke(!open ? '#5a5078' : on ? '#fff2b0' : hv ? '#ffffff' : '#fff6e8', on ? 4.5 : 3);
+      if (!open) { drawLock(x + 24, y + h / 2, 0.55); txt(L.name, x + 44, y + h / 2 + 1, 14, '#d0c8e0', 'left'); }
+      else {
+        txt(L.id, x + 12, y + 17, 11, '#8a6a9a', 'left');
+        txt(L.name, x + 12, y + 37, 16, OUT, 'left');
+        const r = endlessRec(L.id, save.diff);
+        if (r) { rrect(x + w - 50, y + 8, 42, 20, 10); ctx.fillStyle = '#ffd0e8'; ctx.fill(); txt('∞' + r.cores, x + w - 29, y + 18.5, 12, '#a0306a'); }
+      }
+      if (on) drawStar(x - 2, y + 4, 9, '#ffe46b', OUT, 2);
+      hit(x, y, w, h, () => {
+        if (!open) { SFX.fizzle(); return; }
+        if (on) { SFX.click(); startGame(i, true); return; }
+        save.endSel = L.id; writeSave(); SFX.click();
+      });
+      buttons[buttons.length - 1].label = (open ? '地圖' : '鎖') + L.name;
+    });
+  });
+  // 右邊：選好的地圖
+  const px = 820, py = 140, pw = 430, ph = 460;
+  panel(px, py, pw, ph, 22);
+  txt(SL.id + '・' + CHAPTERS[SL.ch].name, px + 24, py + 30, 15, '#c9b8e8', 'left');
+  txt(SL.name, px + 24, py + 64, 30, '#ffe46b', 'left', 6);
+  wrapText(SL.special, px + 24, py + 100, pw - 48, 20, 14, '#ffffff');
+  txt('難度', px + 24, py + 168, 15, '#c9b8e8', 'left');
+  DIFF_KEYS.forEach((k, i) => {
+    const x = px + 80 + i * 112, y = py + 150, w = 102, h = 36, on = save.diff === k, hv = hovered(x, y, w, h);
+    rrect(x, y, w, h, 15); fillStroke(on ? '#ffe46b' : hv ? '#ffffff' : '#d9cfe8', on ? 3.5 : 2.5);
+    txt(DIFF[k].name, x + w / 2, y + h / 2 + 1, 16, OUT);
+    hit(x, y, w, h, () => { save.diff = k; writeSave(); SFX.click(); });
+    buttons[buttons.length - 1].label = '難度' + DIFF[k].name;
+  });
+  txt('最高紀錄', px + 24, py + 222, 15, '#c9b8e8', 'left');
+  DIFF_KEYS.forEach((k, i) => {
+    const y = py + 250 + i * 28, r = endlessRec(SL.id, k);
+    txt(DIFF[k].name, px + 40, y, 15, save.diff === k ? '#ffe46b' : '#c9b8e8', 'left');
+    txt(r ? '打壞 ' + r.cores + ' 座・撐到 ' + clockAt(CHAPTERS[SL.ch].hour, r.min) : '還沒有紀錄', px + 110, y, 15, r ? '#ffffff' : 'rgba(255,255,255,.4)', 'left');
+  });
+  rrect(px + 20, py + 330, pw - 40, 42, 14); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+  txt('每打壞一座 +2 星幣，破紀錄再加 10＋多打的每座 5', px + pw / 2, py + 351, 13, '#ffd0e8');
+  bigButton(px + 24, py + ph - 80, pw - 48, 62, '開始挑戰！', () => { SFX.click(); startGame(sel, true); }, '#ffe46b', 26);
+  buttons[buttons.length - 1].label = '開始挑戰';
+  bigButton(40, 634, 150, 50, '回選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 18);
+  bigButton(202, 634, 136, 50, '商店', () => { SFX.click(); goShop(); }, '#ffe46b', 20);
+  drawTeamStrip(470, 636);
+  roundBtn(1236, 112, 24, 'sound', toggleSound);
+}
+function drawEndlessResult() {
+  const E = G.endless, a = Math.min(1, (G.endT - 1.4) * 3);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(16,10,34,.62)'; ctx.fillRect(0, 0, W, H);
+  const x = 320, y = 96, w = 640, h = 520;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  txt(E.cores ? '打壞了 ' + E.cores + ' 座核心！' : '時間到了……', W / 2, y + 56, 42, E.cores ? '#ff8fb8' : '#a89ad8', 'center', 9);
+  const pop = Math.min(1, Math.max(0, (G.endT - 1.6) * 3));
+  circ(W / 2, y + 130, 42 * (0.7 + 0.3 * pop)); fillStroke('#ffe0f0', 4);
+  txt('∞', W / 2 - 18, y + 128, 26, '#d0508a'); txt(String(E.cores), W / 2 + 12, y + 131, 34, OUT);
+  if (E.better) { ctx.save(); ctx.translate(W / 2 + 120, y + 110); ctx.rotate(-0.15); rrect(-60, -18, 120, 36, 18); fillStroke('#ff8fb8', 3); txt('新紀錄！', 0, 1, 18, '#ffffff', 'center', 3); ctx.restore(); }
+  if (G.coinGain) {
+    const cx = x + w - 92, cy = y + 128;
+    rrect(cx - 62, cy - 24, 124, 48, 24); fillStroke('#fff2b0', 3);
+    drawCoin(cx - 36, cy, 14); txt('+' + G.coinGain, cx + 18, cy + 1, 20, OUT);
+  }
+  const rec = endlessRec(LV.id, G.diff);
+  txt(rec ? '這張地圖的最高紀錄（' + DIFF[G.diff].name + '）：打壞 ' + rec.cores + ' 座・撐到 ' + clockAt(CH.hour, rec.min) : '還沒有紀錄：下次打壞一座核心就有了！', W / 2, y + 196, 13, '#8a6a9a');
+  const rows = [
+    ['撐到', fmtClock(G.min)],
+    ['派出夥伴', G.stats.sent + ' 隻'],
+    ['最高收入', '+' + Math.round(BAL.income + G.stats.maxEco) + '／6秒'],
+    ['打中核心', G.stats.breach + ' 點'],
+    [NAMES[CH.foe] + '蓋了', G.ai.built + ' 座塔'],
+    ['地圖', LV.name + '・' + DIFF[G.diff].name],
+  ];
+  rows.forEach(([k, v], i) => {
+    const cx = i % 2 ? x + w / 2 + 20 : x + 50, cy = y + 232 + (i >> 1) * 36;
+    txt(k, cx, cy, 16, '#8a6a9a', 'left');
+    txt(v, cx + 250, cy, 18, OUT, 'right');
+  });
+  rrect(x + 40, y + 340, w - 80, 70, 16); ctx.fillStyle = '#ffeef6'; ctx.fill();
+  drawPortrait(E.cores >= 3 ? 'vivi' : 'moen', x + 84, y + 375, 26);
+  wrapText(E.cores >= 5 ? '「太厲害了！' + NAMES[CH.foe] + '的核心都被打光了，下次挑戰更高的紀錄吧！」'
+    : E.cores >= 3 ? '「越來越順手了！記得用魔法對付變強的塔。」'
+    : E.cores ? '「打得好！前面先多派小兵衝收入，後面才打得動更硬的核心。」'
+    : '「小提示：先把第一座核心打壞，時間就會多 1 小時 40 分鐘！」', x + 124, y + 362, w - 190, 20, 15, OUT);
+  const by = y + h - 86;
+  bigButton(x + 30, by, 220, 62, '再挑戰一次', () => { SFX.click(); startGame(G.level, true); }, '#ffe46b', 20);
+  bigButton(x + 262, by, 170, 62, '換地圖', () => { SFX.click(); goEndless(); }, '#fff6e8', 20);
+  bigButton(x + 444, by, 166, 62, '選關', () => { SFX.click(); goLevels(); }, '#fff6e8', 20);
+  ctx.restore();
 }
 
 // ============================================================
@@ -8083,6 +8270,7 @@ function render() {
   if (state === 'title') drawTitle();
   else if (state === 'levels') drawLevels();
   else if (state === 'shop') drawShop();
+  else if (state === 'endless') drawEndless();
   else if (state === 'story') drawStory();
   else if (state === 'play' && G) {
     drawField();
@@ -8125,7 +8313,7 @@ function frame(now) {
 if (SIM || /[?&]flow\b/.test(location.search)) window.__sim = {
   get buttons() { return buttons; }, get state() { return state; }, get CH() { return CH; }, get FOG() { return FOG; },
   owlScout, owlUpgrade, owlReady, owlUpCost, fogAt, OWL_LV, OWL_UP, chFirst,
-  newGame: (lv, d) => { newGame(lv, d); state = 'play'; }, get G() { return G; }, update, updateFx, send, castSpell, spellReady, setRoute,
+  newGame: (lv, d, e) => { newGame(lv, d, e); state = 'play'; }, get G() { return G; }, update, updateFx, send, castSpell, spellReady, setRoute,
   UNIT, TOWER, SPELL, BAL, DIFF, LEVELS, loadLevel, get SLOTS() { return SLOTS; }, get ROUTES() { return ROUTES; }, routeLen, pathAt, tstat, render,
   setState: s => { state = s; }, playStory: (lines, i) => { playStory(lines, goLevels); story.idx = i || 0; }, STORIES, ENDING, INTRO, ENDING10, INTRO10, toastTick, showHelp: v => { showHelp = v; },
   setSel: i => { save.sel = i; }, setAim: a => { aim = a; },
