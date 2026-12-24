@@ -1585,7 +1585,51 @@ function drawTeamStrip(x, y) {
   hit(x, y, w, h, () => { SFX.click(); shopTab = 'units'; goShop(); });
   buttons[buttons.length - 1].label = '編隊';
 }
-function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; }
+function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; staffPanel = false; }
+// 法杖收藏面板：8 支法杖，達成條件就能換上
+let staffPanel = false;
+function drawStaffIcon(st, x, y, s, lit) {
+  const pal = Object.assign({}, WIZ_BASE, (OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]).pal, { top: '' }, staffPal(st));
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(0.3); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  drawStaff(pal, T, lit ? 1 : 0, lit ? '#ffe46b' : null);
+  ctx.restore();
+}
+function drawStaffPanel() {
+  markSeen(STAVES.filter(s => s.id !== 'base' && staffOwned(s.id)).map(s => 'staff_' + s.id));
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.75)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {});
+  const x = 150, y = 60, w = 980, h = 600;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  txt('維維的法杖收藏', x + 40, y + 46, 28, '#5a3f7a', 'left');
+  txt('收集 ' + STAVES.filter(s => staffOwned(s.id)).length + ' / ' + STAVES.length + '・達成條件就能換上，跟每一套服裝都能搭', x + 290, y + 48, 14, '#8a6a9a', 'left');
+  STAVES.forEach((st, i) => {
+    const cw = 222, ch = 236, cx = x + 28 + (i % 4) * (cw + 8), cy = y + 82 + Math.floor(i / 4) * (ch + 10);
+    const own = staffOwned(st.id), on = save.staff === st.id, hv = own && hovered(cx, cy, cw, ch), [n, m] = staffProg(st);
+    rrect(cx, cy, cw, ch, 18); fillStroke(on ? '#fff2b0' : hv ? '#ffffff' : own ? '#fffaf2' : '#e4dcef', on ? 4 : 2.5);
+    ctx.save(); rrect(cx + 3, cy + 3, cw - 6, 128, 15); ctx.clip();
+    ctx.fillStyle = own ? '#efe6ff' : '#cfc4e0'; ctx.fillRect(cx, cy, cw, 132);
+    if (!own) { ctx.filter = 'brightness(0)'; ctx.globalAlpha = 0.6; }
+    drawStaffIcon(st, cx + cw / 2 - 4, cy + 122, 0.95, on);
+    ctx.restore();
+    if (!own) drawLock(cx + cw - 22, cy + 22, 0.6);
+    txt(st.name, cx + cw / 2, cy + 152, 18, OUT);
+    if (own) wrapText(st.desc, cx + 14, cy + 178, cw - 28, 17, 12, '#6a4f8a');
+    else {
+      wrapText(st.cond, cx + 14, cy + 176, cw - 28, 17, 12, '#a0306a');
+      rrect(cx + 14, cy + 208, cw - 28, 12, 6); ctx.fillStyle = '#d8cce8'; ctx.fill();
+      if (n > 0) { rrect(cx + 14, cy + 208, Math.max(12, (cw - 28) * n / m), 12, 6); ctx.fillStyle = '#ff8fb8'; ctx.fill(); }
+      txt(n + ' / ' + m, cx + cw / 2, cy + 226, 11, '#8a6a9a');
+    }
+    if (on) txt('使用中', cx + cw - 14, cy + 150, 12, '#d0508a', 'right');
+    hit(cx, cy, cw, ch, () => {
+      if (!own) { SFX.fizzle(); return; }
+      if (!on) { save.staff = st.id; applyOutfit(); writeSave(); SFX.star(); }
+    });
+    buttons[buttons.length - 1].label = (own ? '選' : '鎖') + st.name;
+  });
+  bigButton(x + w - 160, y + 18, 130, 46, '關閉', () => { staffPanel = false; SFX.click(); }, '#ffe46b', 20);
+}
 function shopIcon(id, x, y) {
   if (id === 'hp') drawSpellIcon('heal', x, y, 1.3);
   else if (id === 'gold') drawCrystal(x, y, 1.8);
@@ -1699,16 +1743,18 @@ function drawShop() {
   txt((showHv ? '' : '穿著：') + show.name, px + 214, py + 100, 18, '#ffffff', 'left');
   wrapText(show.desc, px + 214, py + 126, 156, 18, 13, '#c9b8e8');
   if (SUIT_FX[show.id]) txt('出戰特效：' + SUIT_FX[show.id].name, px + 214, py + 166, 12, '#ffe46b', 'left');
-  if (staffOK() && !(showHv && !outfitOwned(show))) {     // 圖鑑收集一半送的彩虹法杖：可以換回原本的
-    const rb = save.staff === 'rainbow', bx = px + 214, by = py + 180, hv = hovered(bx, by, 150, 30);
-    rrect(bx, by, 150, 30, 15); fillStroke(hv ? '#ffffff' : rb ? '#fff2b0' : '#efe6ff', 2.5);
-    txt(rb ? '法杖：彩虹' : '法杖：原本的', bx + 75, by + 16, 13, OUT);
-    hit(bx, by, 150, 30, () => { save.staff = rb ? 'base' : 'rainbow'; applyOutfit(); writeSave(); SFX.click(); });
+  if (!(showHv && !outfitOwned(show))) {                  // 法杖收藏：打開選法杖的面板
+    const cur = STAVES.find(s => s.id === save.staff) || STAVES[0], bx = px + 214, by = py + 180, hv = hovered(bx, by, 156, 30);
+    rrect(bx, by, 156, 30, 15); fillStroke(hv ? '#ffffff' : '#fff2b0', 2.5);
+    txt('法杖：' + cur.name, bx + 78, by + 16, 13, OUT);
+    if (STAVES.some(s => s.id !== 'base' && staffOwned(s.id) && !save.seenNew.includes('staff_' + s.id))) { circ(bx + 150, by + 2, 9); fillStroke('#ff5a7a', 2); txt('!', bx + 150, by + 3, 12, '#ffffff'); }
+    hit(bx, by, 156, 30, () => { staffPanel = true; SFX.click(); });
     buttons[buttons.length - 1].label = '換法杖';
   }
   if (show.codex && !outfitOwned(show)) wrapText('冒險圖鑑全部收集完就會得到！', px + 214, py + 186, 156, 15, 12, '#a8d8ff');
   if (show.ch && !outfitOwned(show)) wrapText('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][show.ch - 9] + '章的每一關都用「困難」拿到三星就會得到！', px + 214, py + 186, 156, 15, 12, '#ffb0d0');
   shopFooter();
+  if (staffPanel) drawStaffPanel();
 }
 function shopFooter() {
   drawSecretFx();
@@ -2012,7 +2058,7 @@ function drawShopUnits(list) {
 function newBadge(tab) {
   if (tab === 'adv') return REWARD_UNITS.some(u => save.units.includes(u) && !save.seenNew.includes(u));
   if (tab === 'spells') return SPELLS.some(S => !BASE_SPELLS.includes(S.id) && spellOwned(S.id) && !save.seenNew.includes(S.id));
-  if (tab === 'perks') return OUTFITS.some(o => (o.ch || o.codex) && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
+  if (tab === 'perks') return STAVES.some(s => s.id !== 'base' && staffOwned(s.id) && !save.seenNew.includes('staff_' + s.id)) || OUTFITS.some(o => (o.ch || o.codex) && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
   return false;
 }
 function markSeen(list) { let ch = false; for (const id of list) if (!save.seenNew.includes(id)) { save.seenNew.push(id); ch = true; } if (ch) writeSave(); }
@@ -2678,7 +2724,7 @@ function codexVerify() {
   codexChecked = true;
   const n = codexCount()[0];
   save.codexGot = save.codexGot.filter(i => n >= codexNeed(i));
-  if (!staffOK()) save.staff = 'base';
+  if (!staffOwned(save.staff)) save.staff = 'base';
   const o = OUTFITS.find(o => o.id === save.outfit);
   if (o && o.codex && !codexDone()) save.outfit = 'star';
   applyOutfit();

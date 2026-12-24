@@ -644,6 +644,24 @@ function codexDone() { const [n, m] = codexCount(); return n >= m; }
 function codexReady(i) { return !save.codexGot.includes(i) && codexCount()[0] >= codexNeed(i); }
 function codexClaimable() { return CODEX_MS.some((m, i) => codexReady(i)); }
 function staffOK() { return save.codexGot.includes(1); }
+// 法杖收藏：條件看存檔裡的紀錄（sv 可以是還沒套用的存檔，讀檔時用來檢查）
+function maxCores(sv) { let m = 0; const e = sv.endless && typeof sv.endless === 'object' ? sv.endless : {}; for (const id in e) for (const k in e[id] || {}) m = Math.max(m, ((e[id][k] || {}).cores) | 0); return m; }
+function hardStars(sv) { let n = 0; for (const id in sv.best || {}) n += (sv.best[id].hard | 0); return n; }
+function allStars(sv) { let n = 0; for (const id in sv.best || {}) for (const k in sv.best[id]) n += sv.best[id][k] | 0; return n; }
+function bestStars(sv, id) { return Math.max(0, ...Object.values((sv.best || {})[id] || {}).map(v => v | 0)); }
+const STAVES = [
+  { id: 'base',    name: '棒棒糖法杖', desc: '維維的第一支法杖，跟著服裝換顏色。' },
+  { id: 'rainbow', name: '彩虹法杖', desc: '七彩的棒棒糖，圖鑑收集一半的紀念。', cond: '領取圖鑑 50% 的收集獎勵', prog: sv => [(sv.codexGot || []).includes(1) ? 1 : 0, 1], pal: { staff: '#ffffff', orb: 'rainbow' } },
+  { id: 'clock',   name: '發條法杖', desc: '杖頭的齒輪會一直轉，鐘錶匠送的。', cond: '無盡挑戰一場打壞 3 座核心', prog: sv => [maxCores(sv), 3], pal: { staff: '#d89a52', orb: '#ffd84d', top: 'gear' } },
+  { id: 'frost',   name: '冰晶法杖', desc: '雪姬的冰晶做的，拿著涼涼的。', cond: '困難難度累積 30 顆星', prog: sv => [hardStars(sv), 30], pal: { staff: '#e8faff', orb: '#9fe6ff', top: 'crystal' } },
+  { id: 'paw',     name: '貓掌法杖', desc: '肉球軟軟的，月貓王最喜歡。', cond: '打完最終章的每一關', prog: sv => [LEVELS.filter(L => L.ch === 15 && bestStars(sv, L.id) > 0).length, LEVELS.filter(L => L.ch === 15).length], pal: { staff: '#e8d0f8', orb: '#ff9fc8', top: 'paw' } },
+  { id: 'comet',   name: '流星法杖', desc: '杖頭拖著一條火尾巴，揮起來咻咻響。', cond: '無盡挑戰一場打壞 5 座核心', prog: sv => [maxCores(sv), 5], pal: { staff: '#ffb070', orb: '#ffd84d', top: 'comet' } },
+  { id: 'moon',    name: '月牙法杖', desc: '彎彎的月亮掛在杖頭，晚上會微微發亮。', cond: '總共收集 200 顆星', prog: sv => [allStars(sv), 200], pal: { staff: '#4a3e7a', orb: '#fff4b0', top: 'moon' } },
+  { id: 'star',    name: '星辰法杖', desc: '最亮的一顆星，只給每一關都拿到三星的大法師。', cond: '每一關都拿到三星（哪個難度都可以）', prog: sv => [LEVELS.filter(L => bestStars(sv, L.id) >= 3).length, LEVELS.length], pal: { staff: '#ffe9a0', orb: '#ffe46b', top: 'star' } },
+];
+function staffProg(st, sv = save) { if (!st.prog) return [1, 1]; const [n, m] = st.prog(sv); return [Math.min(n, m), m]; }
+function staffOwned(id, sv = save) { const st = STAVES.find(s => s.id === id); if (!st) return false; const [n, m] = staffProg(st, sv); return n >= m; }
+function staffPal(st) { return st.pal ? Object.assign({}, st.pal, st.pal.orb === 'rainbow' ? { orb: rainbowOrb() } : {}) : {}; }
 function codexClaim(i) {
   if (!codexReady(i)) return false;
   const M = CODEX_MS[i];
@@ -693,7 +711,7 @@ function normalizeSave(s) {
   for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
   if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id && !o.ch && !o.codex) && !d.outfits.includes(id)) d.outfits.push(id);
   d.codexGot = Array.isArray(s.codexGot) ? [...new Set(s.codexGot.filter(i => Number.isInteger(i) && i >= 0 && i < CODEX_MS.length))] : [];
-  d.staff = s.staff === 'rainbow' && d.codexGot.includes(1) ? 'rainbow' : 'base';
+  d.staff = typeof s.staff === 'string' && staffOwned(s.staff, d) ? s.staff : 'base';
   { const o = OUTFITS.find(o => o.id === d.outfit), ok = o && (o.codex ? d.codexGot.includes(3) : o.ch ? (() => { const ids = LEVELS.filter(L => L.ch === o.ch).map(L => L.id); return ids.every(id => ((d.best[id] || {}).hard | 0) >= 3); })() : d.outfits.includes(o.id)); if (!ok) d.outfit = 'star'; }
   d.units = BASE_UNITS.slice();
   if (Array.isArray(s.units)) for (const id of s.units) if (ALL_UNITS.includes(id) && !d.units.includes(id)) d.units.push(id);
@@ -788,7 +806,8 @@ function toggleTeam(id) {
 }
 function applyOutfit() {
   const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal);
-  if (save.staff === 'rainbow' && staffOK()) Object.assign(WIZ_PAL, { staff: '#ffffff', orb: rainbowOrb() });
+  const st = STAVES.find(s => s.id === save.staff);
+  if (st && st.pal) Object.assign(WIZ_PAL, staffPal(st)); else WIZ_PAL.top = WIZ_BASE.top || '';
 }
 function buyOutfit(id) {
   const o = OUTFITS.find(o => o.id === id);

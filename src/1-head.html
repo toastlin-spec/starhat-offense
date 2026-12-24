@@ -119,7 +119,7 @@ function wrapText(s, x, y, maxW, lineH, size, color, align = 'left') {
   const lines = [];
   let line = '';
   for (const ch of s) {
-    if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ''; }
+    if (ctx.measureText(line + ch).width > maxW && line && !'，。！？、）」』：；…'.includes(ch)) { lines.push(line); line = ''; }   // 標點不放在行首
     line += ch;
   }
   if (line) lines.push(line);
@@ -324,6 +324,52 @@ function drawWizAcc(acc, hb, sw, t) {
     }
   }
 }
+// 法杖（原點在手握的地方，杖頭在上面 (0, -72)）；pal.top 決定杖頭的樣子
+function drawStaff(pal, t, cast, glowColor) {
+  rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
+  ctx.strokeStyle = pal.orb; ctx.lineWidth = 3;
+  for (let k = -64; k < 8; k += 14) { ctx.beginPath(); ctx.moveTo(-3, k + 6); ctx.lineTo(3, k); ctx.stroke(); }
+  if (glowColor) drawGlow(0, -72, cast > 0 ? 42 : 28, glowColor, 0.6);
+  const top = pal.top || '';
+  if (top === 'gear') {
+    drawGear(0, -74, 15, 8, t * 1.6, pal.orb, 3);
+    circ(0, -74, 5); fillStroke('#fff6e8', 2.5);
+  } else if (top === 'crystal') {
+    ctx.beginPath(); ctx.moveTo(0, -98); ctx.lineTo(11, -76); ctx.lineTo(0, -60); ctx.lineTo(-11, -76); ctx.closePath(); fillStroke(pal.orb, 3);
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 9, -70); ctx.lineTo(d * 19, -82); ctx.lineTo(d * 13, -66); ctx.closePath(); fillStroke('#e8faff', 2.5); }
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-3, -90); ctx.lineTo(-6, -77); ctx.stroke();
+  } else if (top === 'paw') {
+    ell(0, -68, 12, 10); fillStroke('#ffffff', 3);
+    ell(0, -67, 7, 5.5); ctx.fillStyle = pal.orb; ctx.fill();
+    for (const [x, y] of [[-12, -81], [-4.5, -88], [4.5, -88], [12, -81]]) { circ(x, y, 5); fillStroke('#ffffff', 2.5); circ(x, y + 0.5, 2.6); ctx.fillStyle = pal.orb; ctx.fill(); }
+  } else if (top === 'comet') {
+    for (const [w, c] of [[13, 'rgba(255,130,60,.45)'], [7, 'rgba(255,200,90,.85)']]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -76); ctx.quadraticCurveTo(-14 + Math.sin(t * 8) * 2, -64, -20, -48); ctx.stroke();
+    }
+    drawStar(0, -78, 15, pal.orb, OUT, 3);
+    drawStar(0, -78, 6, '#fff6c0', OUT, 0);
+  } else if (top === 'moon') {
+    // 月牙：大圓減掉右上角的小圓（算出兩個圓的交點，畫成一個封閉的形狀）
+    const r0 = 15, cx = 0, cy = -76, dx = 6, dy = -4, r1 = 12.5, d = Math.hypot(dx, dy), al = Math.atan2(dy, dx);
+    const be = Math.acos((r0 * r0 + d * d - r1 * r1) / (2 * r0 * d));
+    const p1 = [cx + r0 * Math.cos(al + be), cy + r0 * Math.sin(al + be)], p2 = [cx + r0 * Math.cos(al - be), cy + r0 * Math.sin(al - be)];
+    ctx.beginPath(); ctx.arc(cx, cy, r0, al + be, al - be + Math.PI * 2, false);
+    ctx.arc(cx + dx, cy + dy, r1, Math.atan2(p2[1] - cy - dy, p2[0] - cx - dx), Math.atan2(p1[1] - cy - dy, p1[0] - cx - dx), true);
+    ctx.closePath(); fillStroke(pal.orb, 3);
+    drawStar(10, -84, 4, '#fff6c0', OUT, 0); drawStar(14, -70, 2.6, '#fff6c0', OUT, 0);
+  } else if (top === 'star') {
+    drawGlow(0, -76, 26, '#ffe46b', 0.5 + Math.sin(t * 4) * 0.15);
+    drawStar(0, -76, 17, pal.orb, OUT, 3);
+    drawStar(0, -76, 7, '#ffffff', OUT, 0);
+    for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; drawStar(Math.cos(a) * 22, -76 + Math.sin(a) * 22, 3, '#fff6c0', OUT, 0); }
+  } else {
+    circ(0, -72, 13); fillStroke(pal.orb, 3);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let k = 0; k < 26; k++) { const an = k * 0.55, rr = k * 0.42; ctx.lineTo(Math.cos(an) * rr, -72 + Math.sin(an) * rr); }
+    ctx.stroke();
+  }
+}
 function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -379,14 +425,7 @@ function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
   if (pal.acc) drawWizAcc(pal.acc, hb, sw, t);
   const a = cast > 0 ? STAFF_CAST : 0.25 + Math.sin(t * 2) * 0.04;
   ctx.save(); ctx.translate(16, -34 + br); ctx.rotate(a);
-  rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
-  ctx.strokeStyle = pal.orb; ctx.lineWidth = 3;
-  for (let k = -64; k < 8; k += 14) { ctx.beginPath(); ctx.moveTo(-3, k + 6); ctx.lineTo(3, k); ctx.stroke(); }
-  if (glowColor) drawGlow(0, -72, cast > 0 ? 42 : 28, glowColor, 0.6);
-  circ(0, -72, 13); fillStroke(pal.orb, 3);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let k = 0; k < 26; k++) { const an = k * 0.55, rr = k * 0.42; ctx.lineTo(Math.cos(an) * rr, -72 + Math.sin(an) * rr); }
-  ctx.stroke();
+  drawStaff(pal, t, cast, glowColor);
   ctx.restore();
   circ(16, -34 + br, 7); fillStroke(pal.skin, 3);
   ctx.restore();

@@ -119,7 +119,7 @@ function wrapText(s, x, y, maxW, lineH, size, color, align = 'left') {
   const lines = [];
   let line = '';
   for (const ch of s) {
-    if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ''; }
+    if (ctx.measureText(line + ch).width > maxW && line && !'，。！？、）」』：；…'.includes(ch)) { lines.push(line); line = ''; }   // 標點不放在行首
     line += ch;
   }
   if (line) lines.push(line);
@@ -324,6 +324,52 @@ function drawWizAcc(acc, hb, sw, t) {
     }
   }
 }
+// 法杖（原點在手握的地方，杖頭在上面 (0, -72)）；pal.top 決定杖頭的樣子
+function drawStaff(pal, t, cast, glowColor) {
+  rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
+  ctx.strokeStyle = pal.orb; ctx.lineWidth = 3;
+  for (let k = -64; k < 8; k += 14) { ctx.beginPath(); ctx.moveTo(-3, k + 6); ctx.lineTo(3, k); ctx.stroke(); }
+  if (glowColor) drawGlow(0, -72, cast > 0 ? 42 : 28, glowColor, 0.6);
+  const top = pal.top || '';
+  if (top === 'gear') {
+    drawGear(0, -74, 15, 8, t * 1.6, pal.orb, 3);
+    circ(0, -74, 5); fillStroke('#fff6e8', 2.5);
+  } else if (top === 'crystal') {
+    ctx.beginPath(); ctx.moveTo(0, -98); ctx.lineTo(11, -76); ctx.lineTo(0, -60); ctx.lineTo(-11, -76); ctx.closePath(); fillStroke(pal.orb, 3);
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 9, -70); ctx.lineTo(d * 19, -82); ctx.lineTo(d * 13, -66); ctx.closePath(); fillStroke('#e8faff', 2.5); }
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-3, -90); ctx.lineTo(-6, -77); ctx.stroke();
+  } else if (top === 'paw') {
+    ell(0, -68, 12, 10); fillStroke('#ffffff', 3);
+    ell(0, -67, 7, 5.5); ctx.fillStyle = pal.orb; ctx.fill();
+    for (const [x, y] of [[-12, -81], [-4.5, -88], [4.5, -88], [12, -81]]) { circ(x, y, 5); fillStroke('#ffffff', 2.5); circ(x, y + 0.5, 2.6); ctx.fillStyle = pal.orb; ctx.fill(); }
+  } else if (top === 'comet') {
+    for (const [w, c] of [[13, 'rgba(255,130,60,.45)'], [7, 'rgba(255,200,90,.85)']]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -76); ctx.quadraticCurveTo(-14 + Math.sin(t * 8) * 2, -64, -20, -48); ctx.stroke();
+    }
+    drawStar(0, -78, 15, pal.orb, OUT, 3);
+    drawStar(0, -78, 6, '#fff6c0', OUT, 0);
+  } else if (top === 'moon') {
+    // 月牙：大圓減掉右上角的小圓（算出兩個圓的交點，畫成一個封閉的形狀）
+    const r0 = 15, cx = 0, cy = -76, dx = 6, dy = -4, r1 = 12.5, d = Math.hypot(dx, dy), al = Math.atan2(dy, dx);
+    const be = Math.acos((r0 * r0 + d * d - r1 * r1) / (2 * r0 * d));
+    const p1 = [cx + r0 * Math.cos(al + be), cy + r0 * Math.sin(al + be)], p2 = [cx + r0 * Math.cos(al - be), cy + r0 * Math.sin(al - be)];
+    ctx.beginPath(); ctx.arc(cx, cy, r0, al + be, al - be + Math.PI * 2, false);
+    ctx.arc(cx + dx, cy + dy, r1, Math.atan2(p2[1] - cy - dy, p2[0] - cx - dx), Math.atan2(p1[1] - cy - dy, p1[0] - cx - dx), true);
+    ctx.closePath(); fillStroke(pal.orb, 3);
+    drawStar(10, -84, 4, '#fff6c0', OUT, 0); drawStar(14, -70, 2.6, '#fff6c0', OUT, 0);
+  } else if (top === 'star') {
+    drawGlow(0, -76, 26, '#ffe46b', 0.5 + Math.sin(t * 4) * 0.15);
+    drawStar(0, -76, 17, pal.orb, OUT, 3);
+    drawStar(0, -76, 7, '#ffffff', OUT, 0);
+    for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; drawStar(Math.cos(a) * 22, -76 + Math.sin(a) * 22, 3, '#fff6c0', OUT, 0); }
+  } else {
+    circ(0, -72, 13); fillStroke(pal.orb, 3);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
+    for (let k = 0; k < 26; k++) { const an = k * 0.55, rr = k * 0.42; ctx.lineTo(Math.cos(an) * rr, -72 + Math.sin(an) * rr); }
+    ctx.stroke();
+  }
+}
 function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -379,14 +425,7 @@ function drawWizard(x, y, s, t, cast, glowColor, pal = WIZ_PAL) {
   if (pal.acc) drawWizAcc(pal.acc, hb, sw, t);
   const a = cast > 0 ? STAFF_CAST : 0.25 + Math.sin(t * 2) * 0.04;
   ctx.save(); ctx.translate(16, -34 + br); ctx.rotate(a);
-  rrect(-3.5, -72, 7, 82, 3.5); fillStroke(pal.staff, 3);
-  ctx.strokeStyle = pal.orb; ctx.lineWidth = 3;
-  for (let k = -64; k < 8; k += 14) { ctx.beginPath(); ctx.moveTo(-3, k + 6); ctx.lineTo(3, k); ctx.stroke(); }
-  if (glowColor) drawGlow(0, -72, cast > 0 ? 42 : 28, glowColor, 0.6);
-  circ(0, -72, 13); fillStroke(pal.orb, 3);
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
-  for (let k = 0; k < 26; k++) { const an = k * 0.55, rr = k * 0.42; ctx.lineTo(Math.cos(an) * rr, -72 + Math.sin(an) * rr); }
-  ctx.stroke();
+  drawStaff(pal, t, cast, glowColor);
   ctx.restore();
   circ(16, -34 + br, 7); fillStroke(pal.skin, 3);
   ctx.restore();
@@ -1825,6 +1864,24 @@ function codexDone() { const [n, m] = codexCount(); return n >= m; }
 function codexReady(i) { return !save.codexGot.includes(i) && codexCount()[0] >= codexNeed(i); }
 function codexClaimable() { return CODEX_MS.some((m, i) => codexReady(i)); }
 function staffOK() { return save.codexGot.includes(1); }
+// 法杖收藏：條件看存檔裡的紀錄（sv 可以是還沒套用的存檔，讀檔時用來檢查）
+function maxCores(sv) { let m = 0; const e = sv.endless && typeof sv.endless === 'object' ? sv.endless : {}; for (const id in e) for (const k in e[id] || {}) m = Math.max(m, ((e[id][k] || {}).cores) | 0); return m; }
+function hardStars(sv) { let n = 0; for (const id in sv.best || {}) n += (sv.best[id].hard | 0); return n; }
+function allStars(sv) { let n = 0; for (const id in sv.best || {}) for (const k in sv.best[id]) n += sv.best[id][k] | 0; return n; }
+function bestStars(sv, id) { return Math.max(0, ...Object.values((sv.best || {})[id] || {}).map(v => v | 0)); }
+const STAVES = [
+  { id: 'base',    name: '棒棒糖法杖', desc: '維維的第一支法杖，跟著服裝換顏色。' },
+  { id: 'rainbow', name: '彩虹法杖', desc: '七彩的棒棒糖，圖鑑收集一半的紀念。', cond: '領取圖鑑 50% 的收集獎勵', prog: sv => [(sv.codexGot || []).includes(1) ? 1 : 0, 1], pal: { staff: '#ffffff', orb: 'rainbow' } },
+  { id: 'clock',   name: '發條法杖', desc: '杖頭的齒輪會一直轉，鐘錶匠送的。', cond: '無盡挑戰一場打壞 3 座核心', prog: sv => [maxCores(sv), 3], pal: { staff: '#d89a52', orb: '#ffd84d', top: 'gear' } },
+  { id: 'frost',   name: '冰晶法杖', desc: '雪姬的冰晶做的，拿著涼涼的。', cond: '困難難度累積 30 顆星', prog: sv => [hardStars(sv), 30], pal: { staff: '#e8faff', orb: '#9fe6ff', top: 'crystal' } },
+  { id: 'paw',     name: '貓掌法杖', desc: '肉球軟軟的，月貓王最喜歡。', cond: '打完最終章的每一關', prog: sv => [LEVELS.filter(L => L.ch === 15 && bestStars(sv, L.id) > 0).length, LEVELS.filter(L => L.ch === 15).length], pal: { staff: '#e8d0f8', orb: '#ff9fc8', top: 'paw' } },
+  { id: 'comet',   name: '流星法杖', desc: '杖頭拖著一條火尾巴，揮起來咻咻響。', cond: '無盡挑戰一場打壞 5 座核心', prog: sv => [maxCores(sv), 5], pal: { staff: '#ffb070', orb: '#ffd84d', top: 'comet' } },
+  { id: 'moon',    name: '月牙法杖', desc: '彎彎的月亮掛在杖頭，晚上會微微發亮。', cond: '總共收集 200 顆星', prog: sv => [allStars(sv), 200], pal: { staff: '#4a3e7a', orb: '#fff4b0', top: 'moon' } },
+  { id: 'star',    name: '星辰法杖', desc: '最亮的一顆星，只給每一關都拿到三星的大法師。', cond: '每一關都拿到三星（哪個難度都可以）', prog: sv => [LEVELS.filter(L => bestStars(sv, L.id) >= 3).length, LEVELS.length], pal: { staff: '#ffe9a0', orb: '#ffe46b', top: 'star' } },
+];
+function staffProg(st, sv = save) { if (!st.prog) return [1, 1]; const [n, m] = st.prog(sv); return [Math.min(n, m), m]; }
+function staffOwned(id, sv = save) { const st = STAVES.find(s => s.id === id); if (!st) return false; const [n, m] = staffProg(st, sv); return n >= m; }
+function staffPal(st) { return st.pal ? Object.assign({}, st.pal, st.pal.orb === 'rainbow' ? { orb: rainbowOrb() } : {}) : {}; }
 function codexClaim(i) {
   if (!codexReady(i)) return false;
   const M = CODEX_MS[i];
@@ -1874,7 +1931,7 @@ function normalizeSave(s) {
   for (const it of SHOP) d.shop[it.id] = Math.max(0, Math.min(it.max, (s.shop && s.shop[it.id]) | 0));
   if (Array.isArray(s.outfits)) for (const id of s.outfits) if (OUTFITS.some(o => o.id === id && !o.ch && !o.codex) && !d.outfits.includes(id)) d.outfits.push(id);
   d.codexGot = Array.isArray(s.codexGot) ? [...new Set(s.codexGot.filter(i => Number.isInteger(i) && i >= 0 && i < CODEX_MS.length))] : [];
-  d.staff = s.staff === 'rainbow' && d.codexGot.includes(1) ? 'rainbow' : 'base';
+  d.staff = typeof s.staff === 'string' && staffOwned(s.staff, d) ? s.staff : 'base';
   { const o = OUTFITS.find(o => o.id === d.outfit), ok = o && (o.codex ? d.codexGot.includes(3) : o.ch ? (() => { const ids = LEVELS.filter(L => L.ch === o.ch).map(L => L.id); return ids.every(id => ((d.best[id] || {}).hard | 0) >= 3); })() : d.outfits.includes(o.id)); if (!ok) d.outfit = 'star'; }
   d.units = BASE_UNITS.slice();
   if (Array.isArray(s.units)) for (const id of s.units) if (ALL_UNITS.includes(id) && !d.units.includes(id)) d.units.push(id);
@@ -1969,7 +2026,8 @@ function toggleTeam(id) {
 }
 function applyOutfit() {
   const o = OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]; Object.assign(WIZ_PAL, WIZ_BASE, o.pal);
-  if (save.staff === 'rainbow' && staffOK()) Object.assign(WIZ_PAL, { staff: '#ffffff', orb: rainbowOrb() });
+  const st = STAVES.find(s => s.id === save.staff);
+  if (st && st.pal) Object.assign(WIZ_PAL, staffPal(st)); else WIZ_PAL.top = WIZ_BASE.top || '';
 }
 function buyOutfit(id) {
   const o = OUTFITS.find(o => o.id === id);
@@ -7618,7 +7676,51 @@ function drawTeamStrip(x, y) {
   hit(x, y, w, h, () => { SFX.click(); shopTab = 'units'; goShop(); });
   buttons[buttons.length - 1].label = '編隊';
 }
-function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; }
+function goShop() { state = 'shop'; aim = null; info = null; hold = null; showHelp = false; savePanel = null; upPanel = null; spUpPanel = null; staffPanel = false; }
+// 法杖收藏面板：8 支法杖，達成條件就能換上
+let staffPanel = false;
+function drawStaffIcon(st, x, y, s, lit) {
+  const pal = Object.assign({}, WIZ_BASE, (OUTFITS.find(o => o.id === save.outfit) || OUTFITS[0]).pal, { top: '' }, staffPal(st));
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(0.3); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  drawStaff(pal, T, lit ? 1 : 0, lit ? '#ffe46b' : null);
+  ctx.restore();
+}
+function drawStaffPanel() {
+  markSeen(STAVES.filter(s => s.id !== 'base' && staffOwned(s.id)).map(s => 'staff_' + s.id));
+  buttons = [];
+  ctx.fillStyle = 'rgba(16,10,34,.75)'; ctx.fillRect(0, 0, W, H);
+  hit(0, 0, W, H, () => {});
+  const x = 150, y = 60, w = 980, h = 600;
+  rrect(x, y, w, h, 28); fillStroke('#fff6e8', 5);
+  txt('維維的法杖收藏', x + 40, y + 46, 28, '#5a3f7a', 'left');
+  txt('收集 ' + STAVES.filter(s => staffOwned(s.id)).length + ' / ' + STAVES.length + '・達成條件就能換上，跟每一套服裝都能搭', x + 290, y + 48, 14, '#8a6a9a', 'left');
+  STAVES.forEach((st, i) => {
+    const cw = 222, ch = 236, cx = x + 28 + (i % 4) * (cw + 8), cy = y + 82 + Math.floor(i / 4) * (ch + 10);
+    const own = staffOwned(st.id), on = save.staff === st.id, hv = own && hovered(cx, cy, cw, ch), [n, m] = staffProg(st);
+    rrect(cx, cy, cw, ch, 18); fillStroke(on ? '#fff2b0' : hv ? '#ffffff' : own ? '#fffaf2' : '#e4dcef', on ? 4 : 2.5);
+    ctx.save(); rrect(cx + 3, cy + 3, cw - 6, 128, 15); ctx.clip();
+    ctx.fillStyle = own ? '#efe6ff' : '#cfc4e0'; ctx.fillRect(cx, cy, cw, 132);
+    if (!own) { ctx.filter = 'brightness(0)'; ctx.globalAlpha = 0.6; }
+    drawStaffIcon(st, cx + cw / 2 - 4, cy + 122, 0.95, on);
+    ctx.restore();
+    if (!own) drawLock(cx + cw - 22, cy + 22, 0.6);
+    txt(st.name, cx + cw / 2, cy + 152, 18, OUT);
+    if (own) wrapText(st.desc, cx + 14, cy + 178, cw - 28, 17, 12, '#6a4f8a');
+    else {
+      wrapText(st.cond, cx + 14, cy + 176, cw - 28, 17, 12, '#a0306a');
+      rrect(cx + 14, cy + 208, cw - 28, 12, 6); ctx.fillStyle = '#d8cce8'; ctx.fill();
+      if (n > 0) { rrect(cx + 14, cy + 208, Math.max(12, (cw - 28) * n / m), 12, 6); ctx.fillStyle = '#ff8fb8'; ctx.fill(); }
+      txt(n + ' / ' + m, cx + cw / 2, cy + 226, 11, '#8a6a9a');
+    }
+    if (on) txt('使用中', cx + cw - 14, cy + 150, 12, '#d0508a', 'right');
+    hit(cx, cy, cw, ch, () => {
+      if (!own) { SFX.fizzle(); return; }
+      if (!on) { save.staff = st.id; applyOutfit(); writeSave(); SFX.star(); }
+    });
+    buttons[buttons.length - 1].label = (own ? '選' : '鎖') + st.name;
+  });
+  bigButton(x + w - 160, y + 18, 130, 46, '關閉', () => { staffPanel = false; SFX.click(); }, '#ffe46b', 20);
+}
 function shopIcon(id, x, y) {
   if (id === 'hp') drawSpellIcon('heal', x, y, 1.3);
   else if (id === 'gold') drawCrystal(x, y, 1.8);
@@ -7732,16 +7834,18 @@ function drawShop() {
   txt((showHv ? '' : '穿著：') + show.name, px + 214, py + 100, 18, '#ffffff', 'left');
   wrapText(show.desc, px + 214, py + 126, 156, 18, 13, '#c9b8e8');
   if (SUIT_FX[show.id]) txt('出戰特效：' + SUIT_FX[show.id].name, px + 214, py + 166, 12, '#ffe46b', 'left');
-  if (staffOK() && !(showHv && !outfitOwned(show))) {     // 圖鑑收集一半送的彩虹法杖：可以換回原本的
-    const rb = save.staff === 'rainbow', bx = px + 214, by = py + 180, hv = hovered(bx, by, 150, 30);
-    rrect(bx, by, 150, 30, 15); fillStroke(hv ? '#ffffff' : rb ? '#fff2b0' : '#efe6ff', 2.5);
-    txt(rb ? '法杖：彩虹' : '法杖：原本的', bx + 75, by + 16, 13, OUT);
-    hit(bx, by, 150, 30, () => { save.staff = rb ? 'base' : 'rainbow'; applyOutfit(); writeSave(); SFX.click(); });
+  if (!(showHv && !outfitOwned(show))) {                  // 法杖收藏：打開選法杖的面板
+    const cur = STAVES.find(s => s.id === save.staff) || STAVES[0], bx = px + 214, by = py + 180, hv = hovered(bx, by, 156, 30);
+    rrect(bx, by, 156, 30, 15); fillStroke(hv ? '#ffffff' : '#fff2b0', 2.5);
+    txt('法杖：' + cur.name, bx + 78, by + 16, 13, OUT);
+    if (STAVES.some(s => s.id !== 'base' && staffOwned(s.id) && !save.seenNew.includes('staff_' + s.id))) { circ(bx + 150, by + 2, 9); fillStroke('#ff5a7a', 2); txt('!', bx + 150, by + 3, 12, '#ffffff'); }
+    hit(bx, by, 156, 30, () => { staffPanel = true; SFX.click(); });
     buttons[buttons.length - 1].label = '換法杖';
   }
   if (show.codex && !outfitOwned(show)) wrapText('冒險圖鑑全部收集完就會得到！', px + 214, py + 186, 156, 15, 12, '#a8d8ff');
   if (show.ch && !outfitOwned(show)) wrapText('第' + ['九', '十', '十一', '十二', '十三', '十四', '十五'][show.ch - 9] + '章的每一關都用「困難」拿到三星就會得到！', px + 214, py + 186, 156, 15, 12, '#ffb0d0');
   shopFooter();
+  if (staffPanel) drawStaffPanel();
 }
 function shopFooter() {
   drawSecretFx();
@@ -8045,7 +8149,7 @@ function drawShopUnits(list) {
 function newBadge(tab) {
   if (tab === 'adv') return REWARD_UNITS.some(u => save.units.includes(u) && !save.seenNew.includes(u));
   if (tab === 'spells') return SPELLS.some(S => !BASE_SPELLS.includes(S.id) && spellOwned(S.id) && !save.seenNew.includes(S.id));
-  if (tab === 'perks') return OUTFITS.some(o => (o.ch || o.codex) && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
+  if (tab === 'perks') return STAVES.some(s => s.id !== 'base' && staffOwned(s.id) && !save.seenNew.includes('staff_' + s.id)) || OUTFITS.some(o => (o.ch || o.codex) && outfitOwned(o) && !save.seenNew.includes('suit_' + o.id));
   return false;
 }
 function markSeen(list) { let ch = false; for (const id of list) if (!save.seenNew.includes(id)) { save.seenNew.push(id); ch = true; } if (ch) writeSave(); }
@@ -8711,7 +8815,7 @@ function codexVerify() {
   codexChecked = true;
   const n = codexCount()[0];
   save.codexGot = save.codexGot.filter(i => n >= codexNeed(i));
-  if (!staffOK()) save.staff = 'base';
+  if (!staffOwned(save.staff)) save.staff = 'base';
   const o = OUTFITS.find(o => o.id === save.outfit);
   if (o && o.codex && !codexDone()) save.outfit = 'star';
   applyOutfit();
