@@ -1976,10 +1976,40 @@ function feedPet(id) {
   return true;
 }
 const PET_POS = { x: VIVI.x - 54, y: VIVI.y - 96 };
+// 寵物合體技：寵物 Lv5 解鎖，每場一次，點寵物或按 P 發動
+const PET_ULT = {
+  bunny: { name: '糖晶雨', desc: '天上下起糖晶雨，馬上得到 100 糖晶', line: '波波，一起來！糖晶雨！' },
+  lulu: { name: '月光庇護', desc: '全部夥伴回滿血，再套上一層護盾 8 秒', line: '露露，用月光保護大家！' },
+  meme: { name: '雷雨', desc: '全場的塔都被雷打到，停擺 4 秒', line: '咩咩，打雷囉！' },
+  kiki: { name: '星光衝刺', desc: '全部夥伴跑快 8 秒，維維的魔力補滿', line: '琪琪，星光衝刺！' },
+};
+function petUltReady() { const p = G && G.pet; return !!p && p.lv >= PET_MAX && !p.ultUsed && !G.over; }
+function petUlt() {
+  if (!petUltReady()) return false;
+  const p = G.pet; p.ultUsed = true; p.act = 0.8; p.ultFx = 0;
+  if (p.id === 'bunny') {
+    G.gold += 100; addText(PET_POS.x + 60, PET_POS.y - 40, '+100 糖晶', '#ff9fd8', 22);
+    for (let i = 0; i < 26; i++) G.parts.push({ x: 120 + Math.random() * 1040, y: 60 + Math.random() * 120, vx: (Math.random() - 0.5) * 40, vy: 80 + Math.random() * 120, life: 1.6, max: 1.6, size: 6 + Math.random() * 4, color: '#ff9fd8', shape: 'star', g: 0.6, rot: 0, spin: 3 });
+    SFX.coin();
+  } else if (p.id === 'lulu') {
+    for (const u of G.units) { u.hp = u.max; u.sleep = 0; u.shield = Math.max(u.shield || 0, u.max * 0.5); u.shieldT = 8; ring(u.x, u.y, 40, '#bff5e0', 0.6); burst(u.x, u.y - 20, 6, '#bff5e0', 70, 3, 'plus'); }
+    SFX.star();
+  } else if (p.id === 'meme') {
+    for (const t of G.towers) { if (t.build > 0 && !t.upgrading) continue; jamTower(t, 4, 'bolt'); burst(t.x, t.y - 40, 10, '#ffe46b', 140, 3, 'star'); }
+    G.flashAll = 0.5; SFX.storm();
+  } else if (p.id === 'kiki') {
+    for (const u of G.units) { u.hasteT = 8; u.hasteK = 1.7; burst(u.x, u.y - 20, 5, '#c8b8ff', 80, 3, 'star'); }
+    G.mp = G.mpMax; SFX.star();
+  }
+  say('vivi', PET_ULT[p.id].line, 3);
+  G.stats.petUlt = 1;
+  return true;
+}
 function petUpdate(dt) {
   const p = G.pet;
   if (!p || G.over) return;
   p.act = Math.max(0, p.act - dt);
+  if (p.ultFx != null) { p.ultFx += dt; if (p.ultFx > 1.6) p.ultFx = null; }
   if (p.beam) { p.beam.t += dt; if (p.beam.t > 0.4) p.beam = null; }
   p.cd -= dt;
   if (p.cd > 0) return;
@@ -6372,11 +6402,36 @@ function drawBattlePet() {
     else ctx.quadraticCurveTo((x + p.beam.x) / 2, Math.min(y, p.beam.y) - 60, p.beam.x, p.beam.y);
     ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
   }
+  if (petUltReady()) {                                   // 合體技準備好了：發光並提示
+    drawGlow(x, y - 10, 46 + Math.sin(T * 5) * 6, '#ffe46b', 0.75);
+    ctx.save(); ctx.translate(x + 2, y - 76 + Math.sin(T * 4) * 2);
+    rrect(-40, -13, 80, 26, 13); fillStroke('#ffe46b', 2.5); txt('合體技 P', 0, 1, 13, OUT); ctx.beginPath(); ctx.moveTo(-6, 12); ctx.lineTo(0, 20); ctx.lineTo(6, 12); ctx.fillStyle = '#ffe46b'; ctx.fill();
+    ctx.restore();
+  }
   ell(x, PET_POS.y + 24, 12, 4); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
   drawPet(p.id, petStage(p.lv), x, y + 20, 0.8, T, p.act);
   const P = petDef(p.id), k = 1 - Math.max(0, p.cd) / P.cd(p.lv);
+  if (petUltReady()) return;
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 52, 6, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = P.color; ctx.beginPath(); ctx.arc(x, y - 52, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+}
+// 合體技發動：大大的寵物飛過畫面＋招式名稱
+function drawPetUltFx() {
+  const p = G && G.pet;
+  if (!p || p.ultFx == null) return;
+  const t = p.ultFx, a = t < 0.2 ? t / 0.2 : t > 1.2 ? Math.max(0, (1.6 - t) / 0.4) : 1, U = PET_ULT[p.id];
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(20,10,40,.82)'; ctx.fillRect(0, 240, W, 220);
+  const g = ctx.createLinearGradient(0, 250, 0, 450); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, petDef(p.id).color + '88'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 250, W, 200);
+  const px = 240 + Math.min(1, t / 0.35) * 160;
+  drawGlow(px, 330, 120, petDef(p.id).color, 0.6);
+  drawPet(p.id, 2, px, 420, 2.6, T, 0.5);
+  drawWizard(px + 170, 430, 0.9, T, 1, '#ffe46b');
+  txt('合體技', 880, 304, 24, '#ffffff', 'center', 6);
+  txt(U.name + '！', 880, 358, 58, '#ffe46b', 'center', 10);
+  txt(U.desc, 880, 412, 17, '#ffffff', 'center', 5);
+  ctx.restore();
 }
 
 // ============================================================
@@ -6984,6 +7039,7 @@ function drawHUD() {
     roundBtn(724, 36, 21, 'sound', toggleSound);
   }
   battleSecrets();
+  if (petUltReady() && !G.paused) { hit(PET_POS.x - 32, PET_POS.y - 100, 56, 124, () => { if (!petUlt()) SFX.fizzle(); }); buttons[buttons.length - 1].label = '合體技'; }
 }
 
 // ============================================================
@@ -8519,7 +8575,14 @@ function drawPetCardInfo(P, x, y, own) {
   txt(L >= PET_MAX ? '滿級了！' : (e - lo) + ' / ' + (hi - lo) + ' 經驗', x + 170, y + 62, 12, '#c9b8e8');
   txt('技能「' + P.skill + '」', x, y + 92, 17, '#ffffff', 'left', 4);
   const lines = wrapText(P.text(L, P), x, y + 116, 280, 19, 14, '#fff6e8');
-  if (L < PET_MAX) wrapText('下一級：' + P.text(L + 1, P), x, y + 124 + lines * 19, 280, 18, 12.5, '#a8f0c8');
+  const l2 = L < PET_MAX ? wrapText('下一級：' + P.text(L + 1, P), x, y + 124 + lines * 19, 280, 18, 12.5, '#a8f0c8') : 0;
+  const U = PET_ULT[P.id], uy = y + 138 + lines * 19 + l2 * 18;
+  rrect(x - 8, uy, 288, 96, 14); ctx.fillStyle = L >= PET_MAX ? 'rgba(255,228,107,.16)' : 'rgba(0,0,0,.25)'; ctx.fill();
+  if (L >= PET_MAX) { ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 2; ctx.stroke(); }
+  txt('合體技「' + U.name + '」', x + 4, uy + 18, 16, L >= PET_MAX ? '#ffe46b' : '#8a7aa8', 'left', 4);
+  txt(L >= PET_MAX ? '已解鎖' : 'Lv5 解鎖', x + 272, uy + 18, 12, L >= PET_MAX ? '#a8f0c8' : '#ffb0d0', 'right');
+  wrapText(U.desc + '。', x + 4, uy + 42, 270, 17, 13, L >= PET_MAX ? '#ffffff' : '#a89ac0');
+  txt('每場一次：點戰場上的寵物或按 P', x + 4, uy + 80, 11.5, L >= PET_MAX ? '#c9b8e8' : '#8a7aa8', 'left');
 }
 function drawPets() {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -9166,6 +9229,7 @@ window.addEventListener('keydown', e => {
     else if (spellReady(map[k])) { aim = map[k]; info = null; SFX.click(); }
     else SFX.fizzle();
   } else if (k === 'r') { if (castSpell('ult')) { lastSpellColor = ULT.color; aim = null; } else SFX.fizzle(); }
+  else if (k === 'p') { if (!petUlt()) SFX.fizzle(); }
   else if (k === 'f') G.speed = G.speed === 1 ? 2 : 1;
   else if (k === 't') { if (setRoute()) SFX.click(); }
   else if (k === 'g' && G.owl) owlAim();
@@ -9521,6 +9585,7 @@ function render() {
     drawToast();
     drawWarn();
     drawBanner();
+    drawPetUltFx();
     drawTooltip();
     if (G.over) { drawResult(); drawAchToastResult(); }
     else if (G.paused && !showHelp) drawPause();

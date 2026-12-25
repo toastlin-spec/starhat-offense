@@ -2198,9 +2198,34 @@ function drawBattlePet() {
     else ctx.quadraticCurveTo((x + p.beam.x) / 2, Math.min(y, p.beam.y) - 60, p.beam.x, p.beam.y);
     ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
   }
+  if (petUltReady()) {                                   // 合體技準備好了：發光並提示
+    drawGlow(x, y - 10, 46 + Math.sin(T * 5) * 6, '#ffe46b', 0.75);
+    ctx.save(); ctx.translate(x + 2, y - 76 + Math.sin(T * 4) * 2);
+    rrect(-40, -13, 80, 26, 13); fillStroke('#ffe46b', 2.5); txt('合體技 P', 0, 1, 13, OUT); ctx.beginPath(); ctx.moveTo(-6, 12); ctx.lineTo(0, 20); ctx.lineTo(6, 12); ctx.fillStyle = '#ffe46b'; ctx.fill();
+    ctx.restore();
+  }
   ell(x, PET_POS.y + 24, 12, 4); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fill();
   drawPet(p.id, petStage(p.lv), x, y + 20, 0.8, T, p.act);
   const P = petDef(p.id), k = 1 - Math.max(0, p.cd) / P.cd(p.lv);
+  if (petUltReady()) return;
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 52, 6, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = P.color; ctx.beginPath(); ctx.arc(x, y - 52, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+}
+// 合體技發動：大大的寵物飛過畫面＋招式名稱
+function drawPetUltFx() {
+  const p = G && G.pet;
+  if (!p || p.ultFx == null) return;
+  const t = p.ultFx, a = t < 0.2 ? t / 0.2 : t > 1.2 ? Math.max(0, (1.6 - t) / 0.4) : 1, U = PET_ULT[p.id];
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(20,10,40,.82)'; ctx.fillRect(0, 240, W, 220);
+  const g = ctx.createLinearGradient(0, 250, 0, 450); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, petDef(p.id).color + '88'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 250, W, 200);
+  const px = 240 + Math.min(1, t / 0.35) * 160;
+  drawGlow(px, 330, 120, petDef(p.id).color, 0.6);
+  drawPet(p.id, 2, px, 420, 2.6, T, 0.5);
+  drawWizard(px + 170, 430, 0.9, T, 1, '#ffe46b');
+  txt('合體技', 880, 304, 24, '#ffffff', 'center', 6);
+  txt(U.name + '！', 880, 358, 58, '#ffe46b', 'center', 10);
+  txt(U.desc, 880, 412, 17, '#ffffff', 'center', 5);
+  ctx.restore();
 }

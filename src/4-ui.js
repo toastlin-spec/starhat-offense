@@ -604,6 +604,7 @@ function drawHUD() {
     roundBtn(724, 36, 21, 'sound', toggleSound);
   }
   battleSecrets();
+  if (petUltReady() && !G.paused) { hit(PET_POS.x - 32, PET_POS.y - 100, 56, 124, () => { if (!petUlt()) SFX.fizzle(); }); buttons[buttons.length - 1].label = '合體技'; }
 }
 
 // ============================================================
@@ -2139,7 +2140,14 @@ function drawPetCardInfo(P, x, y, own) {
   txt(L >= PET_MAX ? '滿級了！' : (e - lo) + ' / ' + (hi - lo) + ' 經驗', x + 170, y + 62, 12, '#c9b8e8');
   txt('技能「' + P.skill + '」', x, y + 92, 17, '#ffffff', 'left', 4);
   const lines = wrapText(P.text(L, P), x, y + 116, 280, 19, 14, '#fff6e8');
-  if (L < PET_MAX) wrapText('下一級：' + P.text(L + 1, P), x, y + 124 + lines * 19, 280, 18, 12.5, '#a8f0c8');
+  const l2 = L < PET_MAX ? wrapText('下一級：' + P.text(L + 1, P), x, y + 124 + lines * 19, 280, 18, 12.5, '#a8f0c8') : 0;
+  const U = PET_ULT[P.id], uy = y + 138 + lines * 19 + l2 * 18;
+  rrect(x - 8, uy, 288, 96, 14); ctx.fillStyle = L >= PET_MAX ? 'rgba(255,228,107,.16)' : 'rgba(0,0,0,.25)'; ctx.fill();
+  if (L >= PET_MAX) { ctx.strokeStyle = '#ffe46b'; ctx.lineWidth = 2; ctx.stroke(); }
+  txt('合體技「' + U.name + '」', x + 4, uy + 18, 16, L >= PET_MAX ? '#ffe46b' : '#8a7aa8', 'left', 4);
+  txt(L >= PET_MAX ? '已解鎖' : 'Lv5 解鎖', x + 272, uy + 18, 12, L >= PET_MAX ? '#a8f0c8' : '#ffb0d0', 'right');
+  wrapText(U.desc + '。', x + 4, uy + 42, 270, 17, 13, L >= PET_MAX ? '#ffffff' : '#a89ac0');
+  txt('每場一次：點戰場上的寵物或按 P', x + 4, uy + 80, 11.5, L >= PET_MAX ? '#c9b8e8' : '#8a7aa8', 'left');
 }
 function drawPets() {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -2786,6 +2794,7 @@ window.addEventListener('keydown', e => {
     else if (spellReady(map[k])) { aim = map[k]; info = null; SFX.click(); }
     else SFX.fizzle();
   } else if (k === 'r') { if (castSpell('ult')) { lastSpellColor = ULT.color; aim = null; } else SFX.fizzle(); }
+  else if (k === 'p') { if (!petUlt()) SFX.fizzle(); }
   else if (k === 'f') G.speed = G.speed === 1 ? 2 : 1;
   else if (k === 't') { if (setRoute()) SFX.click(); }
   else if (k === 'g' && G.owl) owlAim();
@@ -3141,6 +3150,7 @@ function render() {
     drawToast();
     drawWarn();
     drawBanner();
+    drawPetUltFx();
     drawTooltip();
     if (G.over) { drawResult(); drawAchToastResult(); }
     else if (G.paused && !showHelp) drawPause();

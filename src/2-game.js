@@ -679,10 +679,40 @@ function feedPet(id) {
   return true;
 }
 const PET_POS = { x: VIVI.x - 54, y: VIVI.y - 96 };
+// 寵物合體技：寵物 Lv5 解鎖，每場一次，點寵物或按 P 發動
+const PET_ULT = {
+  bunny: { name: '糖晶雨', desc: '天上下起糖晶雨，馬上得到 100 糖晶', line: '波波，一起來！糖晶雨！' },
+  lulu: { name: '月光庇護', desc: '全部夥伴回滿血，再套上一層護盾 8 秒', line: '露露，用月光保護大家！' },
+  meme: { name: '雷雨', desc: '全場的塔都被雷打到，停擺 4 秒', line: '咩咩，打雷囉！' },
+  kiki: { name: '星光衝刺', desc: '全部夥伴跑快 8 秒，維維的魔力補滿', line: '琪琪，星光衝刺！' },
+};
+function petUltReady() { const p = G && G.pet; return !!p && p.lv >= PET_MAX && !p.ultUsed && !G.over; }
+function petUlt() {
+  if (!petUltReady()) return false;
+  const p = G.pet; p.ultUsed = true; p.act = 0.8; p.ultFx = 0;
+  if (p.id === 'bunny') {
+    G.gold += 100; addText(PET_POS.x + 60, PET_POS.y - 40, '+100 糖晶', '#ff9fd8', 22);
+    for (let i = 0; i < 26; i++) G.parts.push({ x: 120 + Math.random() * 1040, y: 60 + Math.random() * 120, vx: (Math.random() - 0.5) * 40, vy: 80 + Math.random() * 120, life: 1.6, max: 1.6, size: 6 + Math.random() * 4, color: '#ff9fd8', shape: 'star', g: 0.6, rot: 0, spin: 3 });
+    SFX.coin();
+  } else if (p.id === 'lulu') {
+    for (const u of G.units) { u.hp = u.max; u.sleep = 0; u.shield = Math.max(u.shield || 0, u.max * 0.5); u.shieldT = 8; ring(u.x, u.y, 40, '#bff5e0', 0.6); burst(u.x, u.y - 20, 6, '#bff5e0', 70, 3, 'plus'); }
+    SFX.star();
+  } else if (p.id === 'meme') {
+    for (const t of G.towers) { if (t.build > 0 && !t.upgrading) continue; jamTower(t, 4, 'bolt'); burst(t.x, t.y - 40, 10, '#ffe46b', 140, 3, 'star'); }
+    G.flashAll = 0.5; SFX.storm();
+  } else if (p.id === 'kiki') {
+    for (const u of G.units) { u.hasteT = 8; u.hasteK = 1.7; burst(u.x, u.y - 20, 5, '#c8b8ff', 80, 3, 'star'); }
+    G.mp = G.mpMax; SFX.star();
+  }
+  say('vivi', PET_ULT[p.id].line, 3);
+  G.stats.petUlt = 1;
+  return true;
+}
 function petUpdate(dt) {
   const p = G.pet;
   if (!p || G.over) return;
   p.act = Math.max(0, p.act - dt);
+  if (p.ultFx != null) { p.ultFx += dt; if (p.ultFx > 1.6) p.ultFx = null; }
   if (p.beam) { p.beam.t += dt; if (p.beam.t > 0.4) p.beam = null; }
   p.cd -= dt;
   if (p.cd > 0) return;
